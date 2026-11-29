@@ -641,6 +641,7 @@
     "currentVersion": "You have {version}",
     "releaseNotes": "Release notes",
     "viewReleaseNotes": "Release notes",
+    "showDevChanges": "Show developer changes",
     "releaseNotesTitle": "Latest Release Notes",
     "downloading": "Downloading...",
     "installing": "Installing update...",

@@ -14,7 +14,10 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Improved
 - Refreshed the startup loading animation.
-- Contributors: Rust test runs are about 5x faster (no more duplicate library build for doctests and the app binary).
+
+### Developers
+- Rust test runs are about 5x faster (no more duplicate library build for doctests and the app binary).
+- Release notes: a `### Developers` section like this one is hidden in the update dialog unless "Show developer changes" is ticked.
 
 ## [v1.1.0] - 2026-11-26
 
