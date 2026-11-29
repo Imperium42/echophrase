@@ -14,9 +14,8 @@ Planned work that isn't scheduled yet. Shipped items move to `CHANGELOG.md`.
   - Say which models support it in the UI and the docs.
 
 - **Recording overlay: macOS and Linux polish.** The pill ships (`src-tauri/src/overlay/`),
-  verified on Windows only.
-  - macOS: make it a non-activating NSPanel (`tauri-nspanel`) so it floats over full-screen
-    apps and across Spaces without taking focus; consider the native HUD vibrancy material.
+  verified on Windows and macOS (non-activating NSPanel there).
+  - macOS: consider the native HUD vibrancy material behind the pill.
   - Linux/Wayland: compositors may ignore positioning and always-on-top; decide whether to
     default it off there.
 

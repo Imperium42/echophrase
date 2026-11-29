@@ -131,6 +131,10 @@ pub fn run() {
       // Stash AppHandle for force_exit's shortcut-cleanup path (see shutdown.rs).
       shutdown::install_app_handle(app.handle().clone());
 
+      // Lets the recording overlay become a non-activating NSPanel (overlay/mod.rs).
+      #[cfg(target_os = "macos")]
+      app.handle().plugin(tauri_nspanel::init())?;
+
       {
         // Log to app data dir (~/.local/share/com.imperium42.echophrase/logs/)
         let log_dir = app.path().app_log_dir().unwrap_or_else(|_| "../logs".into());

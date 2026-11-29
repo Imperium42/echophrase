@@ -15,9 +15,11 @@
 //! (<https://github.com/cjpais/Handy>, `src-tauri/src/overlay.rs`, MIT License,
 //! Copyright (c) CJ Pais).
 //!
-//! macOS: TODO - convert to a non-activating NSPanel (tauri-nspanel) so it
-//! floats over fullscreen apps and can never take key focus. Until then it is
-//! a plain always-on-top window there (unverified on macOS).
+//! macOS: the window is converted to a non-activating NSPanel with
+//! `tauri-nspanel` (<https://github.com/ahkohd/tauri-nspanel>, MIT OR
+//! Apache-2.0), as Handy does, so it floats over full-screen apps and on every
+//! Space and can never take key focus (paste-at-cursor needs the user's app to
+//! keep it).
 
 pub mod levels;
 
@@ -115,6 +117,8 @@ fn show(app: &AppHandle) {
     place_on_cursor_monitor(app, &window);
     platform_show(&window);
     // Re-assert topmost: Windows can drop it after the taskbar takes focus.
+    // Not on macOS: it would reset the panel's status level to floating.
+    #[cfg(not(target_os = "macos"))]
     let _ = window.set_always_on_top(true);
 }
 
@@ -160,14 +164,94 @@ fn platform_hide(window: &WebviewWindow) {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+tauri_nspanel::tauri_panel! {
+    panel!(OverlayPanel {
+        config: {
+            can_become_key_window: false,
+            can_become_main_window: false,
+            is_floating_panel: true
+        }
+    })
+}
+
+/// macOS: turn the freshly built window into a non-activating panel at the
+/// status level that joins every Space, including full-screen ones.
+/// `ensure_window` runs on whatever thread called `tray_status::set` (tokio
+/// workers, the capture thread), and the conversion is AppKit work, so it is
+/// queued on the main thread. It runs before `platform_show`'s closure, which
+/// is queued after it.
+#[cfg(target_os = "macos")]
+fn make_panel(window: &WebviewWindow) {
+    let target = window.clone();
+    if let Err(e) = window.run_on_main_thread(move || convert_to_panel(&target)) {
+        log::warn!("[overlay] could not queue NSPanel conversion: {e}");
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn convert_to_panel(window: &WebviewWindow) {
+    use tauri_nspanel::{CollectionBehavior, PanelLevel, StyleMask, WebviewWindowExt};
+    let panel = match window.to_panel::<OverlayPanel>() {
+        Ok(panel) => panel,
+        Err(e) => {
+            log::warn!("[overlay] could not convert to NSPanel: {e}");
+            return;
+        }
+    };
+    if let Err(e) = panel.add_style_mask(StyleMask::empty().nonactivating_panel().value()) {
+        log::warn!("[overlay] could not set non-activating style: {e:?}");
+    }
+    panel.set_level(PanelLevel::Status.value());
+    panel.set_collection_behavior(
+        CollectionBehavior::new()
+            .can_join_all_spaces()
+            .full_screen_auxiliary()
+            .stationary()
+            .ignores_cycle()
+            .value(),
+    );
+}
+
+/// macOS: order the panel front without making it key. AppKit is main-thread
+/// only and `schedule_hide` runs on a tokio task, so both hop to the main thread.
+#[cfg(target_os = "macos")]
+fn platform_show(window: &WebviewWindow) {
+    use tauri_nspanel::ManagerExt;
+    let app = window.app_handle().clone();
+    let fallback = window.clone();
+    let _ = window.run_on_main_thread(move || match app.get_webview_panel(OVERLAY_LABEL) {
+        Ok(panel) => panel.order_front_regardless(),
+        // Conversion failed: still show the pill as a plain window rather
+        // than never showing it this session.
+        Err(e) => {
+            log::warn!("[overlay] no panel, showing plain window: {e:?}");
+            let _ = fallback.show();
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn platform_hide(window: &WebviewWindow) {
+    use tauri_nspanel::ManagerExt;
+    let app = window.app_handle().clone();
+    let fallback = window.clone();
+    let _ = window.run_on_main_thread(move || match app.get_webview_panel(OVERLAY_LABEL) {
+        Ok(panel) => panel.hide(),
+        Err(_) => {
+            let _ = fallback.hide();
+        }
+    });
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
 fn platform_show(window: &WebviewWindow) {
     if let Err(e) = window.show() {
         log::warn!("[overlay] show failed: {e}");
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(target_os = "macos")))]
 fn platform_hide(window: &WebviewWindow) {
     let _ = window.hide();
 }
@@ -196,7 +280,11 @@ fn ensure_window(app: &AppHandle) -> Option<WebviewWindow> {
         .visible(false)
         .build();
     match built {
-        Ok(window) => Some(window),
+        Ok(window) => {
+            #[cfg(target_os = "macos")]
+            make_panel(&window);
+            Some(window)
+        }
         Err(e) => {
             log::warn!("[overlay] could not create window: {e}");
             None
