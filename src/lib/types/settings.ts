@@ -46,6 +46,7 @@ export interface Settings {
   show_model_switcher?: boolean; // Show model switcher in main UI (default true)
   show_transcription_speed?: boolean; // Show transcription speed toast (default false)
   append_space_incomplete?: boolean; // Append trailing space when output lacks sentence-ending punctuation (default true)
+  append_space_complete?: boolean; // Append trailing space after complete sentences (. ! ?) (default true)
   convert_spoken_punctuation?: boolean; // Turn spoken "question mark" / "exclamation mark" into ? / !
   hotkey_mode?: 'hybrid' | 'toggle' | 'hold'; // Push to Talk hotkey behavior (default hybrid: tap toggles, hold+release stops)
   hotkey_cancel_enabled?: boolean; // Esc cancels a recording from any app (default true; ignored on Linux)
@@ -124,6 +125,7 @@ export const defaultSettings: Settings = {
   show_model_switcher: true, // Show model switcher by default
   show_transcription_speed: false, // Don't show speed by default
   append_space_incomplete: true, // Append trailing space for incomplete sentences by default
+  append_space_complete: true, // Space after complete sentences too, so dictations don't glue together
   convert_spoken_punctuation: true, // "question mark" -> ?
   hotkey_mode: 'hybrid', // Tap toggles, hold+release stops
   hotkey_cancel_enabled: true, // Global Esc cancels while recording (not on Linux)

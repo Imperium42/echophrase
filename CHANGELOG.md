@@ -2,6 +2,14 @@
 
 All notable changes to Echophrase will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- New setting, on by default: Append Space After Complete Sentences (Settings > Recording). Back-to-back dictations no longer run together after a period, question mark or exclamation mark.
+
+### Improved
+- Settings search now finds the space options when you search "space".
+
 ## [v1.2.0] - 2026-11-30
 <!-- discord: new recording overlay with live waveform, new Esc to cancel a recording, new transcript history size setting, fixed settings search in Chinese -->
 

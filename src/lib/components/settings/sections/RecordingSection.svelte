@@ -134,6 +134,14 @@ SPDX-License-Identifier: MPL-2.0
     checked={$settings?.append_space_incomplete !== false}
     onchange={v => updateSetting('append_space_incomplete', v)}
   />
+
+  <!-- Append Space After Complete Sentences -->
+  <SettingToggle
+    label={t('recordingSettings.appendSpaceComplete')}
+    hint={t('recordingSettings.appendSpaceCompleteHint')}
+    checked={$settings?.append_space_complete !== false}
+    onchange={v => updateSetting('append_space_complete', v)}
+  />
 </SettingsSection>
 
 <style>

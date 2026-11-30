@@ -317,7 +317,9 @@
     "convertSpokenPunctuation": "Convert Exclamation/Question Marks",
     "convertSpokenPunctuationHint": "Say \"question mark\" or \"exclamation mark\" and it becomes a literal \"?\" or \"!\".",
     "appendSpaceIncomplete": "Append Space to Incomplete Sentences",
-    "appendSpaceIncompleteHint": "Lets you pause mid-sentence and keep dictating without adding a space each time. When a transcription doesn't end with . ! or ?, a trailing space is added automatically."
+    "appendSpaceIncompleteHint": "Lets you pause mid-sentence and keep dictating without adding a space each time. When a transcription doesn't end with . ! or ?, a trailing space is added automatically.",
+    "appendSpaceComplete": "Append Space After Complete Sentences",
+    "appendSpaceCompleteHint": "Adds a trailing space when a transcription ends with . ! or ?, so your next dictation doesn't run into the previous sentence."
   },
   "data": {
     "title": "Legal",
@@ -753,7 +755,7 @@
     "transform": "transform, grammar, ai, rewrite, rules, post-processing",
     "output": "output, clipboard, paste, copy, file, save, post-record",
     "audio": "audio, microphone, mic, input, device, recording device",
-    "recording": "recording, vad, voice activity, silence, filler words, numbers",
+    "recording": "recording, vad, voice activity, silence, filler words, numbers, space, spacing, trailing space, punctuation",
     "hotkeys": "hotkeys, keyboard, shortcut, keybinding, press to talk, esc, escape, cancel, discard, abort",
     "customize": "customize, theme, appearance, ui, preview, speed, toast, history, transcript, privacy, copy last, hover, tray, overlay, recording overlay, waveform, floating, position, corner",
     "mcpServer": "mcp, cli, claude, agent, transcribe",

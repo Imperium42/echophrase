@@ -17,7 +17,7 @@ import {
   convertNumberWordsToDigits,
   convertSpokenPunctuation,
   fixBrandName,
-  appendTrailingSpaceIfIncomplete,
+  appendTrailingSpace,
   useTranscriptFormatter,
 } from '#lib/composables/useTranscriptFormatter.ts';
 import { platformCache } from '#lib/stores/platformCache.ts';
@@ -707,11 +707,12 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
             }
           }
 
-          // Append trailing space when the user paused mid-sentence (no
-          // sentence-ending punctuation) so the next dictation flows naturally.
-          if (settings?.append_space_incomplete !== false) {
-            cleanedText = appendTrailingSpaceIfIncomplete(cleanedText);
-          }
+          // Trailing space so the next dictation flows naturally (separate
+          // settings for mid-sentence pauses and complete sentences).
+          cleanedText = appendTrailingSpace(cleanedText, {
+            incomplete: settings?.append_space_incomplete !== false,
+            complete: settings?.append_space_complete !== false,
+          });
 
           // Update transcriptionResult with cleaned text
           const finalResult = {
@@ -1142,10 +1143,11 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
         cleanedText = convertNumberWordsToDigits(cleanedText);
       }
 
-      // Append trailing space for incomplete sentences (mid-sentence pause)
-      if (settings?.append_space_incomplete !== false) {
-        cleanedText = appendTrailingSpaceIfIncomplete(cleanedText);
-      }
+      // Trailing space for incomplete text and/or complete sentences
+      cleanedText = appendTrailingSpace(cleanedText, {
+        incomplete: settings?.append_space_incomplete !== false,
+        complete: settings?.append_space_complete !== false,
+      });
 
       // Format output
       const formatter = useTranscriptFormatter();

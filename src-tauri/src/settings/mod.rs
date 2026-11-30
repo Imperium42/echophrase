@@ -350,6 +350,8 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub append_space_incomplete: Option<bool>,
     #[serde(default)]
+    pub append_space_complete: Option<bool>,
+    #[serde(default)]
     pub convert_spoken_punctuation: Option<bool>,
     #[serde(default)]
     pub hotkey_mode: Option<String>,
@@ -457,6 +459,7 @@ impl SettingsPatch {
             remove_filler_words,
             use_numeric_digits,
             append_space_incomplete,
+            append_space_complete,
             convert_spoken_punctuation,
             restore_clipboard_after_paste,
             auto_detected_model,
@@ -577,6 +580,8 @@ pub struct AppSettings {
     pub use_numeric_digits: bool, // Display numbers as digits (1, 2) instead of text (one, two)
     #[serde(default = "default_true")]
     pub append_space_incomplete: bool, // Append trailing space when output lacks sentence-ending punctuation
+    #[serde(default = "default_true")]
+    pub append_space_complete: bool, // Append trailing space after complete sentences (. ! ?)
     #[serde(default = "default_true")]
     pub convert_spoken_punctuation: bool, // Turn spoken "question mark" / "exclamation mark" into ? / !
     /// Push to Talk hotkey behavior: "hybrid" (tap toggles, hold+release stops),
@@ -741,28 +746,29 @@ impl Default for AppSettings {
             remove_filler_words: true,            // Remove filler words by default
             use_numeric_digits: false,            // Don't convert numbers to digits by default
             append_space_incomplete: true, // Append trailing space for incomplete sentences by default
+            append_space_complete: true, // ...and after complete sentences, so dictations don't glue together
             convert_spoken_punctuation: true, // Spoken "question mark" -> ?
             hotkey_mode: default_hotkey_mode(), // Tap toggles, hold+release stops
-            hotkey_cancel_enabled: true,   // Global Esc cancels while recording
+            hotkey_cancel_enabled: true, // Global Esc cancels while recording
             restore_clipboard_after_paste: false, // Keep the transcript on the clipboard
-            json_metadata_template: None,  // Use default JSON template
-            auto_detected_model: false,    // Not auto-detected until first launch detection runs
-            execution_provider: None,      // Auto-detect by default
-            transform_enabled: false,      // Transform disabled by default
+            json_metadata_template: None, // Use default JSON template
+            auto_detected_model: false,  // Not auto-detected until first launch detection runs
+            execution_provider: None,    // Auto-detect by default
+            transform_enabled: false,    // Transform disabled by default
             transform_model: Some(DEFAULT_TRANSFORM_MODEL_ID.to_string()), // Bundled tiny tier
             transform_rules: DEFAULT_TRANSFORM_RULES.to_string(), // Default transform rules
-            save_directory: None,          // No auto-save directory configured
-            ui_locale: "en".to_string(),   // Default to English UI
-            recording_mode: None,          // Defaults to push_to_talk
-            silence_timeout: None,         // Defaults to 5 seconds in frontend
+            save_directory: None,        // No auto-save directory configured
+            ui_locale: "en".to_string(), // Default to English UI
+            recording_mode: None,        // Defaults to push_to_talk
+            silence_timeout: None,       // Defaults to 5 seconds in frontend
             minimize_to_tray_on_close: true, // Hide to tray on X click by default
             tray_close_notice_shown: false, // Show first-close notification once
-            input_device: None,            // Use the system default input
+            input_device: None,          // Use the system default input
             chinese_script: default_chinese_script(), // Traditional output by default
             ui_scale_mode: "auto".to_string(), // System default size (no extra zoom) by default
-            ui_scale_manual: 1.0,          // 100% when switched to manual
-            ui_scale_with_window: false,   // Opt-in window-size scaling
-            idle_unload_enabled: false,    // Opt-in; keeps the model hot by default
+            ui_scale_manual: 1.0,        // 100% when switched to manual
+            ui_scale_with_window: false, // Opt-in window-size scaling
+            idle_unload_enabled: false,  // Opt-in; keeps the model hot by default
             idle_unload_minutes: default_idle_unload_minutes(),
             history_enabled: true, // Remember recent transcripts (in memory only)
             history_limit: default_history_limit(),
