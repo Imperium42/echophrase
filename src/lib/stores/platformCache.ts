@@ -10,7 +10,7 @@
  * WSL/OS across components.
  *
  * Usage:
- *   import { platformCache } from '$lib/stores/platformCache';
+ *   import { platformCache } from '#lib/stores/platformCache.ts';
  *   const isWsl = platformCache.isWsl;       // sync, no await
  *   const platform = platformCache.platform;  // 'wsl' | 'windows' | 'macos' | 'linux' | 'unknown'
  */

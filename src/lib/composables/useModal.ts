@@ -20,7 +20,7 @@
  * ```
  */
 
-import { modalController, ModalPriority } from '$lib/stores/modalController';
+import { modalController, ModalPriority } from '#lib/stores/modalController.ts';
 
 export interface UseModalOptions {
   priority?: ModalPriority;

@@ -16,9 +16,9 @@ SPDX-License-Identifier: MPL-2.0
   import type { Snippet } from 'svelte';
   import HintTooltip from './HintTooltip.svelte';
   import WarningTooltip from './WarningTooltip.svelte';
-  import { Icon } from '$lib/icons';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { t } from '$lib/locales';
+  import { Icon } from '#lib/icons/index.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     /** Main label text */

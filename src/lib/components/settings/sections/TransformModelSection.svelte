@@ -14,10 +14,10 @@ SPDX-License-Identifier: MPL-2.0
 
   import { SettingsSection, SettingToggle, HintTooltip } from '../primitives';
   import { getSettingsContext } from '../context';
-  import { DEFAULT_TRANSFORM_RULES } from '$lib/types/settings';
-  import { getModelById, formatSize } from '$lib/types/models';
-  import { transformModelStore } from '$lib/stores/transformModelStore';
-  import { t } from '$lib/locales';
+  import { DEFAULT_TRANSFORM_RULES } from '#lib/types/settings.ts';
+  import { getModelById, formatSize } from '#lib/types/models.ts';
+  import { transformModelStore } from '#lib/stores/transformModelStore.ts';
+  import { t } from '#lib/locales/index.ts';
 
   const DEFAULT_TRANSFORM_MODEL_ID = 't5-mini-grammar';
 
@@ -194,7 +194,6 @@ SPDX-License-Identifier: MPL-2.0
 </SettingsSection>
 
 <style>
-
   .section-subtitle {
     font-size: 0.6875rem;
     color: #52525b;

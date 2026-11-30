@@ -12,7 +12,7 @@
  * - zh-TW: Traditional Chinese (繁體中文)
  *
  * Usage:
- *   import { t, locale, setLocale } from '$lib/locales';
+ *   import { t, locale, setLocale } from '#lib/locales/index.ts';
  *   const text = t('common.save'); // "Save" or "儲存"
  */
 
@@ -39,4 +39,4 @@ export {
   getCurrentLocale,
   translate,
   initLocale,
-} from '$lib/stores/locale.svelte';
+} from '#lib/stores/locale.svelte.ts';

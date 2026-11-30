@@ -6,7 +6,7 @@ SPDX-License-Identifier: MPL-2.0
 
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { Z_INDEX, setGlobalOverlayBlocking } from '$lib/stores/modalController';
+  import { Z_INDEX, setGlobalOverlayBlocking } from '#lib/stores/modalController.ts';
 
   /**
    * Full-screen loading overlay with modern water-like spinner

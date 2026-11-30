@@ -7,7 +7,7 @@ SPDX-License-Identifier: MPL-2.0
 <script lang="ts">
   import CheckIcon from '@lucide/svelte/icons/check';
   import { Select as SelectPrimitive } from 'bits-ui';
-  import { cn, type WithoutChild } from '$lib/utils.js';
+  import { cn, type WithoutChild } from '#lib/utils.js';
 
   let {
     ref = $bindable(null),

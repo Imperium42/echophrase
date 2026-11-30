@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('hotkeys-js', () => ({ default: Object.assign(vi.fn(), { unbind: vi.fn() }) }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-vi.mock('$lib/services/globalShortcutService', () => ({}));
+vi.mock('#lib/services/globalShortcutService.ts', () => ({}));
 
 import { createHoldHandlers, HYBRID_HOLD_MS, isMainKeyEvent, type HotkeyMode } from './useHotkeys';
 

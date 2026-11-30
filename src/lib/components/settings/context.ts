@@ -11,7 +11,7 @@
 
 import { getContext, setContext } from 'svelte';
 import type { Readable } from 'svelte/store';
-import type { TauriSettings } from '$lib/composables/useTauriSettings';
+import type { TauriSettings } from '#lib/composables/useTauriSettings.ts';
 
 /**
  * Context interface for settings components

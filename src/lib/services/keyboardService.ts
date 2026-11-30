@@ -20,10 +20,10 @@
  */
 
 import { writable, get } from 'svelte/store';
-import { mustInvoke } from '$lib/ipc/invoke';
-import { debugHidden } from '$lib/stores/debugVisibility';
-import { bannersHidden } from '$lib/stores/bannerVisibility';
-import { APP_ENV } from '$lib/config/environment';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { debugHidden } from '#lib/stores/debugVisibility.ts';
+import { bannersHidden } from '#lib/stores/bannerVisibility.ts';
+import { APP_ENV } from '#lib/config/environment.ts';
 
 // ===========================================================================
 // Section 1 - OS-level global shortcut registration (Tauri plugin)
@@ -328,7 +328,7 @@ export async function cleanup(): Promise<void> {
 
 /** Context object passed to setupGlobalKeyboard from the page component. */
 export interface KeyboardContext {
-  /** @deprecated - use mustInvoke from $lib/ipc/invoke directly */
+  /** @deprecated - use mustInvoke from #lib/ipc/invoke directly */
   invoke?: unknown;
   /** Check if any modal is open (includes modalController registrations) */
   isAnyModalOpen: () => boolean;

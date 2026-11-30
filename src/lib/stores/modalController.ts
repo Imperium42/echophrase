@@ -16,7 +16,7 @@
  *
  * Usage:
  * ```typescript
- * import { modalController } from '$lib/stores/modalController';
+ * import { modalController } from '#lib/stores/modalController.ts';
  *
  * // Register modal on mount
  * const modalId = modalController.push({
@@ -31,7 +31,7 @@
 
 import { writable, derived, get } from 'svelte/store';
 
-// Browser detection - simpler than importing from $app/environment
+// Browser detection - simpler than importing from $app/env
 const browser = typeof window !== 'undefined';
 
 /** Modal priority tiers - determines base z-index and ESC ordering */

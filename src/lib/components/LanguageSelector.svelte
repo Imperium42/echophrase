@@ -19,9 +19,9 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { onMount, onDestroy } from 'svelte';
-  import { locale, setLocale, t, LOCALES, type SupportedLocale } from '$lib/locales';
-  import { modalController } from '$lib/stores/modalController';
-  import { Icon } from '$lib/icons';
+  import { locale, setLocale, t, LOCALES, type SupportedLocale } from '#lib/locales/index.ts';
+  import { modalController } from '#lib/stores/modalController.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
   let dropdownOpen = false;
   let menuButton: HTMLButtonElement | null = null;

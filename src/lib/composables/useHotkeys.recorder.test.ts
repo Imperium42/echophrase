@@ -7,14 +7,14 @@ import { get } from 'svelte/store';
 
 vi.mock('hotkeys-js', () => ({ default: Object.assign(vi.fn(), { unbind: vi.fn() }) }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-vi.mock('$lib/utils/hotkeyStorage', () => ({
+vi.mock('#lib/utils/hotkeyStorage.ts', () => ({
   getHotkey: vi.fn(async () => 'shift+z'),
   setHotkey: vi.fn(async () => {}),
   getDefaultHotkey: () => 'ctrl+shift+space',
   DEFAULT_HOTKEY: 'ctrl+shift+space',
 }));
 // "ctrl+shift+space" is held by another app; everything else is free.
-vi.mock('$lib/services/globalShortcutService', () => ({
+vi.mock('#lib/services/globalShortcutService.ts', () => ({
   isShortcutAvailable: vi.fn(async (combo: string) => combo !== 'ctrl+shift+space'),
   registerShortcut: vi.fn(async () => true),
   unregisterCurrent: vi.fn(async () => {}),
@@ -24,7 +24,7 @@ vi.mock('$lib/services/globalShortcutService', () => ({
 }));
 
 import { useHotkeys } from './useHotkeys';
-import * as globalShortcutService from '$lib/services/globalShortcutService';
+import * as globalShortcutService from '#lib/services/globalShortcutService.ts';
 
 function press(init: KeyboardEventInit) {
   window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));

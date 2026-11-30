@@ -6,7 +6,7 @@ SPDX-License-Identifier: MPL-2.0
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
   import BrandLogo from './BrandLogo.svelte';
 
   export let isRecording = false;

@@ -7,7 +7,7 @@
  * Backed by Tauri settings (YAML) - single source of truth.
  */
 import { writable } from 'svelte/store';
-import { getHotkey, setHotkey, DEFAULT_HOTKEY } from '$lib/utils/hotkeyStorage';
+import { getHotkey, setHotkey, DEFAULT_HOTKEY } from '#lib/utils/hotkeyStorage.ts';
 
 interface HotkeyState {
   currentHotkey: string;
@@ -106,4 +106,4 @@ function createHotkeyStore() {
 
 export const hotkeyStore = createHotkeyStore();
 
-export { formatHotkey } from '$lib/utils/hotkeyFormatter';
+export { formatHotkey } from '#lib/utils/hotkeyFormatter.ts';

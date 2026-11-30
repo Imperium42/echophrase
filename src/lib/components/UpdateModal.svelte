@@ -7,8 +7,8 @@ SPDX-License-Identifier: MPL-2.0
 <script lang="ts">
   import ModalWindow from './ModalWindow.svelte';
   import { ArrowUpCircle } from '@lucide/svelte';
-  import { t } from '$lib/locales';
-  import { hasDevNotes, stripDevNotes } from '$lib/utils/releaseNotes';
+  import { t } from '#lib/locales/index.ts';
+  import { hasDevNotes, stripDevNotes } from '#lib/utils/releaseNotes.ts';
 
   interface Props {
     isOpen?: boolean;

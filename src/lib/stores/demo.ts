@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { writable } from 'svelte/store';
-import { isMac } from '$lib/utils/platform';
+import { isMac } from '#lib/utils/platform.ts';
 
 /**
  * State for the scripted marketing demo (DebugPanel > Demo).

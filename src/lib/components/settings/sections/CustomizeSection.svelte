@@ -12,11 +12,11 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { SettingsSection, SettingToggle, SettingNumberInput } from '../primitives';
-  import { HISTORY_LIMIT, MIN_HISTORY_LIMIT } from '$lib/stores/lastRun';
+  import { HISTORY_LIMIT, MIN_HISTORY_LIMIT } from '#lib/stores/lastRun.ts';
   import { getSettingsContext } from '../context';
   import OverlayPositionPicker from './OverlayPositionPicker.svelte';
-  import { OVERLAY_POSITIONS, type OverlayPosition } from '$lib/types/settings';
-  import { t } from '$lib/locales';
+  import { OVERLAY_POSITIONS, type OverlayPosition } from '#lib/types/settings.ts';
+  import { t } from '#lib/locales/index.ts';
 
   // Window-size reset moved to the Accessibility section (its Reset also
   // restores the default window size scaled by the current UI zoom).

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, expect, it } from 'vitest';
-import en from '$lib/locales/en.json';
+import en from '#lib/locales/en.json';
 import { buildSearchIndex, matchesSettingsSection, parseTerms } from './settingsSearch';
 
 describe('parseTerms', () => {

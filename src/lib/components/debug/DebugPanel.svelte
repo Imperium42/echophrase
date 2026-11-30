@@ -5,19 +5,19 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { mustInvoke } from '$lib/ipc/invoke';
-  import { debugLogsService } from '$lib/services/debugLogsService';
-  import { debugHidden } from '$lib/stores/debugVisibility';
-  import { demoChromeHidden } from '$lib/stores/demo';
-  import { bannersHidden } from '$lib/stores/bannerVisibility';
-  import { onboardingStore } from '$lib/stores/onboarding';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { useKeyedCopyFeedback } from '$lib/composables/useCopyFeedback';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
+  import { debugLogsService } from '#lib/services/debugLogsService.ts';
+  import { debugHidden } from '#lib/stores/debugVisibility.ts';
+  import { demoChromeHidden } from '#lib/stores/demo.ts';
+  import { bannersHidden } from '#lib/stores/bannerVisibility.ts';
+  import { onboardingStore } from '#lib/stores/onboarding.ts';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { useKeyedCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
   import { onMount, onDestroy } from 'svelte';
-  import { isUnsupportedMac } from '$lib/stores/platformCache';
-  import { debugShowMockUpdate, isUpdateAvailable } from '$lib/stores/updater';
-  import { requestDemo } from '$lib/services/demoService';
-  import { Icon } from '$lib/icons';
+  import { isUnsupportedMac } from '#lib/stores/platformCache.ts';
+  import { debugShowMockUpdate, isUpdateAvailable } from '#lib/stores/updater.ts';
+  import { requestDemo } from '#lib/services/demoService.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
   const copyFeedback = useKeyedCopyFeedback({ feedbackDuration: 1500 });
   const copiedKey = copyFeedback.copiedKey;

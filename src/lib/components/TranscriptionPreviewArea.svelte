@@ -15,12 +15,12 @@ SPDX-License-Identifier: MPL-2.0
    */
   import { onDestroy } from 'svelte';
   import type { Readable } from 'svelte/store';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
-  import { modalController } from '$lib/stores/modalController';
-  import { rightProjection } from '$lib/stores/rightProjection';
-  import { pageStore } from '$lib/stores/pageStore';
-  import { platformCache } from '$lib/stores/platformCache';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
+  import { modalController } from '#lib/stores/modalController.ts';
+  import { rightProjection } from '#lib/stores/rightProjection.ts';
+  import { pageStore } from '#lib/stores/pageStore.ts';
+  import { platformCache } from '#lib/stores/platformCache.ts';
 
   /** The current realtime text to display */
   export let realtimeText: Readable<string>;

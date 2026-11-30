@@ -9,7 +9,7 @@ SPDX-License-Identifier: MPL-2.0
   import { cubicOut } from 'svelte/easing';
   import { onDestroy, tick } from 'svelte';
   import ModalCloseButton from './ModalCloseButton.svelte';
-  import { modalController } from '$lib/stores/modalController';
+  import { modalController } from '#lib/stores/modalController.ts';
 
   export let isOpen = false;
   export let maxWidth = 'max-w-2xl';

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { get } from 'svelte/store';
-import { createDemoCursor, type DemoCursor } from '$lib/services/demoCursor';
+import { createDemoCursor, type DemoCursor } from '#lib/services/demoCursor.ts';
 import {
   demoRecording,
   demoRecordingTime,
@@ -13,8 +13,8 @@ import {
   demoCountdown,
   demoChromeHidden,
   demoModalOpen,
-} from '$lib/stores/demo';
-import { publishRun, restoreLatestRun } from '$lib/stores/lastRun';
+} from '#lib/stores/demo.ts';
+import { publishRun, restoreLatestRun } from '#lib/stores/lastRun.ts';
 
 /**
  * Scripted, self-running marketing demo: fake cursor clicks Record, then Stop,

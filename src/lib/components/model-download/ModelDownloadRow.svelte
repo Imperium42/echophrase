@@ -12,9 +12,9 @@ SPDX-License-Identifier: MPL-2.0
    * and handles click-to-select. Delegates compatibility logic to props.
    */
 
-  import { t } from '$lib/locales';
-  import type { ModelDefinition } from '$lib/types/models';
-  import FeatureBadge from '$lib/components/settings/primitives/FeatureBadge.svelte';
+  import { t } from '#lib/locales/index.ts';
+  import type { ModelDefinition } from '#lib/types/models.ts';
+  import FeatureBadge from '#lib/components/settings/primitives/FeatureBadge.svelte';
 
   interface Props {
     model: ModelDefinition;

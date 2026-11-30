@@ -13,10 +13,10 @@ SPDX-License-Identifier: MPL-2.0
    * ModelDownloadRow - this component only owns the filter controls.
    */
 
-  import { t } from '$lib/locales';
-  import type { ModelCategory } from '$lib/types/models';
+  import { t } from '#lib/locales/index.ts';
+  import type { ModelCategory } from '#lib/types/models.ts';
   import ModelDownloadRow from './ModelDownloadRow.svelte';
-  import { MODEL_REGISTRY, type ModelDefinition } from '$lib/types/models';
+  import { MODEL_REGISTRY, type ModelDefinition } from '#lib/types/models.ts';
 
   interface Props {
     category: ModelCategory;

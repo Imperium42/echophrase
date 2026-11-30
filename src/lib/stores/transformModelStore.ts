@@ -15,8 +15,8 @@
  */
 
 import { writable, get } from 'svelte/store';
-import { mustInvoke } from '$lib/ipc/invoke';
-import { getSettings, updateSetting } from '$lib/ipc/settings';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { getSettings, updateSetting } from '#lib/ipc/settings.ts';
 import type { Settings } from '../types/settings';
 import { getRecommendedModel, getAvailableModels } from '../types/models';
 

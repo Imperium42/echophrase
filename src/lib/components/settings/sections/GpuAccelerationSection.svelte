@@ -22,10 +22,10 @@ SPDX-License-Identifier: MPL-2.0
   import { onMount } from 'svelte';
   import { SettingsSection } from '../primitives';
   import HintTooltip from '../primitives/HintTooltip.svelte';
-  import { isWindows, isMac } from '$lib/utils/platform';
-  import { t } from '$lib/locales';
-  import { executionProviderStore } from '$lib/stores/executionProvider';
-  import { isTauriAvailable } from '$lib/ipc/invoke';
+  import { isWindows, isMac } from '#lib/utils/platform.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { executionProviderStore } from '#lib/stores/executionProvider.ts';
+  import { isTauriAvailable } from '#lib/ipc/invoke.ts';
 
   interface ExecutionProviderStatus {
     provider: string;

@@ -22,8 +22,8 @@
  * or the UI contradicts the real binding.
  */
 import { isMac } from './platform';
-import { platformCache } from '$lib/stores/platformCache';
-import { getHotkeyAlias } from '$lib/stores/hotkeyAliases';
+import { platformCache } from '#lib/stores/platformCache.ts';
+import { getHotkeyAlias } from '#lib/stores/hotkeyAliases.ts';
 
 /**
  * Are we on macOS? Prefer the backend-authoritative OS from platformCache

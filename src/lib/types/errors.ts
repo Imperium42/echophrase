@@ -6,7 +6,7 @@
  * Centralized Error Types and Handling
  */
 
-import { APP_ENV } from '$lib/config/environment';
+import { APP_ENV } from '#lib/config/environment.ts';
 
 /** Human label for the current environment, used in user-visible messages. */
 const ENV_LABEL: Record<typeof APP_ENV, string> = {

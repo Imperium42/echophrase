@@ -6,7 +6,7 @@ SPDX-License-Identifier: MPL-2.0
 
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { mustInvoke } from '$lib/ipc/invoke';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import ModalCloseButton from './ModalCloseButton.svelte';
   import HintTooltip from './settings/primitives/HintTooltip.svelte';
@@ -23,27 +23,27 @@ SPDX-License-Identifier: MPL-2.0
     type ModelCategory,
     type CustomModelInfo,
   } from '../types/models';
-  import { loadGpuContext, type GpuInfo, type ModelRecommendation } from '$lib/utils/GpuUtil';
-  import { pageStore, showImportCustomModelModal } from '$lib/stores/pageStore';
-  import { modelDownloadEvents } from '$lib/composables/useModelDownloadEvents';
+  import { loadGpuContext, type GpuInfo, type ModelRecommendation } from '#lib/utils/GpuUtil.ts';
+  import { pageStore, showImportCustomModelModal } from '#lib/stores/pageStore.ts';
+  import { modelDownloadEvents } from '#lib/composables/useModelDownloadEvents.ts';
   import { fade } from 'svelte/transition';
-  import { modalController } from '$lib/stores/modalController';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { cmdOpenDirectory, cmdGetModelsDir } from '$lib/ipc/commands';
-  import { useCopyFeedback } from '$lib/composables/useCopyFeedback';
+  import { modalController } from '#lib/stores/modalController.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { cmdOpenDirectory, cmdGetModelsDir } from '#lib/ipc/commands.ts';
+  import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
   import {
     getCustomModelInfo,
     customModelChanged,
     importCustomModelFromUrl,
     getCustomModelDirPath,
-  } from '$lib/services/customModelService';
-  import { t } from '$lib/locales';
+  } from '#lib/services/customModelService.ts';
+  import { t } from '#lib/locales/index.ts';
   import ModelCategoryTabs from './model-download/ModelCategoryTabs.svelte';
   import DownloadingState from './model-download/DownloadingState.svelte';
   import {
     isModelCompatible as _isModelCompatible,
     getGpuTooltip as _getGpuTooltip,
-  } from '$lib/utils/modelCompatibility';
+  } from '#lib/utils/modelCompatibility.ts';
 
   type Props = {
     isDownloading?: boolean;
@@ -179,7 +179,7 @@ SPDX-License-Identifier: MPL-2.0
   let hideIncompatible: boolean = $state(true); // Hide incompatible models by default
   let easternOnly: boolean = $state(false); // Filter to Eastern-language-capable models (off by default)
 
-  // Local wrappers bind the pure utilities (in $lib/utils/modelCompatibility)
+  // Local wrappers bind the pure utilities (in #lib/utils/modelCompatibility)
   // to the current component's reactive state, so the rest of the file (and
   // the child <ModelDownloadActions/> that takes them as props) doesn't have
   // to know about the dependency injection.

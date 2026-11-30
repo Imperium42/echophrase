@@ -23,7 +23,7 @@
  */
 import { writable, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { isMac } from '$lib/utils/platform';
+import { isMac } from '#lib/utils/platform.ts';
 
 /** Sentinel the Rust `simulate_paste` command returns when trust is missing. */
 export const ACCESSIBILITY_REQUIRED = 'ACCESSIBILITY_REQUIRED';

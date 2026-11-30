@@ -9,7 +9,7 @@
  * Persisted via Tauri settings and synced across the app.
  *
  * Usage:
- *   import { locale, setLocale, t } from '$lib/stores/locale.svelte';
+ *   import { locale, setLocale, t } from '#lib/stores/locale.svelte.ts';
  *
  *   // Get current locale (reactive in .svelte contexts)
  *   locale.current // 'en' | 'zh-TW' | 'zh-CN'
@@ -27,7 +27,7 @@ import {
   getLocaleStrings,
   getNestedValue,
   isValidLocale,
-} from '$lib/locales/types';
+} from '#lib/locales/types.ts';
 
 // Reactive locale state
 let _locale = $state<SupportedLocale>(DEFAULT_LOCALE);

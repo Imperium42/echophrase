@@ -8,14 +8,14 @@
  */
 
 import { writable, get } from 'svelte/store';
-import { mustInvoke } from '$lib/ipc/invoke';
-import { modelStore } from '$lib/stores/modelStore';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { modelStore } from '#lib/stores/modelStore.ts';
 import type {
   CustomModelEntry,
   CustomModelError,
   CustomModelInfo,
   HfOnnxCandidate,
-} from '$lib/types/models';
+} from '#lib/types/models.ts';
 
 /**
  * Bumped after every import/replace/remove so all surfaces showing the custom

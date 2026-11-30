@@ -2,17 +2,17 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-import { mainKeyFromEvent } from '$lib/utils/hotkeyKey';
+import { mainKeyFromEvent } from '#lib/utils/hotkeyKey.ts';
 import { writable, derived, get } from 'svelte/store';
 import hotkeys from 'hotkeys-js';
 import { invoke } from '@tauri-apps/api/core';
-import { hotkeyStore } from '$lib/stores/hotkeys';
-import { hotkeyAliases } from '$lib/stores/hotkeyAliases';
-import { formatHotkey } from '$lib/utils/hotkeyFormatter';
-import { translate } from '$lib/locales';
-import { platformCache } from '$lib/stores/platformCache';
-import { isMac } from '$lib/utils/platform';
-import * as globalShortcutService from '$lib/services/globalShortcutService';
+import { hotkeyStore } from '#lib/stores/hotkeys.ts';
+import { hotkeyAliases } from '#lib/stores/hotkeyAliases.ts';
+import { formatHotkey } from '#lib/utils/hotkeyFormatter.ts';
+import { translate } from '#lib/locales/index.ts';
+import { platformCache } from '#lib/stores/platformCache.ts';
+import { isMac } from '#lib/utils/platform.ts';
+import * as globalShortcutService from '#lib/services/globalShortcutService.ts';
 
 // Configuration constants
 const HOTKEY_SAVE_COUNTDOWN_SECONDS = 3;

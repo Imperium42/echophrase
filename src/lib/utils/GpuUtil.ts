@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-import { mustInvoke, isTauriAvailable } from '$lib/ipc/invoke';
+import { mustInvoke, isTauriAvailable } from '#lib/ipc/invoke.ts';
 export interface SystemInfo {
   os: string;
   is_wsl: boolean;

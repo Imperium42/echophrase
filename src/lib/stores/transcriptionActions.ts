@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-import type { TranscriptionResult, TranscriptionState } from '$lib/types/transcription';
-import { defaultState } from '$lib/types/transcription';
+import type { TranscriptionResult, TranscriptionState } from '#lib/types/transcription.ts';
+import { defaultState } from '#lib/types/transcription.ts';
 
 /**
  * Creates transcription action methods for store

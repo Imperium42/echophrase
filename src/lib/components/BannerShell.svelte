@@ -19,8 +19,8 @@ SPDX-License-Identifier: MPL-2.0
    * Banner content (the actual button + tooltip + extras) goes in the slot.
    */
 
-  import { bannersHidden } from '$lib/stores/bannerVisibility';
-  import { demoSession } from '$lib/stores/demo';
+  import { bannersHidden } from '#lib/stores/bannerVisibility.ts';
+  import { demoSession } from '#lib/stores/demo.ts';
 
   /** z-index. UpgradeBanner/BetaBanner use 40 (sit under header dropdowns); LoginBanner/UpdateBanner use 50. */
   export let zIndex: 40 | 50 = 50;

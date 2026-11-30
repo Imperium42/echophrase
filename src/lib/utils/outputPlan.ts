@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-import type { TauriSettings } from '$lib/composables/useTauriSettings';
+import type { TauriSettings } from '#lib/composables/useTauriSettings.ts';
 
 /** What `deliverOutput` should actually do for the configured output modes. */
 export interface OutputPlan {

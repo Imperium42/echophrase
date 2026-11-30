@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /**
- * Public icon API. All consumers import from `$lib/icons` only.
+ * Public icon API. All consumers import from `#lib/icons/index.ts` only.
  *
  * - `Icon`: the single component used at every call site.
  * - `IconName`: the union of valid `name` props (autocompleted, type-checked).

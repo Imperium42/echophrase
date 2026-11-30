@@ -15,12 +15,12 @@ SPDX-License-Identifier: MPL-2.0
   import { onMount } from 'svelte';
   import { fly } from 'svelte/transition';
   import { SettingsSection, SettingToggle } from '../primitives';
-  import { isVerboseLoggingEnabled, setVerboseLoggingEnabled } from '$lib/utils/devLog';
-  import { WEBSITE_URLS, SPONSORS_URL, SOURCE_CODE_URL, isDev } from '$lib/config/environment';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { docsUrl } from '$lib/utils/docsUrl';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { isVerboseLoggingEnabled, setVerboseLoggingEnabled } from '#lib/utils/devLog.ts';
+  import { WEBSITE_URLS, SPONSORS_URL, SOURCE_CODE_URL, isDev } from '#lib/config/environment.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { docsUrl } from '#lib/utils/docsUrl.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
   import {
     currentVersion,
     updateStatus,
@@ -30,7 +30,7 @@ SPDX-License-Identifier: MPL-2.0
     initUpdater,
     openReleaseNotes,
     managedUpgrade,
-  } from '$lib/stores/updater';
+  } from '#lib/stores/updater.ts';
 
   let verboseLogs = $state(isVerboseLoggingEnabled());
 
@@ -206,7 +206,8 @@ SPDX-License-Identifier: MPL-2.0
       {/if}
       <button
         type="button"
-        use:floatTip class="release-notes-btn"
+        use:floatTip
+        class="release-notes-btn"
         onclick={openReleaseNotes}
         aria-label={t('update.viewReleaseNotes')}
       >
@@ -565,7 +566,12 @@ SPDX-License-Identifier: MPL-2.0
   .contract-link {
     color: inherit;
     text-decoration: underline;
-    text-decoration-color: rgba(249, 168, 212, 0.55); /* light pink-300, so it reads as a link, not a spellcheck squiggle */
+    text-decoration-color: rgba(
+      249,
+      168,
+      212,
+      0.55
+    ); /* light pink-300, so it reads as a link, not a spellcheck squiggle */
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
     transition:

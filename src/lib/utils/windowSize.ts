@@ -9,8 +9,8 @@
  * proportionally larger default window (width AND height), so scaled-up
  * content keeps fitting.
  */
-import { DEFAULT_WINDOW_SIZE } from '$lib/config/window';
-import { devWarn } from '$lib/utils/devLog';
+import { DEFAULT_WINDOW_SIZE } from '#lib/config/window.ts';
+import { devWarn } from '#lib/utils/devLog.ts';
 
 /**
  * Resize the window to the default size multiplied by the given UI zoom

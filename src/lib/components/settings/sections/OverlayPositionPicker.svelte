@@ -12,8 +12,8 @@ SPDX-License-Identifier: MPL-2.0
    * spot shows a tiny pill, the same shape as the real recording overlay.
    */
 
-  import { OVERLAY_POSITIONS, type OverlayPosition } from '$lib/types/settings';
-  import { t } from '$lib/locales';
+  import { OVERLAY_POSITIONS, type OverlayPosition } from '#lib/types/settings.ts';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     value: OverlayPosition;

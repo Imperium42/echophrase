@@ -9,9 +9,9 @@
  *
  * Usage:
  * ```typescript
- * import { SettingsModal } from '$lib/components/settings';
+ * import { SettingsModal } from '#lib/components/settings/index.ts';
  * // or for granular imports:
- * import { SettingsSection, SettingToggle } from '$lib/components/settings/primitives';
+ * import { SettingsSection, SettingToggle } from '#lib/components/settings/primitives/index.ts';
  * ```
  */
 

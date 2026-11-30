@@ -4,6 +4,8 @@
 
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
+import adapter from "@sveltejs/adapter-static";
+import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { createViteLicensePlugin } from "rollup-license-plugin";
 import { readFileSync } from "node:fs";
@@ -135,7 +137,18 @@ async function pickLicenseFile(moduleDir) {
 export default defineConfig(async () => ({
   plugins: [
     tailwindcss(),
-    sveltekit(),
+    // SvelteKit 3 config (formerly svelte.config.js). Tauri has no Node server
+    // for SSR, so adapter-static prerenders the app (SSG):
+    // https://v2.tauri.app/start/frontend/sveltekit/
+    sveltekit({
+      // Routes <style> blocks through PostCSS (lang="postcss" styles).
+      preprocess: vitePreprocess(),
+      adapter: adapter({
+        pages: "static",
+        assets: "static",
+        fallback: "index.html",
+      }),
+    }),
     // Copyleft guard: runs on every production build (apply: "build", so never in
     // dev). Fails the build naming the package if any npm package bundled into the
     // webview has a license outside ACCEPTED_LICENSES. Mirrors src-tauri/about.toml.

@@ -9,12 +9,12 @@ SPDX-License-Identifier: MPL-2.0
    * Minimal options modal for the scripted marketing demo (DebugPanel > Demo).
    * Dev-only: only reachable from the dev-only DebugPanel.
    */
-  import { demoModalOpen } from '$lib/stores/demo';
+  import { demoModalOpen } from '#lib/stores/demo.ts';
   import {
     loadDemoOptions,
     startDemoWithReload,
     type DemoOptions,
-  } from '$lib/services/demoService';
+  } from '#lib/services/demoService.ts';
 
   let options: DemoOptions = $state(loadDemoOptions());
 

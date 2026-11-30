@@ -14,8 +14,8 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { SettingsSection } from '../primitives';
-  import { locale, setLocale, t } from '$lib/locales';
-  import { LOCALES, isValidLocale } from '$lib/locales';
+  import { locale, setLocale, t } from '#lib/locales/index.ts';
+  import { LOCALES, isValidLocale } from '#lib/locales/index.ts';
 
   function handleChange(event: Event): void {
     const value = (event.currentTarget as HTMLSelectElement).value;

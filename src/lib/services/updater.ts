@@ -12,7 +12,7 @@
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
-import { translate } from '$lib/locales';
+import { translate } from '#lib/locales/index.ts';
 
 /** Track if we've already shown an update prompt this session */
 let updatePromptShown = false;

@@ -5,18 +5,18 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { modelStore } from '$lib/stores/modelStore';
-  import { transformModelStore } from '$lib/stores/transformModelStore';
-  import { getModelById } from '$lib/types/models';
-  import { useFadeOnIdle } from '$lib/composables/useFadeOnIdle';
-  import { tauriSettings } from '$lib/composables/useTauriSettings';
-  import { bottomCenterReady } from '$lib/composables/usePageLoadAnimation';
-  import { pageStore } from '$lib/stores/pageStore';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { transformModelStore } from '#lib/stores/transformModelStore.ts';
+  import { getModelById } from '#lib/types/models.ts';
+  import { useFadeOnIdle } from '#lib/composables/useFadeOnIdle.ts';
+  import { tauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { bottomCenterReady } from '#lib/composables/usePageLoadAnimation.ts';
+  import { pageStore } from '#lib/stores/pageStore.ts';
   import { onDestroy } from 'svelte';
-  import { t } from '$lib/locales';
-  import { executionProviderStore } from '$lib/stores/executionProvider';
-  import { demoSession, DEMO_MODEL_ID, demoProvider } from '$lib/stores/demo';
-  import { customModelChanged, getCustomModelInfo } from '$lib/services/customModelService';
+  import { t } from '#lib/locales/index.ts';
+  import { executionProviderStore } from '#lib/stores/executionProvider.ts';
+  import { demoSession, DEMO_MODEL_ID, demoProvider } from '#lib/stores/demo.ts';
+  import { customModelChanged, getCustomModelInfo } from '#lib/services/customModelService.ts';
 
   type Props = {
     /** Callback when model selector is clicked */

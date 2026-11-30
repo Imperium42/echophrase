@@ -8,7 +8,7 @@
  */
 
 import { writable, type Readable } from 'svelte/store';
-import { mustInvoke, isTauriAvailable } from '$lib/ipc/invoke';
+import { mustInvoke, isTauriAvailable } from '#lib/ipc/invoke.ts';
 
 export interface DebugLogsState {
   /** Array of log entries (newest first) */

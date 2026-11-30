@@ -16,7 +16,7 @@ SPDX-License-Identifier: MPL-2.0
   import { onDestroy, onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-  import { t, initLocale } from '$lib/locales';
+  import { t, initLocale } from '#lib/locales/index.ts';
 
   type OverlayState = 'hidden' | 'recording' | 'transcribing';
 

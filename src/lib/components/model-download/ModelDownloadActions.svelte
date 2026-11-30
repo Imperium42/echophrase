@@ -9,7 +9,7 @@ SPDX-License-Identifier: MPL-2.0
    * Cancel / Pause action group for an in-progress model download.
    */
 
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     progress: number;

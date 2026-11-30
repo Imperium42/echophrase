@@ -18,34 +18,34 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { onMount, onDestroy } from 'svelte';
-  import { onboardingStore } from '$lib/stores/onboarding';
-  import { startPageLoadAnimation } from '$lib/composables/usePageLoadAnimation';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { hotkeyStore, formatHotkey } from '$lib/stores/hotkeys';
-  import { hotkeyAliases } from '$lib/stores/hotkeyAliases';
+  import { onboardingStore } from '#lib/stores/onboarding.ts';
+  import { startPageLoadAnimation } from '#lib/composables/usePageLoadAnimation.ts';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { hotkeyStore, formatHotkey } from '#lib/stores/hotkeys.ts';
+  import { hotkeyAliases } from '#lib/stores/hotkeyAliases.ts';
   import { fade } from 'svelte/transition';
-  import { Icon } from '$lib/icons';
-  import { isLinux } from '$lib/utils/platform';
-  import { t } from '$lib/locales';
-  import { getModelById } from '$lib/types/models';
+  import { Icon } from '#lib/icons/index.ts';
+  import { isLinux } from '#lib/utils/platform.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { getModelById } from '#lib/types/models.ts';
   import LanguageSelector from './LanguageSelector.svelte';
-  import { useTauriSettings } from '$lib/composables/useTauriSettings';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { docsUrl } from '$lib/utils/docsUrl';
+  import { useTauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { docsUrl } from '#lib/utils/docsUrl.ts';
   import {
     ensureMicPermission,
     refreshMicPermissionStatus,
     openMicSystemSettings,
     requiresExplicitMicPermission,
     micPermissionStatus,
-  } from '$lib/composables/useMicPermission';
+  } from '#lib/composables/useMicPermission.ts';
   import {
     accessibilityGranted,
     currentAccessibilityGranted,
     openAccessibilitySystemSettings,
     refreshAccessibilityPermission,
     requestPastePermission,
-  } from '$lib/composables/useAccessibilityPermission';
+  } from '#lib/composables/useAccessibilityPermission.ts';
 
   interface Props {
     onOpenDownloadModal?: () => void;

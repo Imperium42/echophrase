@@ -13,8 +13,8 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { SettingsSection } from '../primitives';
-  import { t } from '$lib/locales';
-  import { resetModelDetection } from '$lib/utils/modelAutoDetect';
+  import { t } from '#lib/locales/index.ts';
+  import { resetModelDetection } from '#lib/utils/modelAutoDetect.ts';
 
   // Full reset state
   let isResetting = $state(false);
