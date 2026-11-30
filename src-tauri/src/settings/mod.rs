@@ -22,6 +22,20 @@ pub const CONFIG_DIR_ENV: &str = "ECHOPHRASE_CONFIG_DIR";
 
 static SETTINGS_CACHE: RwLock<Option<AppSettings>> = RwLock::new(None);
 
+/// Parse settings.yaml. The single YAML entry point (see `to_yaml`).
+fn from_yaml(contents: &str) -> Result<AppSettings> {
+    Ok(serde_saphyr::from_str(contents)?)
+}
+
+/// Serialize settings.yaml. Block scalars are off so long strings stay on one
+/// plain line, matching byte for byte what the old `serde_yml` crate wrote.
+fn to_yaml(settings: &AppSettings) -> Result<String> {
+    // SerializerOptions is #[non_exhaustive], so no struct-update syntax.
+    let mut options = serde_saphyr::SerializerOptions::default();
+    options.prefer_block_scalars = false;
+    Ok(serde_saphyr::to_string_with_options(settings, options)?)
+}
+
 /// Default model ID - matches frontend MODEL_REGISTRY default
 pub const DEFAULT_MODEL_ID: &str = "parakeet-tdt-0.6b-v3";
 
@@ -772,7 +786,7 @@ impl AppSettings {
         let config_path = Self::config_path()?;
         let settings = if config_path.exists() {
             let contents = fs::read_to_string(&config_path)?;
-            let mut settings = serde_yml::from_str::<AppSettings>(&contents)?;
+            let mut settings = from_yaml(&contents)?;
             settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
             // One-time migration: "en" was the hardcoded default before any UI
             // existed to change it, so it was never a deliberate user choice.
@@ -817,7 +831,7 @@ impl AppSettings {
             fs::create_dir_all(parent)?;
         }
 
-        let yaml = serde_yml::to_string(self)?;
+        let yaml = to_yaml(self)?;
         fs::write(&config_path, yaml)?;
         Ok(())
     }
@@ -1106,9 +1120,10 @@ mod tests {
     fn legacy_telemetry_enabled_key_is_ignored_on_load() {
         // Pre-removal settings.yaml files still carry `telemetry_enabled`.
         let settings: AppSettings =
-            serde_yml::from_str("model: parakeet-tdt-0.6b-v3\ntelemetry_enabled: true\n").unwrap();
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\ntelemetry_enabled: true\n")
+                .unwrap();
         assert_eq!(settings.model, "parakeet-tdt-0.6b-v3");
-        let yaml = serde_yml::to_string(&settings).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
         assert!(!yaml.contains("telemetry"), "key is dropped on next save");
     }
 
@@ -1157,7 +1172,7 @@ mod tests {
     fn convert_spoken_punctuation_defaults_on_and_patches() {
         // Pre-upgrade settings.yaml without the key must default ON
         let mut settings: AppSettings =
-            serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert!(settings.convert_spoken_punctuation);
         assert!(AppSettings::default().convert_spoken_punctuation);
 
@@ -1166,15 +1181,16 @@ mod tests {
         patch.apply_to(&mut settings);
         assert!(!settings.convert_spoken_punctuation);
 
-        let yaml = serde_yml::to_string(&settings).unwrap();
-        let reloaded: AppSettings = serde_yml::from_str(&yaml).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
+        let reloaded: AppSettings = serde_saphyr::from_str(&yaml).unwrap();
         assert!(!reloaded.convert_spoken_punctuation);
     }
 
     #[test]
     fn ui_scale_fields_default_when_missing() {
         // Simulates a pre-upgrade settings.yaml with no ui_scale_* keys
-        let settings: AppSettings = serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+        let settings: AppSettings =
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert_eq!(settings.ui_scale_mode, "auto");
         assert_eq!(settings.ui_scale_manual, 1.0);
         assert!(!settings.ui_scale_with_window);
@@ -1193,7 +1209,8 @@ mod tests {
             "qwen3-asr-0.6b",
             "custom",
         ] {
-            let settings: AppSettings = serde_yml::from_str(&format!("model: {}\n", id)).unwrap();
+            let settings: AppSettings =
+                serde_saphyr::from_str(&format!("model: {}\n", id)).unwrap();
             assert_eq!(settings.model, id, "model id '{}' was not preserved", id);
         }
     }
@@ -1202,7 +1219,7 @@ mod tests {
     /// leaving the app pointed at a model that cannot load.
     #[test]
     fn unknown_model_id_falls_back_to_default() {
-        let settings: AppSettings = serde_yml::from_str("model: not-a-real-model\n").unwrap();
+        let settings: AppSettings = serde_saphyr::from_str("model: not-a-real-model\n").unwrap();
         assert_eq!(settings.model, DEFAULT_MODEL_ID);
     }
 
@@ -1211,7 +1228,7 @@ mod tests {
     #[test]
     fn legacy_hosted_model_id_falls_back_to_default() {
         let settings: AppSettings =
-            serde_yml::from_str("model: hosted-whisper\nhosted_api_key: sk-old\n").unwrap();
+            serde_saphyr::from_str("model: hosted-whisper\nhosted_api_key: sk-old\n").unwrap();
         assert_eq!(settings.model, DEFAULT_MODEL_ID);
     }
 
@@ -1222,7 +1239,8 @@ mod tests {
         assert_eq!(defaults.idle_unload_minutes, 10);
 
         // Pre-upgrade settings.yaml with neither key
-        let settings: AppSettings = serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+        let settings: AppSettings =
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert!(!settings.idle_unload_enabled);
         assert_eq!(settings.idle_unload_minutes, 10);
     }
@@ -1234,8 +1252,8 @@ mod tests {
             idle_unload_minutes: 25,
             ..Default::default()
         };
-        let yaml = serde_yml::to_string(&settings).unwrap();
-        let parsed: AppSettings = serde_yml::from_str(&yaml).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
+        let parsed: AppSettings = serde_saphyr::from_str(&yaml).unwrap();
         assert!(parsed.idle_unload_enabled);
         assert_eq!(parsed.idle_unload_minutes, 25);
     }
@@ -1262,7 +1280,8 @@ mod tests {
         assert_eq!(defaults.history_limit, 10);
 
         // Pre-upgrade settings.yaml with neither key
-        let settings: AppSettings = serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+        let settings: AppSettings =
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert!(settings.history_enabled);
         assert_eq!(settings.history_limit, 10);
     }
@@ -1283,7 +1302,7 @@ mod tests {
 
     #[test]
     fn recording_overlay_defaults_on_and_patches() {
-        let settings: AppSettings = serde_yml::from_str(
+        let settings: AppSettings = serde_saphyr::from_str(
             "model: parakeet-tdt-0.6b-v3
 ",
         )
@@ -1317,8 +1336,8 @@ mod tests {
             ..Default::default()
         };
 
-        let yaml = serde_yml::to_string(&settings).unwrap();
-        let parsed: AppSettings = serde_yml::from_str(&yaml).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
+        let parsed: AppSettings = serde_saphyr::from_str(&yaml).unwrap();
         assert_eq!(parsed.ui_scale_mode, "manual");
         assert_eq!(parsed.ui_scale_manual, 1.5);
         assert!(parsed.ui_scale_with_window);
@@ -1409,5 +1428,55 @@ mod patch_tests {
         )
         .expect("legacy cloud-sync keys must not fail a patch");
         assert_eq!(Some("dark".to_string()), patch.theme);
+    }
+}
+
+/// settings.yaml compatibility with files written by the old `serde_yml` crate.
+#[cfg(test)]
+mod yaml_compat_tests {
+    use super::*;
+
+    /// Default settings exactly as `serde_yml` 0.0.12 wrote them (v1.1.0).
+    const SERDE_YML_DEFAULT: &str = include_str!("fixtures/settings_serde_yml_default.yaml");
+
+    #[test]
+    fn writer_output_matches_serde_yml_byte_for_byte() {
+        assert_eq!(to_yaml(&AppSettings::default()).unwrap(), SERDE_YML_DEFAULT);
+    }
+
+    #[test]
+    fn serde_yml_default_file_parses_and_round_trips() {
+        let settings = from_yaml(SERDE_YML_DEFAULT).unwrap();
+        assert_eq!(settings.model, "parakeet-tdt-0.6b-v3");
+        assert_eq!(settings.output_to, vec!["paste_at_cursor".to_string()]);
+        assert_eq!(settings.ui_scale_manual, 1.0);
+        assert_eq!(to_yaml(&settings).unwrap(), SERDE_YML_DEFAULT);
+    }
+
+    #[test]
+    fn serde_yml_styles_parse() {
+        // Shapes serde_yml emitted for non-default values: block literal for
+        // multi-line strings, quoted ambiguous scalars, populated maps.
+        let yaml = "model: parakeet-tdt-0.6b-v3\n\
+            hotkey_aliases:\n  ctrl+alt+a: ctrl+alt+b\n\
+            transform_rules: |-\n  line one\n  line two\n\
+            custom_model_name: 'yes'\n\
+            save_directory: C:\\Users\\me\\Documents\n\
+            history_limit: 25\n\
+            telemetry_enabled: true\n";
+        let settings = from_yaml(yaml).unwrap();
+        assert_eq!(settings.transform_rules, "line one\nline two");
+        assert_eq!(settings.custom_model_name.as_deref(), Some("yes"));
+        assert_eq!(
+            settings.save_directory.as_deref(),
+            Some("C:\\Users\\me\\Documents")
+        );
+        assert_eq!(settings.history_limit, 25);
+        assert_eq!(settings.hotkey_aliases.len(), 1);
+        let reloaded = from_yaml(&to_yaml(&settings).unwrap()).unwrap();
+        assert_eq!(reloaded.transform_rules, settings.transform_rules);
+        assert_eq!(reloaded.custom_model_name, settings.custom_model_name);
+        assert_eq!(reloaded.save_directory, settings.save_directory);
+        assert_eq!(reloaded.hotkey_aliases, settings.hotkey_aliases);
     }
 }

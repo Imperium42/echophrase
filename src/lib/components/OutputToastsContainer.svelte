@@ -17,26 +17,30 @@ SPDX-License-Identifier: MPL-2.0
    */
   import { onMount, onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { mustInvoke } from '$lib/ipc/invoke';
-  import { outputToasts, scheduleToastDismiss, type OutputToast } from '$lib/stores/outputToasts';
-  import { lastRun, lastRuns, historyPeekRequested } from '$lib/stores/lastRun';
-  import { demoChipsPinned } from '$lib/stores/demo';
-  import { rightProjection } from '$lib/stores/rightProjection';
-  import { useCopyFeedback } from '$lib/composables/useCopyFeedback';
-  import { t } from '$lib/locales';
-  import { Icon, type IconName } from '$lib/icons';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
+  import {
+    outputToasts,
+    scheduleToastDismiss,
+    type OutputToast,
+  } from '#lib/stores/outputToasts.ts';
+  import { lastRun, lastRuns, historyPeekRequested } from '#lib/stores/lastRun.ts';
+  import { demoChipsPinned } from '#lib/stores/demo.ts';
+  import { rightProjection } from '#lib/stores/rightProjection.ts';
+  import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon, type IconName } from '#lib/icons/index.ts';
   import OutputToastItem from './OutputToastItem.svelte';
   import {
     hasSeenHistoryPeek,
     markHistoryPeekSeen,
     resetHistoryPeekSeen,
-  } from '$lib/utils/historyPeek';
+  } from '#lib/utils/historyPeek.ts';
   import {
     stepHistory,
     historyLabel,
     pagerCaption,
     type PagerArrow,
-  } from '$lib/utils/historyPager';
+  } from '#lib/utils/historyPager.ts';
 
   /** History hint: once per app session, after a run and 5s of downtime, fade
    * in a gold "Hover for history" chevron pointing at this area, then fade it

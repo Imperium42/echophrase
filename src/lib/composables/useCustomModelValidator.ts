@@ -12,7 +12,7 @@
  * TODO(safetensors): allow `.safetensors` again once the Candle backend
  * returns (ONNX_ONLY_MODE lifted).
  */
-import { translate } from '$lib/locales';
+import { translate } from '#lib/locales/index.ts';
 
 /** Mirror of Rust `MAX_CUSTOM_MODEL_BYTES` (8 GB). */
 export const MAX_CUSTOM_MODEL_BYTES = 8 * 1024 * 1024 * 1024;

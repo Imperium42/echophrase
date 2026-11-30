@@ -14,8 +14,8 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import ModalWindow from './ModalWindow.svelte';
-  import { Icon } from '$lib/icons';
-  import type { IconName } from '$lib/icons';
+  import { Icon } from '#lib/icons/index.ts';
+  import type { IconName } from '#lib/icons/index.ts';
 
   type Props = {
     isOpen?: boolean;

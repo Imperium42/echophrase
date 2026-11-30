@@ -274,6 +274,8 @@ jobs:
         run: |
           bunx --bun vite build --mode ${{ needs.draft.outputs.channel == 'beta' && 'staging' || 'production' }}
           if ($LASTEXITCODE -ne 0) { throw "vite build failed" }
+          # vite can exit 0 without writing the site (seen with SvelteKit 3 on Bun 1.2).
+          if (-not (Test-Path static/_app/version.json)) { throw "vite build wrote no output (static/_app missing)" }
           $extra = @()
           if ('${{ needs.draft.outputs.channel }}' -eq 'beta') { $extra += @('--features', 'devtools') }
           if ('${{ steps.tsign_check.outputs.available }}' -eq 'true') { $extra += @('--config', "$env:RUNNER_TEMP\sign-config.json") }
@@ -597,6 +599,7 @@ jobs:
       - name: Build Tauri app
         run: |
           bunx --bun vite build --mode ${{ needs.draft.outputs.channel == 'beta' && 'staging' || 'production' }}
+          test -f static/_app/version.json || { echo "::error::vite build wrote no output (static/_app missing)"; exit 1; }
           bunx tauri build --ci ${{ needs.draft.outputs.channel == 'beta' && '--features devtools' || '' }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -713,6 +716,7 @@ jobs:
       - name: Build Tauri app
         run: |
           bunx --bun vite build --mode ${{ needs.draft.outputs.channel == 'beta' && 'staging' || 'production' }}
+          test -f static/_app/version.json || { echo "::error::vite build wrote no output (static/_app missing)"; exit 1; }
           bunx tauri build --ci --target aarch64-apple-darwin ${{ needs.draft.outputs.channel == 'beta' && '--features devtools' || '' }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

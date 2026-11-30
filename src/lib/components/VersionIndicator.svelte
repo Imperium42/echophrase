@@ -5,17 +5,17 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { t } from '$lib/locales';
-  import { useCopyFeedback } from '$lib/composables/useCopyFeedback';
-  import { versionReady } from '$lib/composables/usePageLoadAnimation';
-  import { useTauriSettings } from '$lib/composables/useTauriSettings';
-  import { formatGpuDebug, type GpuInfo, type OsInfo } from '$lib/utils/GpuUtil';
-  import { APP_ENV } from '$lib/config/environment';
-  import { mustInvoke } from '$lib/ipc/invoke';
+  import { t } from '#lib/locales/index.ts';
+  import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
+  import { versionReady } from '#lib/composables/usePageLoadAnimation.ts';
+  import { useTauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { formatGpuDebug, type GpuInfo, type OsInfo } from '#lib/utils/GpuUtil.ts';
+  import { APP_ENV } from '#lib/config/environment.ts';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
   import { onDestroy } from 'svelte';
-  import { Icon } from '$lib/icons';
-  import { openReleaseNotes } from '$lib/stores/updater';
-  import { demoSession } from '$lib/stores/demo';
+  import { Icon } from '#lib/icons/index.ts';
+  import { openReleaseNotes } from '#lib/stores/updater.ts';
+  import { demoSession } from '#lib/stores/demo.ts';
   // The scripted marketing demo shows the launch version, not the dev build's.
   const DEMO_VERSION = 'v1.0.0';
 

@@ -15,16 +15,16 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { tick } from 'svelte';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { transcription } from '$lib/stores/transcription';
-  import { hotkeyStore, formatHotkey } from '$lib/stores/hotkeys';
-  import { hotkeyAliases } from '$lib/stores/hotkeyAliases';
-  import { onboardingStore } from '$lib/stores/onboarding';
-  import { demoSession, DEMO_HOTKEY } from '$lib/stores/demo';
-  import { tauriSettings } from '$lib/composables/useTauriSettings';
-  import { resolveEmptyStateHint } from '$lib/utils/emptyStateHint';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { transcription } from '#lib/stores/transcription.ts';
+  import { hotkeyStore, formatHotkey } from '#lib/stores/hotkeys.ts';
+  import { hotkeyAliases } from '#lib/stores/hotkeyAliases.ts';
+  import { onboardingStore } from '#lib/stores/onboarding.ts';
+  import { demoSession, DEMO_HOTKEY } from '#lib/stores/demo.ts';
+  import { tauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { resolveEmptyStateHint } from '#lib/utils/emptyStateHint.ts';
   import { fade } from 'svelte/transition';
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     isRecording?: boolean;

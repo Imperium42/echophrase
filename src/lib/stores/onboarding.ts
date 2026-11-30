@@ -8,7 +8,7 @@
  */
 
 import { writable, get } from 'svelte/store';
-import { resetHistoryPeekSeen } from '$lib/utils/historyPeek';
+import { resetHistoryPeekSeen } from '#lib/utils/historyPeek.ts';
 
 interface OnboardingState {
   completed: boolean;

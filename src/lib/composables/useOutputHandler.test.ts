@@ -10,15 +10,15 @@ const clip = vi.hoisted(() => ({
 }));
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
 
-vi.mock('$lib/composables/useClipboard', () => ({ useClipboard: () => clip }));
+vi.mock('#lib/composables/useClipboard.ts', () => ({ useClipboard: () => clip }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: tauri.invoke }));
-vi.mock('$lib/utils/platform', () => ({ isWSLAsync: async () => false }));
-vi.mock('$lib/composables/useAccessibilityPermission', () => ({
+vi.mock('#lib/utils/platform.ts', () => ({ isWSLAsync: async () => false }));
+vi.mock('#lib/composables/useAccessibilityPermission.ts', () => ({
   isAccessibilityError: () => false,
   refreshAccessibilityPermission: vi.fn(),
   showAccessibilityModal: { set: vi.fn() },
 }));
-vi.mock('$lib/composables/useTauriSettings', async () => {
+vi.mock('#lib/composables/useTauriSettings.ts', async () => {
   const { writable } = await import('svelte/store');
   return { tauriSettings: writable({}) };
 });

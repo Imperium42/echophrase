@@ -7,7 +7,7 @@ SPDX-License-Identifier: MPL-2.0
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
-  import { useHotkeys } from '$lib/composables/useHotkeys';
+  import { useHotkeys } from '#lib/composables/useHotkeys.ts';
   /**
    * Hotkeys Section
    *
@@ -16,13 +16,13 @@ SPDX-License-Identifier: MPL-2.0
 
   import { SettingsSection, SettingToggle } from '../primitives';
   import { getSettingsContext } from '../context';
-  import { hotkeyStore } from '$lib/stores/hotkeys';
-  import { lastError as hotkeyRegisterError } from '$lib/services/keyboardService';
-  import { hotkeyAliases, HOTKEY_ALIAS_MAX_LEN } from '$lib/stores/hotkeyAliases';
-  import { platformCache } from '$lib/stores/platformCache';
-  import { formatHotkey, formatKeyToken } from '$lib/utils/hotkeyFormatter';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { hotkeyStore } from '#lib/stores/hotkeys.ts';
+  import { lastError as hotkeyRegisterError } from '#lib/services/keyboardService.ts';
+  import { hotkeyAliases, HOTKEY_ALIAS_MAX_LEN } from '#lib/stores/hotkeyAliases.ts';
+  import { platformCache } from '#lib/stores/platformCache.ts';
+  import { formatHotkey, formatKeyToken } from '#lib/utils/hotkeyFormatter.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
   const { settings, updateSetting } = getSettingsContext();
 

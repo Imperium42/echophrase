@@ -9,7 +9,7 @@
  * toasts, so each call site doesn't have to re-implement the same pattern.
  *
  * Usage:
- *   import { withToastError } from '$lib/utils/toastError';
+ *   import { withToastError } from '#lib/utils/toastError.ts';
  *   await withToastError(() => myAsyncAction(), setErrorState);
  */
 

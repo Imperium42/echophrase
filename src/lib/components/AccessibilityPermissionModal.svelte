@@ -5,9 +5,9 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
   import ModalWindow from './ModalWindow.svelte';
-  import { Icon } from '$lib/icons';
+  import { Icon } from '#lib/icons/index.ts';
   import {
     accessibilityGranted,
     currentAccessibilityGranted,
@@ -15,7 +15,7 @@ SPDX-License-Identifier: MPL-2.0
     refreshAccessibilityPermission,
     requestPastePermission,
     showAccessibilityModal,
-  } from '$lib/composables/useAccessibilityPermission';
+  } from '#lib/composables/useAccessibilityPermission.ts';
   import { onDestroy } from 'svelte';
 
   /**

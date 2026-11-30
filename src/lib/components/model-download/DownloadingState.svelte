@@ -18,8 +18,8 @@ SPDX-License-Identifier: MPL-2.0
    * Downloading viewState so the registry flow's look/animations are
    * unchanged, and BYO now matches it exactly instead of a lookalike.
    */
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
   import ModelDownloadActions from './ModelDownloadActions.svelte';
 
   interface Props {

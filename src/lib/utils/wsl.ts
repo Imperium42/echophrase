@@ -9,7 +9,7 @@
  * Avoids repeated IPC round-trips for environment detection.
  */
 
-import { platformCache } from '$lib/stores/platformCache';
+import { platformCache } from '#lib/stores/platformCache.ts';
 
 /** Returns true when running inside a WSL environment. */
 export function checkWslEnvironment(): boolean {

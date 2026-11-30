@@ -6,10 +6,10 @@ SPDX-License-Identifier: MPL-2.0
 
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
-  import { modelAutoSwitchToast } from '$lib/stores/modelAutoSwitchToast';
-  import { getModelById } from '$lib/types/models';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { modelAutoSwitchToast } from '#lib/stores/modelAutoSwitchToast.ts';
+  import { getModelById } from '#lib/types/models.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
   const modelName = (id: string) => getModelById(id)?.name ?? id;
 </script>

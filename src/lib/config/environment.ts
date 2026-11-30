@@ -57,7 +57,7 @@ export const WEBSITE_URLS = {
   privacy: `${EXTERNAL_WEBSITE_URL}/privacy`,
   download: `${EXTERNAL_WEBSITE_URL}/download`,
   support: `${EXTERNAL_WEBSITE_URL}/contact`,
-  /** Base docs host (unlocalized). Use `docsUrl()` from $lib/utils/docsUrl for
+  /** Base docs host (unlocalized). Use `docsUrl()` from #lib/utils/docsUrl for
    *  any docs page link - it prefixes this with the current locale's mirror path. */
   docs: 'https://docs.echophrase.com',
   discord: 'https://i42.games/discord',

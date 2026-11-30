@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 let mockCurrentLocale: 'en' | 'zh-TW' | 'zh-CN' = 'en';
 
-vi.mock('$lib/stores/locale.svelte', () => ({
+vi.mock('#lib/stores/locale.svelte.ts', () => ({
   getCurrentLocale: () => mockCurrentLocale,
 }));
 

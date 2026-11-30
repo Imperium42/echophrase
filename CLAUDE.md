@@ -59,7 +59,7 @@ cd src-tauri && cargo add <crate>  # Add Rust crate
 - **Audio**: `crates/echo-audio` (shared audio core: cpal capture, resampling, WAV I/O, AudioSource) + Voice Activity Detection (self-implemented Silero VAD V5). Live capture is fully in-memory on all platforms - no temp WAVs.
 - **GPU**: DirectML (Windows), CoreML (macOS); Linux/WSL is CPU-only. There is no CUDA. ORT is loaded dynamically via ort `load-dynamic`
 - **No server, no account**: since the v1.0.0 open-source move, the app is fully free and local. There is no login, tier, trial, payment, heartbeat, MOTD or server cloud sync. The only network calls are model downloads (huggingface.co) and the CrabNebula updater (cdn.crabnebula.app). There is no telemetry or analytics (removed 2026-11-23); see [TELEMETRY.md](TELEMETRY.md).
-- **Icons**: import `<Icon>` from `$lib/icons` only - never directly from `@lucide/svelte` or `simple-icons`. Add new icons to `src/lib/icons/registry.ts` (Lucide v1 for functional, Simple Icons for brand logos).
+- **Icons**: import `<Icon>` from `#lib/icons` only - never directly from `@lucide/svelte` or `simple-icons`. Add new icons to `src/lib/icons/registry.ts` (Lucide v1 for functional, Simple Icons for brand logos).
 - **Styling**: Tailwind CSS 4.x
 
 ### Frontend-Backend Communication

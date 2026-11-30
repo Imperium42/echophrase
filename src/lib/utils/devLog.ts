@@ -9,7 +9,7 @@
  * Use for sensitive debug info that shouldn't appear in production console.
  *
  * @example
- * import { devLog, devWarn, devError } from '$lib/utils/devLog';
+ * import { devLog, devWarn, devError } from '#lib/utils/devLog.ts';
  * devLog('[Auth]', 'User logged in:', user.email);
  * devWarn('[License]', 'Activation response:', response);
  */

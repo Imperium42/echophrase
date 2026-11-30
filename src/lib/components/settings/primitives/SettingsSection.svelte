@@ -17,10 +17,10 @@ SPDX-License-Identifier: MPL-2.0
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
-  } from '$lib/components/ui/collapsible';
+  } from '#lib/components/ui/collapsible/index.ts';
   import FeatureBadge from './FeatureBadge.svelte';
-  import { Icon } from '$lib/icons';
-  import { t } from '$lib/locales';
+  import { Icon } from '#lib/icons/index.ts';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     /** Section ID for scroll-to-section */

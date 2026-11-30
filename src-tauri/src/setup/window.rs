@@ -73,7 +73,7 @@ pub fn show_main_window(app: tauri::AppHandle) {
                 let (w, h) = gtk_win.size();
                 let was_resizable = gtk_win.is_resizable();
                 gtk_win.set_resizable(!was_resizable);
-                glib::idle_add_local_once(move || {
+                gtk::glib::idle_add_local_once(move || {
                     gtk_win.set_resizable(was_resizable);
                     gtk_win.resize(w, h);
                 });

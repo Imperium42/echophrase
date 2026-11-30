@@ -8,7 +8,7 @@ import { get } from 'svelte/store';
 const getManagedInstall = vi.fn();
 const check = vi.fn();
 
-vi.mock('$lib/utils/managedInstall', () => ({
+vi.mock('#lib/utils/managedInstall.ts', () => ({
   getManagedInstall: () => getManagedInstall(),
   isManagedInstall: async () => (await getManagedInstall()).managed,
 }));

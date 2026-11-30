@@ -15,13 +15,13 @@ SPDX-License-Identifier: MPL-2.0
 
   import { onMount, tick } from 'svelte';
   import ModalWindow from '../ModalWindow.svelte';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { transformModelStore } from '$lib/stores/transformModelStore';
-  import { modelDownloadEvents } from '$lib/composables/useModelDownloadEvents';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { transformModelStore } from '#lib/stores/transformModelStore.ts';
+  import { modelDownloadEvents } from '#lib/composables/useModelDownloadEvents.ts';
   import Skeleton from '../ui/Skeleton.svelte';
   import SettingsHeader from './SettingsHeader.svelte';
   import SettingsFooter from './SettingsFooter.svelte';
-  import { devLog } from '$lib/utils/devLog';
+  import { devLog } from '#lib/utils/devLog.ts';
 
   import {
     LanguageSection,
@@ -43,10 +43,10 @@ SPDX-License-Identifier: MPL-2.0
   } from './sections';
 
   import { setSettingsContext, type SettingsContext } from './context';
-  import { useTauriSettings } from '$lib/composables/useTauriSettings';
-  import { t } from '$lib/locales';
-  import { matchesSettingsSection } from '$lib/utils/settingsSearch';
-  import { isDev } from '$lib/config/environment';
+  import { useTauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { matchesSettingsSection } from '#lib/utils/settingsSearch.ts';
+  import { isDev } from '#lib/config/environment.ts';
 
   interface Props {
     /** Whether the modal is open */

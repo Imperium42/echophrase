@@ -11,9 +11,9 @@
  * "history") work in a Chinese UI and Simplified terms work in a Traditional UI.
  * Substring matching needs no word boundaries, so it works for CJK too.
  */
-import en from '$lib/locales/en.json';
-import zhTW from '$lib/locales/zh-TW.json';
-import zhCN from '$lib/locales/zh-CN.json';
+import en from '#lib/locales/en.json';
+import zhTW from '#lib/locales/zh-TW.json';
+import zhCN from '#lib/locales/zh-CN.json';
 
 type KeywordTable = Record<string, string>;
 

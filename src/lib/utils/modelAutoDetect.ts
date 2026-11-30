@@ -8,7 +8,7 @@
  * Calls into Rust backend for VRAM-based model selection on first launch.
  */
 
-import { mustInvoke } from '$lib/ipc/invoke';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
 import { writable } from 'svelte/store';
 
 /**

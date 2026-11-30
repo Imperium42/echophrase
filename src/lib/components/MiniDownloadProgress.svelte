@@ -5,8 +5,8 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
   /** Whether a download is actively in progress */
   export let isDownloadActive: boolean;

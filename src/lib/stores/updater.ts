@@ -134,7 +134,7 @@ export async function checkForUpdates(silent = false): Promise<boolean | null> {
   // Package-manager installs (Scoop/winget/brew) are upgraded by the manager.
   // Guarding here - not just at the startup call site - also covers the manual
   // Settings > About button, which would otherwise overwrite the managed files.
-  const { getManagedInstall } = await import('$lib/utils/managedInstall');
+  const { getManagedInstall } = await import('#lib/utils/managedInstall.ts');
   const managed = await getManagedInstall();
   managedUpgrade.set(null);
   if (managed.managed) {
@@ -246,7 +246,7 @@ export function resolveUpdatePrompt(confirmed: boolean): void {
  */
 export async function downloadAndInstall(): Promise<void> {
   // Same guard as checkForUpdates(): never write over a package-manager install.
-  const { isManagedInstall } = await import('$lib/utils/managedInstall');
+  const { isManagedInstall } = await import('#lib/utils/managedInstall.ts');
   if (await isManagedInstall()) {
     console.log('[Updater] Managed install; refusing to self-install an update.');
     state.update(s => ({ ...s, status: 'idle' }));

@@ -13,9 +13,9 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { SettingsSection } from '../primitives';
-  import { WEBSITE_URLS } from '$lib/config/environment';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { t } from '$lib/locales';
+  import { WEBSITE_URLS } from '#lib/config/environment.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { t } from '#lib/locales/index.ts';
 </script>
 
 <SettingsSection title={t('data.title')} icon="data" id="data-section">

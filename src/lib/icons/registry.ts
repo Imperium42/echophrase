@@ -5,7 +5,7 @@
 /**
  * Icon Registry - single source of truth for all UI icons.
  *
- * Consumer components MUST import `<Icon>` from `$lib/icons` and pass a
+ * Consumer components MUST import `<Icon>` from `#lib/icons/index.ts` and pass a
  * semantic `name`. They MUST NOT import directly from `@lucide/svelte` or
  * `simple-icons`. Adding a new icon = adding one row to `ICONS` below.
  *

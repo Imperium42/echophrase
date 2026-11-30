@@ -31,8 +31,8 @@
  */
 import { writable } from 'svelte/store';
 import { tauriSettings, type TauriSettings } from './useTauriSettings';
-import { devWarn } from '$lib/utils/devLog';
-import { DEFAULT_WINDOW_SIZE } from '$lib/config/window';
+import { devWarn } from '#lib/utils/devLog.ts';
+import { DEFAULT_WINDOW_SIZE } from '#lib/config/window.ts';
 
 /** Supported UI scale range - keep in sync with Rust UI_SCALE_MIN/MAX */
 export const UI_SCALE_MIN = 0.5;

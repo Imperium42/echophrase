@@ -5,8 +5,8 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { isUnsupportedMac } from '$lib/stores/platformCache';
-  import { t } from '$lib/locales';
+  import { isUnsupportedMac } from '#lib/stores/platformCache.ts';
+  import { t } from '#lib/locales/index.ts';
 </script>
 
 {#if $isUnsupportedMac}

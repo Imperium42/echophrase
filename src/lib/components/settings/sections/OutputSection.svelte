@@ -12,13 +12,13 @@ SPDX-License-Identifier: MPL-2.0
    * and JSON metadata template editor.
    */
 
-  import { mustInvoke } from '$lib/ipc/invoke';
-  import { cmdOpenDirectory } from '$lib/ipc/commands';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
+  import { cmdOpenDirectory } from '#lib/ipc/commands.ts';
   import { SettingsSection, SettingToggle, HintTooltip } from '../primitives';
   import { getSettingsContext } from '../context';
-  import { getAvailableOutputFormats, getAvailableOutputModes } from '$lib/types/settings';
-  import { t } from '$lib/locales';
-  import { isWindows, isMac, isLinux } from '$lib/utils/platform';
+  import { getAvailableOutputFormats, getAvailableOutputModes } from '#lib/types/settings.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { isWindows, isMac, isLinux } from '#lib/utils/platform.ts';
   import { truncatePath } from './output/outputActions';
   import JsonTemplateEditor from './output/JsonTemplateEditor.svelte';
 

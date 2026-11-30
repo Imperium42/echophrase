@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { useCustomModelValidator, MAX_CUSTOM_MODEL_BYTES } from './useCustomModelValidator';
-import { parseCustomModelError } from '$lib/services/customModelService';
+import { parseCustomModelError } from '#lib/services/customModelService.ts';
 
 describe('useCustomModelValidator', () => {
   const validator = useCustomModelValidator();

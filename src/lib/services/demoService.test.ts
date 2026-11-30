@@ -14,8 +14,8 @@ import {
   sanitizeDemoOptions,
   DEMO_TEXT,
 } from './demoService';
-import { demoRecording, demoChipsPinned, demoSession, demoCountdown } from '$lib/stores/demo';
-import { lastRun } from '$lib/stores/lastRun';
+import { demoRecording, demoChipsPinned, demoSession, demoCountdown } from '#lib/stores/demo.ts';
+import { lastRun } from '#lib/stores/lastRun.ts';
 
 const CURSOR_SELECTOR = 'div[aria-hidden="true"]';
 

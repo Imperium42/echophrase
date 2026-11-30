@@ -5,17 +5,17 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { t } from '$lib/locales';
-  import { useFadeOnIdle } from '$lib/composables/useFadeOnIdle';
-  import { useCopyFeedback } from '$lib/composables/useCopyFeedback';
-  import { useHotkeys } from '$lib/composables/useHotkeys';
-  import { tauriSettings } from '$lib/composables/useTauriSettings';
-  import { bottomLeftReady } from '$lib/composables/usePageLoadAnimation';
-  import { transcription } from '$lib/stores/transcription';
-  import { pageStore } from '$lib/stores/pageStore';
-  import { requestHistoryPeek } from '$lib/stores/lastRun';
+  import { t } from '#lib/locales/index.ts';
+  import { useFadeOnIdle } from '#lib/composables/useFadeOnIdle.ts';
+  import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
+  import { useHotkeys } from '#lib/composables/useHotkeys.ts';
+  import { tauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { bottomLeftReady } from '#lib/composables/usePageLoadAnimation.ts';
+  import { transcription } from '#lib/stores/transcription.ts';
+  import { pageStore } from '#lib/stores/pageStore.ts';
+  import { requestHistoryPeek } from '#lib/stores/lastRun.ts';
   import { onMount, onDestroy } from 'svelte';
-  import { Icon } from '$lib/icons';
+  import { Icon } from '#lib/icons/index.ts';
 
   /** Whether recording is in progress */
   export let isRecording: boolean;

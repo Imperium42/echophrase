@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /**
- * @deprecated Use $lib/services/keyboardService instead.
+ * @deprecated Use #lib/services/keyboardService instead.
  * This file is a backward-compatibility shim.
  */
 export type { KeyboardContext } from './keyboardService';

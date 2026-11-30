@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import en from './en.json';
 import zhTW from './zh-TW.json';
 import zhCN from './zh-CN.json';
-import { mapLocaleCode } from '$lib/stores/locale.svelte';
+import { mapLocaleCode } from '#lib/stores/locale.svelte.ts';
 
 type Leaf = { key: string; value: string };
 

@@ -4,9 +4,9 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core';
 import { writable, get } from 'svelte/store';
-import { updateSettings } from '$lib/ipc/settings';
-import { mustInvoke } from '$lib/ipc/invoke';
-import { defaultSettings, type Settings } from '$lib/types/settings';
+import { updateSettings } from '#lib/ipc/settings.ts';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { defaultSettings, type Settings } from '#lib/types/settings.ts';
 
 export interface TauriSettings {
   model: string;

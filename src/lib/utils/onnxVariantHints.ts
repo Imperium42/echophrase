@@ -12,7 +12,7 @@
  * the generic ones they'd otherwise also match (eg `q4`, `fp16`).
  */
 
-import { translate } from '$lib/locales';
+import { translate } from '#lib/locales/index.ts';
 
 type VariantPattern = {
   test: RegExp;

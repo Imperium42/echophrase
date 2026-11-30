@@ -18,8 +18,8 @@
 
 import { writable, type Readable } from 'svelte/store';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { mustInvoke, safeInvoke } from '$lib/ipc/invoke';
-import { devError } from '$lib/utils/devLog';
+import { mustInvoke, safeInvoke } from '#lib/ipc/invoke.ts';
+import { devError } from '#lib/utils/devLog.ts';
 
 /** Cap on how long a single test session runs before auto-stopping. */
 const TEST_TIMEOUT_MS = 30_000;

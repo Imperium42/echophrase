@@ -13,8 +13,8 @@ SPDX-License-Identifier: MPL-2.0
    * distinguish live confirmations from resting history.
    */
   import { createEventDispatcher } from 'svelte';
-  import type { OutputToast } from '$lib/stores/outputToasts';
-  import { Icon, type IconName } from '$lib/icons';
+  import type { OutputToast } from '#lib/stores/outputToasts.ts';
+  import { Icon, type IconName } from '#lib/icons/index.ts';
 
   export let toast: OutputToast;
   export let halfOpacity: boolean = false;

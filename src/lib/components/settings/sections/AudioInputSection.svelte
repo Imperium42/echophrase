@@ -17,13 +17,13 @@ SPDX-License-Identifier: MPL-2.0
   import { onMount, onDestroy } from 'svelte';
   import { SettingsSection, HintTooltip, SettingSlider, FeatureBadge } from '../primitives';
   import { getSettingsContext } from '../context';
-  import { mustInvoke, safeInvoke } from '$lib/ipc/invoke';
-  import { useVadTest } from '$lib/composables/useVadTest';
+  import { mustInvoke, safeInvoke } from '#lib/ipc/invoke.ts';
+  import { useVadTest } from '#lib/composables/useVadTest.ts';
   import VadMeter from './audio/VadMeter.svelte';
-  import { t, translate } from '$lib/locales';
-  import { isLinux } from '$lib/utils/platform';
-  import { Icon } from '$lib/icons';
-  import { platformCache } from '$lib/stores/platformCache';
+  import { t, translate } from '#lib/locales/index.ts';
+  import { isLinux } from '#lib/utils/platform.ts';
+  import { Icon } from '#lib/icons/index.ts';
+  import { platformCache } from '#lib/stores/platformCache.ts';
 
   const { settings, updateSetting } = getSettingsContext();
   // Recording mode toggle is always shown so users can switch between

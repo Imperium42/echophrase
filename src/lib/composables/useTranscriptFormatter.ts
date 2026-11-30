@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-import type { TranscriptionResult } from '$lib/types/transcription';
+import type { TranscriptionResult } from '#lib/types/transcription.ts';
 
 /**
  * Default JSON metadata template with placeholder variables

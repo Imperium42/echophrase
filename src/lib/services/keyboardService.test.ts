@@ -16,7 +16,7 @@ const plugin = {
   unregisterAll: vi.fn(async () => held.clear()),
 };
 vi.mock('@tauri-apps/plugin-global-shortcut', () => plugin);
-vi.mock('$lib/ipc/invoke', () => ({ mustInvoke: vi.fn() }));
+vi.mock('#lib/ipc/invoke.ts', () => ({ mustInvoke: vi.fn() }));
 
 const service = await import('./keyboardService');
 

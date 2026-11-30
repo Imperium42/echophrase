@@ -8,14 +8,14 @@
  */
 
 import { writable, type Readable, get } from 'svelte/store';
-import { modelStore, preloadPhase } from '$lib/stores/modelStore';
-import { appLog, appWarn } from '$lib/utils/appLog';
-import { loadGpuContext, type GpuInfo, type OsInfo } from '$lib/utils/GpuUtil';
-import { initPlatformCache, platformCache } from '$lib/stores/platformCache';
-import { maybeAutoDetectModel } from '$lib/utils/modelAutoDetect';
-import { getModelById } from '$lib/types/models';
-import { devError } from '$lib/utils/devLog';
-import { executionProviderStore } from '$lib/stores/executionProvider';
+import { modelStore, preloadPhase } from '#lib/stores/modelStore.ts';
+import { appLog, appWarn } from '#lib/utils/appLog.ts';
+import { loadGpuContext, type GpuInfo, type OsInfo } from '#lib/utils/GpuUtil.ts';
+import { initPlatformCache, platformCache } from '#lib/stores/platformCache.ts';
+import { maybeAutoDetectModel } from '#lib/utils/modelAutoDetect.ts';
+import { getModelById } from '#lib/types/models.ts';
+import { devError } from '#lib/utils/devLog.ts';
+import { executionProviderStore } from '#lib/stores/executionProvider.ts';
 import type { HotkeyModeOptions } from './useHotkeys';
 
 let tauriWarningsPatched = false;
@@ -166,7 +166,7 @@ export function useAppInit(): AppInit {
             .then(() => console.log('Settings loaded from YAML'))
             .catch(err => console.warn('Failed to load settings:', err)),
           // Initialize locale
-          import('$lib/stores/locale.svelte')
+          import('#lib/stores/locale.svelte.ts')
             .then(({ initLocale }) => initLocale())
             .then(locale => console.log('[AppInit] Locale initialized:', locale))
             .catch(err => console.warn('[AppInit] Failed to initialize locale:', err)),
@@ -217,7 +217,7 @@ export function useAppInit(): AppInit {
           // tray). The backend is authoritative - resync so the UI can never
           // display a model the backend is not actually dispatching to.
           tauriListen('settings-changed', () => {
-            import('$lib/composables/useTauriSettings')
+            import('#lib/composables/useTauriSettings.ts')
               .then(({ refreshSettingsFromBackend }) => refreshSettingsFromBackend())
               .catch(err => console.warn('[AppInit] settings resync failed:', err));
           }),
@@ -383,7 +383,7 @@ export function useAppInit(): AppInit {
     // Also skipped for package-manager installs (Scoop/winget/brew): the
     // manager owns the installed version, so self-updating would desync it.
     if (!import.meta.env.DEV && typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-      import('$lib/utils/managedInstall')
+      import('#lib/utils/managedInstall.ts')
         .then(({ isManagedInstall }) => isManagedInstall())
         .catch(() => false)
         .then(managed => {
@@ -391,7 +391,7 @@ export function useAppInit(): AppInit {
             console.log('[Updater] Managed install detected; skipping background update check.');
             return;
           }
-          return import('$lib/stores/updater')
+          return import('#lib/stores/updater.ts')
             .then(({ initUpdater, checkForUpdates }) => {
               initUpdater().then(() => {
                 checkForUpdates(true).catch(err => {

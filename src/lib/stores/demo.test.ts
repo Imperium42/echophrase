@@ -5,9 +5,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const platform = vi.hoisted(() => ({ isMac: vi.fn(() => false) }));
-vi.mock('$lib/utils/platform', () => platform);
+vi.mock('#lib/utils/platform.ts', () => platform);
 
-import { demoProvider } from '$lib/stores/demo';
+import { demoProvider } from '#lib/stores/demo.ts';
 
 describe('demoProvider', () => {
   beforeEach(() => platform.isMac.mockReset());

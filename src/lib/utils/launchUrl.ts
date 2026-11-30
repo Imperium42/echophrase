@@ -14,8 +14,8 @@
  * - Linux native: xdg-open
  */
 
-import { safeInvoke } from '$lib/ipc/invoke';
-import { platformCache } from '$lib/stores/platformCache';
+import { safeInvoke } from '#lib/ipc/invoke.ts';
+import { platformCache } from '#lib/stores/platformCache.ts';
 
 /**
  * Open a URL in the system's default browser.

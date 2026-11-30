@@ -7,7 +7,7 @@ SPDX-License-Identifier: MPL-2.0
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
-  import { applyConsoleGate } from '$lib/utils/devLog';
+  import { applyConsoleGate } from '#lib/utils/devLog.ts';
 
   // Release builds: silence console.log/debug unless the user opted into verbose
   // logging (Settings > About). Runs before any store/service starts chattering.
@@ -20,23 +20,27 @@ SPDX-License-Identifier: MPL-2.0
     settingsInitialSection,
     settingsInitialSearch,
     showImportCustomModelModal,
-  } from '$lib/stores/pageStore';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { transformModelStore } from '$lib/stores/transformModelStore';
-  import { transcription } from '$lib/stores/transcription';
-  import { executionProviderStore } from '$lib/stores/executionProvider';
-  import { t } from '$lib/locales';
+  } from '#lib/stores/pageStore.ts';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { transformModelStore } from '#lib/stores/transformModelStore.ts';
+  import { transcription } from '#lib/stores/transcription.ts';
+  import { executionProviderStore } from '#lib/stores/executionProvider.ts';
+  import { t } from '#lib/locales/index.ts';
 
   // Composables
-  import { useRecording } from '$lib/composables/useRecording';
-  import { useAppInit } from '$lib/composables/useAppInit';
-  import { useModelDownloadEvents } from '$lib/composables/useModelDownloadEvents';
-  import { useRealtimePreview } from '$lib/composables/useRealtimePreview';
-  import { historyPeekRequested, resolveHistoryLimit, setHistoryLimit } from '$lib/stores/lastRun';
-  import { useFadeOnIdle } from '$lib/composables/useFadeOnIdle';
-  import { useTauriSettings, tauriSettings } from '$lib/composables/useTauriSettings';
-  import { initUiScale } from '$lib/composables/useUiScale';
-  import { rightProjection } from '$lib/stores/rightProjection';
+  import { useRecording } from '#lib/composables/useRecording.ts';
+  import { useAppInit } from '#lib/composables/useAppInit.ts';
+  import { useModelDownloadEvents } from '#lib/composables/useModelDownloadEvents.ts';
+  import { useRealtimePreview } from '#lib/composables/useRealtimePreview.ts';
+  import {
+    historyPeekRequested,
+    resolveHistoryLimit,
+    setHistoryLimit,
+  } from '#lib/stores/lastRun.ts';
+  import { useFadeOnIdle } from '#lib/composables/useFadeOnIdle.ts';
+  import { useTauriSettings, tauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { initUiScale } from '#lib/composables/useUiScale.ts';
+  import { rightProjection } from '#lib/stores/rightProjection.ts';
   import {
     startPageLoadAnimation,
     buttonReady,
@@ -44,37 +48,37 @@ SPDX-License-Identifier: MPL-2.0
     brandingReady,
     subtitleReady,
     topRightReady,
-  } from '$lib/composables/usePageLoadAnimation';
-  import { setupGlobalKeyboard } from '$lib/services/globalKeyboardService';
-  import { isUnsupportedMac } from '$lib/stores/platformCache';
+  } from '#lib/composables/usePageLoadAnimation.ts';
+  import { setupGlobalKeyboard } from '#lib/services/globalKeyboardService.ts';
+  import { isUnsupportedMac } from '#lib/stores/platformCache.ts';
 
   // Onboarding & hints
-  import { onboardingStore } from '$lib/stores/onboarding';
-  import Onboarding from '$lib/components/Onboarding.svelte';
-  import EmptyStateHint from '$lib/components/EmptyStateHint.svelte';
+  import { onboardingStore } from '#lib/stores/onboarding.ts';
+  import Onboarding from '#lib/components/Onboarding.svelte';
+  import EmptyStateHint from '#lib/components/EmptyStateHint.svelte';
 
   // Components
-  import BrandingHeader from '$lib/components/BrandingHeader.svelte';
-  import RecordButton from '$lib/components/RecordButton.svelte';
-  import { demoRecording, demoRecordingTime, demoActive, demoCountdown } from '$lib/stores/demo';
-  import { resumeDemoIfPending } from '$lib/services/demoService';
-  import DemoModal from '$lib/components/debug/DemoModal.svelte';
-  import SettingsButton from '$lib/components/SettingsButton.svelte';
-  // import ModelAutoDetectToast from '$lib/components/ModelAutoDetectToast.svelte'; // Disabled - awkward UX
-  import UpdateBanner from '$lib/components/UpdateBanner.svelte';
-  import { isUpdateAvailable } from '$lib/stores/updater';
-  import BottomLeftActions from '$lib/components/BottomLeftActions.svelte';
-  import ModelSelectorButton from '$lib/components/ModelSelectorButton.svelte';
-  import MiniDownloadProgress from '$lib/components/MiniDownloadProgress.svelte';
-  import TranscriptionPreviewArea from '$lib/components/TranscriptionPreviewArea.svelte';
-  import VersionIndicator from '$lib/components/VersionIndicator.svelte';
-  import DebugPanel from '$lib/components/debug/DebugPanel.svelte';
-  import ModelDownloadProgress from '$lib/components/ModelDownloadProgress.svelte';
-  import { SettingsModal } from '$lib/components/settings';
-  import ImportCustomModelModal from '$lib/components/ImportCustomModelModal.svelte';
-  import AccessibilityPermissionModal from '$lib/components/AccessibilityPermissionModal.svelte';
-  import UpdateModal from '$lib/components/UpdateModal.svelte';
-  import LoadingOverlay from '$lib/components/LoadingOverlay.svelte';
+  import BrandingHeader from '#lib/components/BrandingHeader.svelte';
+  import RecordButton from '#lib/components/RecordButton.svelte';
+  import { demoRecording, demoRecordingTime, demoActive, demoCountdown } from '#lib/stores/demo.ts';
+  import { resumeDemoIfPending } from '#lib/services/demoService.ts';
+  import DemoModal from '#lib/components/debug/DemoModal.svelte';
+  import SettingsButton from '#lib/components/SettingsButton.svelte';
+  // import ModelAutoDetectToast from '#lib/components/ModelAutoDetectToast.svelte'; // Disabled - awkward UX
+  import UpdateBanner from '#lib/components/UpdateBanner.svelte';
+  import { isUpdateAvailable } from '#lib/stores/updater.ts';
+  import BottomLeftActions from '#lib/components/BottomLeftActions.svelte';
+  import ModelSelectorButton from '#lib/components/ModelSelectorButton.svelte';
+  import MiniDownloadProgress from '#lib/components/MiniDownloadProgress.svelte';
+  import TranscriptionPreviewArea from '#lib/components/TranscriptionPreviewArea.svelte';
+  import VersionIndicator from '#lib/components/VersionIndicator.svelte';
+  import DebugPanel from '#lib/components/debug/DebugPanel.svelte';
+  import ModelDownloadProgress from '#lib/components/ModelDownloadProgress.svelte';
+  import { SettingsModal } from '#lib/components/settings/index.ts';
+  import ImportCustomModelModal from '#lib/components/ImportCustomModelModal.svelte';
+  import AccessibilityPermissionModal from '#lib/components/AccessibilityPermissionModal.svelte';
+  import UpdateModal from '#lib/components/UpdateModal.svelte';
+  import LoadingOverlay from '#lib/components/LoadingOverlay.svelte';
   import {
     showUpdateModal,
     updateVersion,
@@ -82,10 +86,10 @@ SPDX-License-Identifier: MPL-2.0
     resolveUpdatePrompt,
     downloadAndInstall,
     updateStatus,
-  } from '$lib/stores/updater';
-  import UnsupportedPlatformBanner from '$lib/components/UnsupportedPlatformBanner.svelte';
-  import OutputToastsContainer from '$lib/components/OutputToastsContainer.svelte';
-  import ModelAutoSwitchToast from '$lib/components/ModelAutoSwitchToast.svelte';
+  } from '#lib/stores/updater.ts';
+  import UnsupportedPlatformBanner from '#lib/components/UnsupportedPlatformBanner.svelte';
+  import OutputToastsContainer from '#lib/components/OutputToastsContainer.svelte';
+  import ModelAutoSwitchToast from '#lib/components/ModelAutoSwitchToast.svelte';
   // Initialize composables
   const { loadSettings: loadTauriSettings } = useTauriSettings();
   let uiScaleCleanup: (() => void) | null = null;

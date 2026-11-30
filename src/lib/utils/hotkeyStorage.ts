@@ -7,8 +7,8 @@
  * Single source of truth - no more localStorage split-brain.
  */
 
-import { getSettings, updateSetting } from '$lib/ipc/settings';
-import { platformCache } from '$lib/stores/platformCache';
+import { getSettings, updateSetting } from '#lib/ipc/settings.ts';
+import { platformCache } from '#lib/stores/platformCache.ts';
 
 const DEFAULT_HOTKEY = 'ctrl+shift+space';
 // macOS defaults to the dedicated Dictation (mic) key. We remap it to F13 at the

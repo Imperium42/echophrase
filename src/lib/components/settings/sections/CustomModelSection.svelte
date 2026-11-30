@@ -23,21 +23,21 @@ SPDX-License-Identifier: MPL-2.0
 
   import { onMount } from 'svelte';
   import { SettingsSection } from '../primitives';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
-  import { pageStore, showImportCustomModelModal } from '$lib/stores/pageStore';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
+  import { pageStore, showImportCustomModelModal } from '#lib/stores/pageStore.ts';
   import ConfirmModal from '../../ConfirmModal.svelte';
   import CustomModelCard from '../../CustomModelCard.svelte';
   import {
     customModelChanged,
     listCustomModels,
     removeCustomModel,
-  } from '$lib/services/customModelService';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { mustInvoke } from '$lib/ipc/invoke';
-  import type { CustomModelEntry } from '$lib/types/models';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { docsUrl } from '$lib/utils/docsUrl';
+  } from '#lib/services/customModelService.ts';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
+  import type { CustomModelEntry } from '#lib/types/models.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { docsUrl } from '#lib/utils/docsUrl.ts';
 
   let entries = $state<CustomModelEntry[]>([]);
   let selectedPath = $state<string | null>(null);

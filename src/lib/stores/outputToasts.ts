@@ -10,7 +10,7 @@
  */
 
 import { writable } from 'svelte/store';
-import { translate } from '$lib/locales';
+import { translate } from '#lib/locales/index.ts';
 
 // Matches CSS animation duration in app.css.
 const OUTPUT_TOAST_DURATION_MS = 3000;

@@ -4,17 +4,10 @@
 
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { resolve } from 'path';
-import { fileURLToPath } from 'url';
-
-const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   plugins: [svelte({ hot: false })],
   resolve: {
-    alias: {
-      $lib: resolve(__dirname, 'src/lib'),
-    },
     // Svelte 5 ships separate client/server builds selected via package export
     // conditions. Without forcing 'browser' here, vite-plugin-svelte compiles
     // components for SSR (index-server.js), and @testing-library/svelte's

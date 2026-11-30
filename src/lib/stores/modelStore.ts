@@ -3,13 +3,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { writable, get } from 'svelte/store';
-import { mustInvoke } from '$lib/ipc/invoke';
-import { getSettings, updateSetting } from '$lib/ipc/settings';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { getSettings, updateSetting } from '#lib/ipc/settings.ts';
 import { listen } from '@tauri-apps/api/event';
 import type { Settings } from '../types/settings';
 import { DEFAULT_MODEL_ID, getRecommendedModel, getAvailableModels } from '../types/models';
 import { showModelAutoSwitchToast } from './modelAutoSwitchToast';
-import { appLog, appWarn } from '$lib/utils/appLog';
+import { appLog, appWarn } from '#lib/utils/appLog.ts';
 import { translate } from './locale.svelte';
 
 // ============================================================================
