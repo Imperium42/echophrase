@@ -397,6 +397,8 @@ jobs:
           fi
 
           REPO="imperium42/echophrase-releases"
+          # Real file, not <(...): process substitution breaks gh.exe on the Windows runner (v1.2.0).
+          bash scripts/changelog-section.sh > release-notes.md
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists on ${REPO}; uploading asset (clobber)."
             gh release upload "$TAG" "$ASSET_NAME" --repo "$REPO" --clobber
@@ -404,7 +406,7 @@ jobs:
             gh release create "$TAG" "$ASSET_NAME" \
               --repo "$REPO" \
               --title "Echophrase ${VERSION}" \
-              --notes-file <(bash scripts/changelog-section.sh) \
+              --notes-file release-notes.md \
               $LATEST_FLAG $PRERELEASE_FLAG
           fi
 
@@ -800,6 +802,8 @@ jobs:
           fi
 
           REPO="imperium42/echophrase-releases"
+          # Real file, not <(...): process substitution breaks gh.exe on the Windows runner (v1.2.0).
+          bash scripts/changelog-section.sh > release-notes.md
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists on ${REPO}; uploading asset (clobber)."
             gh release upload "$TAG" "$ASSET_NAME" --repo "$REPO" --clobber
@@ -807,7 +811,7 @@ jobs:
             gh release create "$TAG" "$ASSET_NAME" \
               --repo "$REPO" \
               --title "Echophrase ${VERSION}" \
-              --notes-file <(bash scripts/changelog-section.sh) \
+              --notes-file release-notes.md \
               $LATEST_FLAG $PRERELEASE_FLAG
           fi
 
