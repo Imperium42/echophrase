@@ -23,6 +23,9 @@
 #   - TAURI_SIGNING_PRIVATE_KEY: Tauri signing key (~/.tauri/echophrase.key contents)
 #   - TAURI_SIGNING_PRIVATE_KEY_PASSWORD: Signing key password
 #
+# Optional (one-line release announcement in the #echophrase Discord channel):
+#   - DISCORD_WEBHOOK_URL: channel webhook URL (unset = step skipped)
+#
 # Optional (Azure Trusted Signing for Windows code signing - eliminates SmartScreen):
 #   - AZURE_TENANT_ID: Imperium42 Entra tenant ID
 #   - AZURE_CLIENT_ID: Service principal client ID with Trusted Signing Certificate Profile Signer role
@@ -129,7 +132,7 @@ jobs:
             awk '
               /^## \[/ { found=1 }
               found { print }
-            ' CHANGELOG.md > notes.md
+            ' CHANGELOG.md | grep -v '^<!-- discord:' > notes.md || true
           fi
           if [ ! -s notes.md ]; then
             echo "- Bug fixes and improvements." > notes.md
@@ -399,7 +402,7 @@ jobs:
             gh release create "$TAG" "$ASSET_NAME" \
               --repo "$REPO" \
               --title "Echophrase ${VERSION}" \
-              --notes "Echophrase ${VERSION} (Windows x64, signed NSIS installer). See https://echophrase.com for details." \
+              --notes-file <(bash scripts/changelog-section.sh) \
               $LATEST_FLAG $PRERELEASE_FLAG
           fi
 
@@ -800,7 +803,7 @@ jobs:
             gh release create "$TAG" "$ASSET_NAME" \
               --repo "$REPO" \
               --title "Echophrase ${VERSION}" \
-              --notes "Echophrase ${VERSION} (macOS, Apple Silicon). See https://echophrase.com for details." \
+              --notes-file <(bash scripts/changelog-section.sh) \
               $LATEST_FLAG $PRERELEASE_FLAG
           fi
 
@@ -939,6 +942,52 @@ jobs:
         with:
           command: release publish ${{ env.CN_APPLICATION }} --framework tauri --channel stable
           api-key: ${{ secrets.CN_API_KEY }}
+
+      # Announce in the #echophrase Discord channel. Never fails the release:
+      # the release is already published by this point.
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          VERSION: ${{ needs.draft.outputs.version }}
+          CHANNEL: ${{ needs.draft.outputs.channel }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
+            echo "::warning::DISCORD_WEBHOOK_URL not configured; skipping Discord announcement."
+            exit 0
+          fi
+          # "v1.2.0 released - new X, fixed Y": one short headline per CHANGELOG
+          # bullet of this release (text before the first ":" or ".", max 60
+          # chars), skipping ### Developers. A `<!-- discord: ... -->` line in
+          # the release's CHANGELOG section overrides the auto summary. Masked link in <> = no embed.
+          SUMMARY=$(python3 - <<'PY'
+          import re
+          sec, items, kind = 0, [], None
+          verbs = {"added": "new", "fixed": "fixed", "improved": "improved", "changed": "changed"}
+          for line in open("CHANGELOG.md", encoding="utf-8"):
+              if line.startswith("## ["):
+                  sec += 1
+                  continue
+              if sec != 1:
+                  continue
+              m = re.match(r"<!--\s*discord:\s*(.+?)\s*-->", line.strip())
+              if m:  # hand-written one-liner wins over the auto summary
+                  items = [m.group(1)]
+                  break
+              if line.startswith("### "):
+                  kind = verbs.get(line[4:].strip().lower())
+              elif kind and line.startswith("- "):
+                  head = re.split(r"[:.](\s|$)", line[2:].strip(), maxsplit=1)[0]
+                  head = head if len(head) <= 60 else head[:57].rstrip() + "..."
+                  items.append(f"{kind} {head[0].lower()}{head[1:]}")
+          print(", ".join(items)[:1800] or "bug fixes and improvements")
+          PY
+          )
+          URL="https://github.com/Imperium42/echophrase-releases/releases/tag/v${VERSION}"
+          MSG="[v${VERSION}](<${URL}>) released - ${SUMMARY}"
+          jq -n --arg c "$MSG" '{content: $c}' > discord.json
+          curl -fsS -H "Content-Type: application/json" --data @discord.json "$DISCORD_WEBHOOK_URL"
 
       - name: Summary
         run: |
