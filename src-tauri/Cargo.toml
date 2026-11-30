@@ -102,6 +102,8 @@ candle-transformers = { version = "0.9.2" }
 ort = { version = "2.0.0-rc.12", features = ["directml", "load-dynamic", "preload-dylibs", "ndarray"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Recording overlay as a non-activating NSPanel (floats over full-screen apps, never takes focus).
+tauri-nspanel = "2.1.1"
 candle-core = { version = "0.9.2", features = ["metal"] }
 candle-nn = { version = "0.9.2", features = ["metal"] }
 candle-transformers = { version = "0.9.2", features = ["metal"] }

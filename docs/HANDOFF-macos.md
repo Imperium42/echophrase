@@ -20,7 +20,10 @@ Start from `main` at or after `76431ac`. Delete this file when the work below is
   (default on, Settings > Hotkeys). Verified on Windows (Esc from another app cancels).
 - **Line endings**: `.gitattributes` pins LF (PR #44). A fresh Mac clone needs nothing.
 
-## Task 1: native overlay window (main work)
+## Task 1: native overlay window (main work) - DONE
+
+Done on branch `feat/macos-overlay-nspanel`: non-activating NSPanel via `tauri-nspanel` 2.1.1,
+verified on the Mac (focus, paste, full screen, Spaces, X, Esc). Vibrancy still optional.
 
 Goal: the pill floats over full-screen apps and across Spaces and can NEVER take key focus
 (pasting at the cursor depends on the user's app keeping focus).

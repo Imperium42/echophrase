@@ -5,7 +5,7 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Recording Overlay: a small floating pill with a live waveform shows while you record, in any app. Cancel with its X or by pressing Esc (Windows and macOS; turn Esc off in Settings > Hotkeys). Pick its screen corner or turn it off in Settings > Customize.
+- Recording Overlay: a small floating pill with a live waveform shows while you record, in any app, including full-screen apps and other Spaces on macOS, and never takes focus from the app you are typing in. Cancel with its X or by pressing Esc (Windows and macOS; turn Esc off in Settings > Hotkeys). Pick its screen corner or turn it off in Settings > Customize.
 - Choose how many recent transcripts the history keeps (1-10), or turn it off: Settings > Customize > Transcript History.
 
 ### Fixed
