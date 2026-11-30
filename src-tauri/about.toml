@@ -41,6 +41,15 @@ accepted = [
 
 # Dev-only dependencies are not distributed in the shipped binary, so they carry
 # no attribution obligation - exclude them from the notice set.
+# Explicit targets so the output is identical on every OS (CI checks it on Linux,
+# maintainers regenerate on Windows/macOS) and covers every shipped platform.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+]
+
 ignore-dev-dependencies = true
 
 # Build dependencies compile tooling but can generate code linked into the
