@@ -1635,7 +1635,6 @@ dependencies = [
  "enigo",
  "fs4",
  "futures-util",
- "glib",
  "gtk",
  "hex",
  "hound",

@@ -154,6 +154,5 @@ tower = { version = "0.5.3", default-features = false, features = ["util"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
-glib = "0.18"
 
 # [profile.release] lives at the workspace root Cargo.toml.
