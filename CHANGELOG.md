@@ -15,6 +15,7 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Improved
 - Refreshed the startup loading animation.
+- The "mic settings" link shown when no sound is detected now opens Settings searched to your input options.
 
 ### Developers
 - Rust test runs are about 5x faster (no more duplicate library build for doctests and the app binary).
