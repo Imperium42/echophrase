@@ -641,6 +641,7 @@
     "currentVersion": "您目前是 {version}",
     "releaseNotes": "更新说明",
     "viewReleaseNotes": "更新说明",
+    "showDevChanges": "显示开发者变更",
     "releaseNotesTitle": "最新版本说明",
     "downloading": "下载中...",
     "installing": "正在安装更新...",

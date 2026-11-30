@@ -8,6 +8,7 @@ SPDX-License-Identifier: MPL-2.0
   import ModalWindow from './ModalWindow.svelte';
   import { ArrowUpCircle } from '@lucide/svelte';
   import { t } from '$lib/locales';
+  import { hasDevNotes, stripDevNotes } from '$lib/utils/releaseNotes';
 
   interface Props {
     isOpen?: boolean;
@@ -18,6 +19,28 @@ SPDX-License-Identifier: MPL-2.0
   }
 
   let { isOpen = false, version = '', releaseNotes = '', onUpdate, onLater }: Props = $props();
+
+  // "### Developers" changelog sections stay hidden unless the user opts in.
+  // Per-device convenience, so localStorage (wrapped: it can throw or be empty).
+  const SHOW_DEV_KEY = 'release-notes-show-dev';
+  function readShowDev(): boolean {
+    try {
+      return localStorage.getItem(SHOW_DEV_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+  let showDev = $state(readShowDev());
+  function setShowDev(value: boolean) {
+    showDev = value;
+    try {
+      localStorage.setItem(SHOW_DEV_KEY, value ? '1' : '0');
+    } catch {
+      // Not persisted; the choice still applies until the modal reloads.
+    }
+  }
+  let hasDev = $derived(hasDevNotes(releaseNotes));
+  let visibleNotes = $derived(showDev ? releaseNotes : stripDevNotes(releaseNotes));
 
   /** Minimal markdown -> HTML for release notes (headers, bullets, bold, code) */
   function renderMarkdown(md: string): string {
@@ -58,8 +81,18 @@ SPDX-License-Identifier: MPL-2.0
     {#if releaseNotes}
       <div class="release-notes">
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-        {@html renderMarkdown(releaseNotes)}
+        {@html renderMarkdown(visibleNotes)}
       </div>
+      {#if hasDev}
+        <label class="filter-checkbox">
+          <input
+            type="checkbox"
+            checked={showDev}
+            onchange={e => setShowDev(e.currentTarget.checked)}
+          />
+          <span>{t('update.showDevChanges')}</span>
+        </label>
+      {/if}
     {/if}
 
     <div class="update-actions">
@@ -104,6 +137,33 @@ SPDX-License-Identifier: MPL-2.0
     font-size: 0.8125rem;
     color: #38bdf8;
     margin: 0.125rem 0 0;
+  }
+
+  /* Same tiny checkbox as the model download filters (ModelCategoryTabs). */
+  .filter-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: #71717a;
+    cursor: pointer;
+    padding: 0.25rem 0;
+    margin-top: -0.5rem;
+    user-select: none;
+  }
+
+  .filter-checkbox input[type='checkbox'] {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 0.25rem;
+    border: 1px solid #3f3f46;
+    background: rgba(255, 255, 255, 0.02);
+    cursor: pointer;
+    accent-color: #84cc16;
+  }
+
+  .filter-checkbox:hover {
+    color: #a1a1aa;
   }
 
   .release-notes {

@@ -98,7 +98,7 @@ export function debugShowMockUpdate(): void {
     status: 'available',
     version: '99.0.0-mock',
     releaseNotes:
-      '## Mock Update\n\n- Simulated update for UI testing\n- Click **Later** to dismiss',
+      '## Mock Update\n\n- Simulated update for UI testing\n- Click **Later** to dismiss\n\n### Developers\n- Hidden unless "Show developer changes" is ticked',
     error: null,
   }));
   showUpdateModal.set(true);
