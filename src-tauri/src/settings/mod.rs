@@ -350,6 +350,8 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub append_space_incomplete: Option<bool>,
     #[serde(default)]
+    pub append_space_complete: Option<bool>,
+    #[serde(default)]
     pub convert_spoken_punctuation: Option<bool>,
     #[serde(default)]
     pub hotkey_mode: Option<String>,
@@ -457,6 +459,7 @@ impl SettingsPatch {
             remove_filler_words,
             use_numeric_digits,
             append_space_incomplete,
+            append_space_complete,
             convert_spoken_punctuation,
             restore_clipboard_after_paste,
             auto_detected_model,
@@ -577,6 +580,8 @@ pub struct AppSettings {
     pub use_numeric_digits: bool, // Display numbers as digits (1, 2) instead of text (one, two)
     #[serde(default = "default_true")]
     pub append_space_incomplete: bool, // Append trailing space when output lacks sentence-ending punctuation
+    #[serde(default = "default_true")]
+    pub append_space_complete: bool, // Append trailing space after complete sentences (. ! ?)
     #[serde(default = "default_true")]
     pub convert_spoken_punctuation: bool, // Turn spoken "question mark" / "exclamation mark" into ? / !
     /// Push to Talk hotkey behavior: "hybrid" (tap toggles, hold+release stops),
@@ -741,6 +746,7 @@ impl Default for AppSettings {
             remove_filler_words: true,            // Remove filler words by default
             use_numeric_digits: false,            // Don't convert numbers to digits by default
             append_space_incomplete: true, // Append trailing space for incomplete sentences by default
+            append_space_complete: true,   // ...and after complete sentences, so dictations don't glue together
             convert_spoken_punctuation: true, // Spoken "question mark" -> ?
             hotkey_mode: default_hotkey_mode(), // Tap toggles, hold+release stops
             hotkey_cancel_enabled: true,   // Global Esc cancels while recording

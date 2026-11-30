@@ -317,7 +317,9 @@
     "convertSpokenPunctuation": "轉換問號/驚嘆號",
     "convertSpokenPunctuationHint": "說出「question mark」或「exclamation mark」時，會直接轉成「?」或「!」。",
     "appendSpaceIncomplete": "為未完成的句子附加空格",
-    "appendSpaceIncompleteHint": "讓你可以在句子中途暫停並繼續聽寫，而不必每次都手動加空格。當轉錄文字未以 . ! 或 ? 結尾時，會自動附加一個尾隨空格。"
+    "appendSpaceIncompleteHint": "讓你可以在句子中途暫停並繼續聽寫，而不必每次都手動加空格。當轉錄文字未以 . ! 或 ? 結尾時，會自動附加一個尾隨空格。",
+    "appendSpaceComplete": "在完整句子後附加空格",
+    "appendSpaceCompleteHint": "當轉錄文字以 . ! 或 ? 結尾時，自動附加一個尾隨空格，讓下一段聽寫不會黏在前一句後面。"
   },
   "data": {
     "title": "法律資訊",
@@ -753,7 +755,7 @@
     "transform": "轉換, 文法, 語法, 改寫, 規則, 後處理, AI",
     "output": "輸出, 剪貼簿, 貼上, 複製, 檔案, 儲存",
     "audio": "音訊, 音頻, 麥克風, 輸入, 裝置, 錄音裝置",
-    "recording": "錄音, 語音偵測, VAD, 靜音, 贅字, 語氣詞, 數字, 時長",
+    "recording": "錄音, 語音偵測, VAD, 靜音, 贅字, 語氣詞, 數字, 時長, 空格, 間距, 尾隨空格, 標點",
     "hotkeys": "快捷鍵, 熱鍵, 鍵盤, 按鍵, 按住說話, esc, 取消, 捨棄, 中止",
     "customize": "自訂, 個人化, 外觀, 主題, 介面, 預覽, 速度, 通知, 歷史, 歷史紀錄, 轉錄, 隱私, 系統匣, 托盤, 浮動視窗, 錄音浮動視窗, 波形, 懸浮, 位置, 角落",
     "mcpServer": "MCP, CLI, 命令列, 代理, 智慧代理, Claude, 轉錄",

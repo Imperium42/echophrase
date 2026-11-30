@@ -25,6 +25,7 @@ show_last_on_hover: true
 remove_filler_words: true
 use_numeric_digits: false
 append_space_incomplete: true
+append_space_complete: true
 convert_spoken_punctuation: true
 hotkey_mode: hybrid
 hotkey_cancel_enabled: true

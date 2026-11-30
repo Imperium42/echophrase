@@ -99,6 +99,23 @@ export function convertSpokenPunctuation(text: string): string {
  * caller before formatting. Returns the text unchanged when it already ends in
  * terminal punctuation or is empty/whitespace-only.
  */
+/**
+ * Append a single trailing space so the next dictation doesn't glue onto this
+ * one. Incomplete text (no . ! ?) and complete sentences are controlled by
+ * separate settings. Returns the text unchanged when it's empty/whitespace-only
+ * or the matching setting is off.
+ */
+export function appendTrailingSpace(
+  text: string,
+  opts: { incomplete: boolean; complete: boolean }
+): string {
+  const trimmedEnd = text.replace(/\s+$/, '');
+  if (trimmedEnd.length === 0) return text;
+  const isComplete = /[.!?]$/.test(trimmedEnd);
+  const wanted = isComplete ? opts.complete : opts.incomplete;
+  return wanted ? trimmedEnd + ' ' : text;
+}
+
 export function appendTrailingSpaceIfIncomplete(text: string): string {
   const trimmedEnd = text.replace(/\s+$/, '');
   if (trimmedEnd.length > 0 && !/[.!?]$/.test(trimmedEnd)) {

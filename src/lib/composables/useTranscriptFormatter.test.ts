@@ -4,6 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
+  appendTrailingSpace,
   appendTrailingSpaceIfIncomplete,
   convertSpokenPunctuation,
   fixBrandName,
@@ -28,6 +29,35 @@ describe('appendTrailingSpaceIfIncomplete', () => {
   it('leaves empty or whitespace-only text unchanged', () => {
     expect(appendTrailingSpaceIfIncomplete('')).toBe('');
     expect(appendTrailingSpaceIfIncomplete('   ')).toBe('   ');
+  });
+});
+
+describe('appendTrailingSpace', () => {
+  const both = { incomplete: true, complete: true };
+
+  it('adds a space after complete sentences so dictations do not glue together', () => {
+    expect(appendTrailingSpace('Test one, two, three.', both)).toBe('Test one, two, three. ');
+    expect(appendTrailingSpace('Really?', both)).toBe('Really? ');
+    expect(appendTrailingSpace('Stop!', both)).toBe('Stop! ');
+  });
+
+  it('adds a space after incomplete text', () => {
+    expect(appendTrailingSpace('Hello, my name is', both)).toBe('Hello, my name is ');
+  });
+
+  it('respects each setting independently', () => {
+    expect(appendTrailingSpace('Done.', { incomplete: true, complete: false })).toBe('Done.');
+    expect(appendTrailingSpace('and then', { incomplete: false, complete: true })).toBe('and then');
+    expect(appendTrailingSpace('Done.', { incomplete: false, complete: true })).toBe('Done. ');
+  });
+
+  it('collapses existing trailing whitespace to a single space', () => {
+    expect(appendTrailingSpace('Done.   ', both)).toBe('Done. ');
+  });
+
+  it('leaves empty or whitespace-only text unchanged', () => {
+    expect(appendTrailingSpace('', both)).toBe('');
+    expect(appendTrailingSpace('   ', both)).toBe('   ');
   });
 });
 

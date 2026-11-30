@@ -33,6 +33,7 @@ export interface TauriSettings {
   remove_filler_words: boolean; // Remove um, uh, etc. from transcription output
   use_numeric_digits: boolean; // Display numbers as digits (1, 2) instead of text (one, two)
   append_space_incomplete?: boolean; // Append trailing space when output lacks sentence-ending punctuation (default true)
+  append_space_complete?: boolean; // Append trailing space after complete sentences (. ! ?) (default true)
   convert_spoken_punctuation?: boolean; // Turn spoken "question mark" / "exclamation mark" into ? / !
   hotkey_mode?: 'hybrid' | 'toggle' | 'hold'; // Push to Talk hotkey behavior (default hybrid: tap toggles, hold+release stops)
   hotkey_cancel_enabled?: boolean; // Esc cancels a recording from any app (default true; ignored on Linux)
@@ -274,6 +275,7 @@ async function resetToDefaults(): Promise<void> {
     remove_filler_words: true,
     use_numeric_digits: false, // Convert "one, two" to "1, 2"
     append_space_incomplete: true, // Append trailing space for incomplete sentences by default
+    append_space_complete: true, // Space after complete sentences too, so dictations don't glue together
     convert_spoken_punctuation: true, // "question mark" -> ?
     hotkey_mode: 'hybrid', // Tap toggles, hold+release stops
     hotkey_cancel_enabled: true, // Global Esc cancels while recording (not on Linux)
