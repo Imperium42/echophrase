@@ -30,6 +30,8 @@ jobs:
       - run: bun run test:run
       # Production build also runs the license guard in vite.config.js.
       - run: bunx --bun vite build --mode production
+      # vite can exit 0 without writing the site (seen with SvelteKit 3 on Bun 1.2).
+      - run: test -f static/_app/version.json || { echo "::error::vite build wrote no output"; exit 1; }
 
   # Decides whether the Rust matrix needs to run: only when something Rust can see
   # changed (the crates, Cargo files, toolchain, files compiled or bundled into the

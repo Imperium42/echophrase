@@ -6,7 +6,7 @@ authors = ["Imperium42"]
 license = "MPL-2.0"
 repository = "https://github.com/Imperium42/echophrase"
 edition = "2024"
-rust-version = "1.88.0"
+rust-version = "1.89"  # serde-saphyr floor. candle 0.11 needs newer (fails on 1.89: E0133 __cpuid_count); exact floor unverified, CI uses latest stable.
 keywords = ["speech-to-text", "transcription", "privacy", "desktop", "gpu"]
 categories = ["multimedia", "accessibility"]
 
