@@ -2,7 +2,7 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.2.0] - 2026-11-30
 
 ### Added
 - Recording Overlay: a small floating pill with a live waveform shows while you record, in any app, including full-screen apps and other Spaces on macOS, and never takes focus from the app you are typing in. Cancel with its X or by pressing Esc (Windows and macOS; turn Esc off in Settings > Hotkeys). Pick its screen corner or turn it off in Settings > Customize.
