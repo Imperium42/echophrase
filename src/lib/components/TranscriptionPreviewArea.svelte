@@ -39,7 +39,7 @@ SPDX-License-Identifier: MPL-2.0
   export let isSilenceResult: Readable<boolean>;
 
   function openMicSettings() {
-    pageStore.openSettings('audio-input');
+    pageStore.openSettingsWithSearch('input');
   }
 
   const MAX_PREVIEW_LENGTH = 280;

@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.2.0] - 2026-11-30
+<!-- discord: new recording overlay with live waveform, new Esc to cancel a recording, new transcript history size setting, fixed settings search in Chinese -->
 
 ### Added
 - Recording Overlay: a small floating pill with a live waveform shows while you record, in any app, including full-screen apps and other Spaces on macOS, and never takes focus from the app you are typing in. Cancel with its X or by pressing Esc (Windows and macOS; turn Esc off in Settings > Hotkeys). Pick its screen corner or turn it off in Settings > Customize.
@@ -14,6 +15,7 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Improved
 - Refreshed the startup loading animation.
+- The "mic settings" link shown when no sound is detected now opens Settings searched to your input options.
 
 ### Developers
 - Rust test runs are about 5x faster (no more duplicate library build for doctests and the app binary).
