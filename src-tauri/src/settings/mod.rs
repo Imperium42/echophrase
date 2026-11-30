@@ -1447,7 +1447,15 @@ mod yaml_compat_tests {
 
     #[test]
     fn writer_output_matches_serde_yml_byte_for_byte() {
-        assert_eq!(to_yaml(&AppSettings::default()).unwrap(), SERDE_YML_DEFAULT);
+        // The fixture was captured off macOS; the default hotkey is per-platform
+        // (macOS = f13), so swap in this platform's default before comparing.
+        let defaults = AppSettings::default();
+        let expected = SERDE_YML_DEFAULT.replacen(
+            "hotkey: ctrl+shift+space\n",
+            &format!("hotkey: {}\n", defaults.hotkey),
+            1,
+        );
+        assert_eq!(to_yaml(&defaults).unwrap(), expected);
     }
 
     #[test]
