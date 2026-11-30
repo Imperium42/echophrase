@@ -394,6 +394,12 @@ buttons). Add an entry whenever you work around a bug you do not own.
   (staging vite mode + devtools). Every release publishes to the CrabNebula
   **default** channel. `# TRANSITION:` steps in `release.yml` also publish to the
   legacy `beta`/`stable` channels until old installs migrate.
+- **Every release ships its full patch notes, everywhere.** The release's CHANGELOG section
+  (minus `### Developers`) is the notes for the in-app update modal (CrabNebula) AND the
+  `echophrase-releases` GitHub Release (`scripts/changelog-section.sh`). Never placeholder
+  notes like "See echophrase.com for details". A successful release also posts a one-line
+  summary to the #echophrase Discord (`DISCORD_WEBHOOK_URL` secret; text from the
+  `<!-- discord: ... -->` line in the CHANGELOG section).
 - **No forced updates.** Installs get the normal in-app update prompt.
 - Linux binaries are not published (Linux is community-supported; build from
   source). CI still compiles Linux as a check.
@@ -423,6 +429,7 @@ signing group is unset, that platform's signing steps are skipped with a
 | macOS signing + notarization | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` |
 | Tauri updater signing | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` |
 | Distribution | `CN_API_KEY` (CrabNebula), `RELEASES_REPO_TOKEN` (contents:write on echophrase-releases), `WINGET_PAT` |
+| Announcements | `DISCORD_WEBHOOK_URL` (#echophrase channel; unset = skipped with a warning) |
 
 **Verifying signatures** on a downloaded build:
 
