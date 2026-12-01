@@ -81,8 +81,12 @@ pub async fn open_accessibility_system_settings() -> Result<(), String> {
 /// We use std::thread::spawn + dispatch to avoid crashing from a tokio worker thread.
 #[tauri::command]
 pub async fn simulate_paste() -> Result<(), String> {
+    let entered = std::time::Instant::now();
+    let frontend_gap: Option<std::time::Duration> = crate::stop_timing::since_stop_returned();
+
     // Small delay to ensure clipboard is ready and focus is on target window
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let delayed = std::time::Instant::now();
 
     #[cfg(windows)]
     {
@@ -92,14 +96,25 @@ pub async fn simulate_paste() -> Result<(), String> {
             focus::foreground_window_title()
         );
     }
+    let focus_resolved = std::time::Instant::now();
 
     // Run enigo on a dedicated thread (not tokio worker) to avoid macOS main-thread assertions.
     // On macOS, enigo's key mapping calls HIToolbox APIs that assert dispatch_queue_main.
     // Using spawn_blocking moves it off the async runtime but still isn't the main thread,
     // so on macOS we use dispatch::Queue::main().exec_async() to bounce to the main thread.
-    tokio::task::spawn_blocking(do_simulate_paste)
+    let result = tokio::task::spawn_blocking(do_simulate_paste)
         .await
-        .map_err(|e| format!("spawn_blocking join error: {}", e))?
+        .map_err(|e| format!("spawn_blocking join error: {}", e))?;
+
+    log::info!(
+        "[stop timing] paste: sent_unix_ms={} | frontend_gap={} pre_delay={} focus={} keystroke={}",
+        crate::stop_timing::unix_ms(std::time::SystemTime::now()),
+        frontend_gap.map_or("-".to_string(), |gap| gap.as_millis().to_string()),
+        delayed.duration_since(entered).as_millis(),
+        focus_resolved.duration_since(delayed).as_millis(),
+        focus_resolved.elapsed().as_millis(),
+    );
+    result
 }
 
 /// Paste-target focus tracking (Windows).

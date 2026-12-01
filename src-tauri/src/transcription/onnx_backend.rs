@@ -341,8 +341,11 @@ fn transcribe_parakeet_v3(model_id: &str, samples: &[f32]) -> Result<String> {
         }
     };
 
+    crate::stop_timing::mark("model_ready");
+
     // Normalize audio
     let normalized = normalize_audio(samples);
+    crate::stop_timing::mark("normalized");
 
     // Use parakeet-rs Transcriber trait.
     // IMPORTANT: TimestampMode::Words prevents TDT decoder from collapsing tokens.
@@ -394,6 +397,8 @@ fn transcribe_parakeet_v3(model_id: &str, samples: &[f32]) -> Result<String> {
         }
         texts.push(result.text);
     }
+    drop(model);
+    crate::stop_timing::mark("inference");
 
     // A single chunk is the whole clip: return the model's text untouched so
     // short dictation behaves exactly as it did before chunking existed.

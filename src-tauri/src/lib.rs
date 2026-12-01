@@ -30,6 +30,7 @@ mod platform;
 mod settings;
 mod setup;
 mod shutdown;
+mod stop_timing;
 mod transcription;
 mod transform;
 mod tray_status;
