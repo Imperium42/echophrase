@@ -96,7 +96,9 @@ impl SileroVad {
         // and convert errors to strings to sidestep the generic parameter.
         let session_result =
             std::panic::catch_unwind(|| -> std::result::Result<Session, String> {
-                let b = Session::builder().map_err(|e| e.to_string())?;
+                let env =
+                    crate::setup::ort_runtime::ort_environment().map_err(|e| e.to_string())?;
+                let b = Session::builder(&env).map_err(|e| e.to_string())?;
                 // commit_from_memory takes &mut self in rc.12
                 let mut b = b
                     .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level3)
@@ -138,7 +140,8 @@ impl SileroVad {
     pub fn from_path<P: AsRef<Path>>(path: P) -> Result<Self> {
         // ort rc.12: SessionBuilder errors carry the builder (non-Send/Sync),
         // so convert errors to anyhow at each step; commit_from_file takes &mut self.
-        let b = Session::builder()
+        let env = crate::setup::ort_runtime::ort_environment()?;
+        let b = Session::builder(&env)
             .map_err(|e| anyhow::anyhow!("Failed to create session builder: {}", e))?;
         let mut b = b
             .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level3)

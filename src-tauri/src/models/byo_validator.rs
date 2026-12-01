@@ -225,7 +225,8 @@ pub fn validate_onnx_file(path: &Path) -> Result<(), ByoError> {
     let path = path.to_path_buf();
     let result = std::panic::catch_unwind(move || -> Result<(), String> {
         use ort::session::Session;
-        let mut builder = Session::builder().map_err(|e| e.to_string())?;
+        let env = crate::setup::ort_runtime::ort_environment().map_err(|e| e.to_string())?;
+        let mut builder = Session::builder(&env).map_err(|e| e.to_string())?;
         // No execution providers registered: implicit CPU. Validation only
         // needs "does ORT accept this graph", not fast inference.
         builder.commit_from_file(&path).map_err(|e| e.to_string())?;

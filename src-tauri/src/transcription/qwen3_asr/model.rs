@@ -283,7 +283,8 @@ fn create_session(path: &Path) -> Result<Session> {
         .and_then(|s| s.execution_provider)
         .and_then(|s| parse_execution_provider(&s));
 
-    let b = Session::builder().map_err(|e| anyhow!("session builder: {e}"))?;
+    let env = crate::setup::ort_runtime::ort_environment()?;
+    let b = Session::builder(&env).map_err(|e| anyhow!("session builder: {e}"))?;
     let b = match ep_preference {
         None => b
             .with_auto_device(AutoDevicePolicy::MaxPerformance)

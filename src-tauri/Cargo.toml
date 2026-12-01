@@ -99,7 +99,11 @@ candle-transformers = { version = "0.11.1" }
 # ONNX Runtime: load-dynamic loads onnxruntime.dll at runtime via C API,
 # avoiding MSVC STL ABI coupling from static linking (pykeio/ort#361).
 # Set ORT_DYLIB_PATH to the directory containing onnxruntime.dll.
-ort = { version = "2.0.0-rc.12", features = ["directml", "load-dynamic", "preload-dylibs", "ndarray"] }
+# Pinned to the exact rc that parakeet-rs pins (`=2.0.0-rc.15`), so there is one ort in the tree.
+# default-features = false on purpose: ort's default is `api-31`, and a 1.24 runtime returns
+# no API for that version, so every ORT call would panic. `api-24` = ONNX Runtime 1.24
+# (scripts/ensure-ort.mjs). Raise it together with the ORT version there, never alone.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "api-24", "directml", "load-dynamic", "preload-dylibs"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Recording overlay as a non-activating NSPanel (floats over full-screen apps, never takes focus).
@@ -109,7 +113,7 @@ candle-nn = { version = "0.11.1", features = ["metal"] }
 candle-transformers = { version = "0.11.1", features = ["metal"] }
 dispatch = "0.2"  # GCD dispatch to main thread for enigo keyboard simulation
 # ONNX Runtime: load-dynamic for macOS too (CoreML EP for Apple Silicon).
-ort = { version = "2.0.0-rc.12", features = ["coreml", "load-dynamic", "preload-dylibs", "ndarray"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "api-24", "coreml", "load-dynamic", "preload-dylibs"] }
 # AVFoundation bridge for explicit TCC microphone permission requests.
 # Without this, cpal/CoreAudio enumeration silently returns empty when the user
 # has not yet granted access and the system prompt never appears.
@@ -123,7 +127,7 @@ block2 = "0.6"
 # Note: must match the `ort` feature flags (load-dynamic)
 # or Cargo's feature unification will conflict.
 [target.'cfg(not(windows))'.dependencies]
-parakeet-rs = { version = "0.3.4", default-features = false, features = ["load-dynamic", "preload-dylibs"] }
+parakeet-rs = { version = "0.4.4", default-features = false, features = ["load-dynamic", "preload-dylibs"] }
 
 # Cross-platform audio device enumeration (Windows + macOS native APIs).
 # Version comes from the workspace root (single cpal across app + echo-audio + cli).
@@ -141,7 +145,7 @@ nvml-wrapper = "0.12"
 # Direct dep only to reach `set_default_guid` (see workspace [patch.crates-io]).
 tray-icon = "0.24"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_System_Threading", "Win32_System_Registry"] }
-parakeet-rs = { version = "0.3.4", default-features = false, features = ["directml", "load-dynamic", "preload-dylibs"] }
+parakeet-rs = { version = "0.4.4", default-features = false, features = ["directml", "load-dynamic", "preload-dylibs"] }
 
 [features]
 default = []

@@ -179,7 +179,7 @@ pub trait VadBackend: Send {
 This allows:
 - Swapping ONNX, Candle, or future backends (safetensors, GGUF, etc.)
 - Platform-specific GPU providers (DirectML, CoreML, NPU)
-- Auto-device EP selection via ort 2.0.0-rc.12+ `with_auto_device(MaxPerformance)`
+- Auto-device EP selection via ort `with_auto_device(MaxPerformance)`
 
 ### Environment Configuration
 
@@ -245,8 +245,17 @@ Why there is no CUDA, and what was removed: [ADR 0001: no CUDA](https://docs.ech
 
 ### ONNX Runtime (load-dynamic, auto-installed for dev)
 
-ort 2.0.0-rc.12 uses `load-dynamic` to load `onnxruntime.dll`/`.so`/`.dylib` at runtime
-via the C API. This avoids MSVC STL ABI coupling from static linking (pykeio/ort#361).
+ort `=2.0.0-rc.15` (the exact version parakeet-rs pins) uses `load-dynamic` to load
+`onnxruntime.dll`/`.so`/`.dylib` at runtime via the C API. This avoids MSVC STL ABI coupling
+from static linking (pykeio/ort#361).
+
+- **One ort environment per process**: `setup/ort_runtime.rs::ort_environment()` is the only
+  place `ort::init()` is called. Every session uses it: ours via `Session::builder(&env)`,
+  parakeet-rs's via `ExecutionConfig::with_environment(env)`. A second environment is an error.
+- **`api-24`, not ort's defaults**: `src-tauri/Cargo.toml` sets `default-features = false` on
+  ort. ort's default is `api-31`, and ORT 1.24 hands back no API for that version, so every ORT
+  call would panic. Raise the `api-NN` feature only together with the ORT version in
+  `scripts/ensure-ort.mjs`.
 
 - **One stager, all platforms**: `scripts/ensure-ort.mjs` is the ONLY place ORT versions and
   NuGet SHA256s live (ORT 1.24.4, DirectML 1.15.4 = what the ORT DirectML nuspec depends on).

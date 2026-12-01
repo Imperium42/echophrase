@@ -9,7 +9,7 @@
  * Run from the repo root: `bun scripts/ensure-ort.mjs [--ci]`.
  *
  * Why this exists:
- *   `ort = "2.0.0-rc.12"` uses `load-dynamic` to load `onnxruntime.{dll,so,dylib}` at
+ *   `ort = "=2.0.0-rc.15"` uses `load-dynamic` to load `onnxruntime.{dll,so,dylib}` at
  *   runtime. Without one, nothing transcribes. This script downloads the pinned,
  *   SHA256-verified NuGet packages below and stages the natives where each platform
  *   looks for them, so dev, `tauri build` and release CI all ship the same runtime.
@@ -39,7 +39,8 @@ import { fileURLToPath } from 'node:url';
 
 // ---------------------------------------------------------------------------
 // Manifest: the ONE place ORT versions and hashes live. Bump version + sha256 together.
-// ORT stays on 1.24.x: ort 2.0.0-rc.12 targets the 1.24 C API.
+// ORT stays on 1.24.x: src-tauri/Cargo.toml builds ort with `api-24` (= the 1.24 C API).
+// Bump that feature in the same change as the version here.
 // DirectML version = the one the ORT DirectML nuspec depends on.
 // ---------------------------------------------------------------------------
 const ORT_VERSION = '1.24.4';

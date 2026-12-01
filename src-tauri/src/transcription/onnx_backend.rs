@@ -148,8 +148,8 @@ struct CachedParakeetTDT {
 ///
 /// DirectML EP best practices (per Microsoft ORT docs): the DML EP does not
 /// support intra-op multi-threading, memory pattern optimization, or parallel
-/// execution mode. parakeet-rs 0.3.4 defaults to 4 intra threads, mem-pattern
-/// ON, and parallel execution - all unsupported on DML. The
+/// execution mode. parakeet-rs defaults to 4 intra threads, and ORT defaults to
+/// mem-pattern ON - unsupported on DML. The
 /// `with_custom_configure` closure runs LAST in `apply_to_session_builder`, so
 /// it can override those defaults. We gate this on DirectML only; CoreML/CPU
 /// keep parakeet-rs defaults.
@@ -225,6 +225,8 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
             parakeet_rs::ExecutionConfig::new()
         }
     };
+    // parakeet-rs 0.4 creates its sessions in the environment it is handed.
+    let exec_config = exec_config.with_environment(crate::setup::ort_runtime::ort_environment()?);
 
     let t_load = std::time::Instant::now();
     log::info!("[ONNX timing] entering parakeet_rs::from_pretrained (encoder session creation)...");
@@ -495,6 +497,7 @@ fn load_parakeet_eou(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetEO
             parakeet_rs::ExecutionConfig::new()
         }
     };
+    let exec_config = exec_config.with_environment(crate::setup::ort_runtime::ort_environment()?);
 
     log::info!("[ONNX timing] EOU entering from_pretrained (encoder session creation)...");
     let t_load = std::time::Instant::now();
@@ -752,7 +755,7 @@ impl OnnxRuntimeBackend {
 
         // catch_unwind: ORT panics on macOS < 13.3 due to missing C++20 symbols.
         //
-        // rc.12 session builder policy:
+        // Session builder policy:
         //   - ep_preference == None            -> with_auto_device(MaxPerformance)
         //                                         (ort picks best DirectML/CoreML/NPU/CPU)
         //   - ep_preference == Some(Cpu)       -> no EP calls; CPU is the implicit default
@@ -762,7 +765,9 @@ impl OnnxRuntimeBackend {
         // so stringify at each boundary instead of propagating via ?.
         let session_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
             || -> std::result::Result<Session, String> {
-                let b = Session::builder().map_err(|e| e.to_string())?;
+                let env =
+                    crate::setup::ort_runtime::ort_environment().map_err(|e| e.to_string())?;
+                let b = Session::builder(&env).map_err(|e| e.to_string())?;
 
                 let b = match ep_preference {
                     None => {
