@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /// Register global shortcuts (dev mode only - F5 to reload webview).
+#[cfg_attr(not(debug_assertions), allow(unused_variables))]
 pub fn register_shortcuts(app: &tauri::App) {
     #[allow(unused_imports)]
     use tauri::Manager;

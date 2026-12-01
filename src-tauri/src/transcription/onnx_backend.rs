@@ -894,17 +894,35 @@ impl OnnxRuntimeBackend {
     }
 }
 
+/// Run blocking Parakeet inference on tokio's blocking pool.
+///
+/// Inference takes hundreds of milliseconds, and a call that races a model
+/// load waits on the load lock for up to `LOAD_LOCK_TRY_TIMEOUT`. Doing either
+/// inside an `async fn` parks an async worker thread for that long, which
+/// starves every other command (the paste, settings reads, the overlay).
+async fn run_blocking_inference(
+    model_id: &str,
+    samples: &[f32],
+    infer: fn(&str, &[f32]) -> Result<String>,
+) -> Result<String> {
+    let model_id: String = model_id.to_string();
+    let samples: Vec<f32> = samples.to_vec();
+    tokio::task::spawn_blocking(move || infer(&model_id, &samples))
+        .await
+        .map_err(|e| anyhow!("Inference task failed: {e}"))?
+}
+
 impl TranscriptionBackend for OnnxRuntimeBackend {
     /// Transcribe 16 kHz mono samples, dispatching on the model type.
     async fn transcribe_samples(&self, samples: &[f32]) -> Result<String> {
         match self.model_type {
             OnnxModelType::ParakeetV3 => {
                 // Use parakeet-rs for proper TDT decoding
-                transcribe_parakeet_v3(&self.model_id, samples)
+                run_blocking_inference(&self.model_id, samples, transcribe_parakeet_v3).await
             }
             OnnxModelType::ParakeetEOU => {
                 // Use parakeet-rs ParakeetEOU for lightweight streaming transcription
-                transcribe_parakeet_eou(&self.model_id, samples)
+                run_blocking_inference(&self.model_id, samples, transcribe_parakeet_eou).await
             }
             #[allow(deprecated)]
             OnnxModelType::ParakeetV2 => {

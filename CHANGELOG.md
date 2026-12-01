@@ -2,6 +2,15 @@
 
 All notable changes to Echophrase will be documented in this file.
 
+## [Unreleased]
+
+### Improved
+- Windows: text is pasted about a tenth of a second sooner after you stop recording.
+
+### Developers
+- `bun run tauri:build` (and `tauri:build:mac`) now build the frontend first. Before, a stale `static/` could produce an app that never left the splash screen.
+- New `scripts/bench/e2e_latency.py`: measures hotkey release to pasted text for any push-to-talk app on Windows. The app logs `[stop timing]` lines with the time spent in each stage.
+
 ## [v1.2.1] - 2026-11-30
 <!-- discord: new recording overlay with live waveform, new Esc to cancel a recording, new space after complete sentences, new transcript history size setting, fixed settings search in Chinese -->
 

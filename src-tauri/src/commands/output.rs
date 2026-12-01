@@ -74,6 +74,17 @@ pub async fn open_accessibility_system_settings() -> Result<(), String> {
     }
 }
 
+/// Wait before the paste keystroke is sent.
+///
+/// Windows needs none: the frontend awaits the clipboard write before invoking
+/// [`simulate_paste`], and the "our own window has focus" case has its own
+/// settle time (`focus::REFOCUS_SETTLE`). This used to be a blind 100 ms on
+/// every paste. macOS and Linux keep that delay until it is tested there.
+#[cfg(windows)]
+const PRE_PASTE_DELAY: std::time::Duration = std::time::Duration::ZERO;
+#[cfg(not(windows))]
+const PRE_PASTE_DELAY: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// Simulates a paste keystroke (Ctrl+V on Windows/Linux, Cmd+V on macOS)
 /// This allows the app to paste clipboard content at the cursor position in any focused app
 ///
@@ -84,8 +95,9 @@ pub async fn simulate_paste() -> Result<(), String> {
     let entered = std::time::Instant::now();
     let frontend_gap: Option<std::time::Duration> = crate::stop_timing::since_stop_returned();
 
-    // Small delay to ensure clipboard is ready and focus is on target window
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    if !PRE_PASTE_DELAY.is_zero() {
+        tokio::time::sleep(PRE_PASTE_DELAY).await;
+    }
     let delayed = std::time::Instant::now();
 
     #[cfg(windows)]
