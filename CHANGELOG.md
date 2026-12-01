@@ -6,6 +6,7 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Improved
 - Windows: text is pasted about a tenth of a second sooner after you stop recording.
+- Windows: hold-to-talk now stops the instant you let go of the key (it could lag by up to 50 ms).
 - The first dictation after the app starts is about a second faster on GPU (the model is warmed up while it loads).
 - Windows: transcription on a GPU is about twice as fast, most noticeable on short dictations.
 

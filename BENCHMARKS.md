@@ -227,36 +227,43 @@ Clips are Windows SAPI text-to-speech (clean, easy audio), 4.4 s / 13.4 s / 28.5
 
 **Status: every end-to-end number here is a 3 or 4 run preview. The 10-run
 comparison at all three clip lengths is still to be done.** Do not quote a
-"faster than X" claim from this section yet. In the 3-run preview Echophrase is
-ahead at 4.4 s and 13.4 s and behind at 28.5 s.
+"faster than X" claim from this section yet. In the latest preview Echophrase is
+ahead at all three lengths, but Handy was measured a few hours earlier, not in
+the same run.
 
-### End to end after the fixed-shape fix, 3 runs per clip
+### End to end after the fixed-shape and key-release fixes, 3-4 runs per clip
 
-Hotkey release to text in a textbox, median ms. Echophrase: this branch
-(feature padding on DirectML, 0 ms pre-paste delay). Same session, same
-method, Handy measured right after.
+Hotkey release to text in a textbox, median ms, same machine and method.
 
 | App | 4.4 s | 13.4 s | 28.5 s |
 |---|---:|---:|---:|
-| Echophrase (Parakeet TDT 0.6B v3, DirectML, padded) | 124 | 170 | 251 |
-| Handy | 210 | 213 | 215 |
-| Echophrase before the fix (same branch without padding) | 268 | - | - |
+| Echophrase, fixed shape + fast key release (4 runs) | 110 | 146 | 195 |
+| Echophrase, fixed shape only (3 runs) | 124 | 170 | 251 |
+| Handy (3 runs, same session as the row above) | 210 | 213 | 215 |
+| Echophrase before both (3 runs) | 268 | - | - |
 
-Echophrase median per stage (`e2e_latency.py stages`):
+Echophrase median per stage (`e2e_latency.py stages`), fixed shape only and
+then with the fast key release:
 
-| Stage | 4.4 s | 13.4 s | 28.5 s |
-|---|---:|---:|---:|
-| Hotkey release to stop command | 12 | 8 | 48 |
-| Capture stop | 8 | 8 | 8 |
-| Inference | 75 | 114 | 162 |
-| Frontend | 14 | 13 | 14 |
-| Keystroke | 13 | 13 | 12 |
+| Stage | 4.4 s | 13.4 s | 28.5 s | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|---:|---:|---:|
+| | fixed shape only | | | + fast key release | | |
+| Hotkey release to stop command | 12 | 8 | 48 | 2 | 2 | 2 |
+| Capture stop | 8 | 8 | 8 | 8 | 8 | 7 |
+| Inference | 75 | 114 | 162 | 69 | 108 | 158 |
+| Frontend | 14 | 13 | 14 | 16 | 14 | 15 |
+| Keystroke | 13 | 13 | 12 | 12 | 12 | 12 |
 
-- Inference was ~217 ms on the 4.4 s clip before the fix.
-- Why 28.5 s is behind: inference still grows with length (the decoder runs
-  once per token), and the stop command arrived 48 ms after the key release
-  instead of ~10 ms. That recording is 29.4 s, right under the default 30 s
-  recording cap; the cause is not investigated yet.
+- Inference was ~217 ms on the 4.4 s clip before the fixed shape.
+- The "hotkey release to stop command" stage was never ours: `global-hotkey`
+  polls for the key release every 50 ms on Windows, so the stop arrived 0-50 ms
+  late (per run: 12, 10, 28, 49, 8, 4, 48, 44, 50 ms). The hold length fixes the
+  poll phase, which is why the 28.5 s clip always drew ~48 ms. We now poll the
+  held key every millisecond ourselves: 2 ms in all 12 runs. See KNOWN_ISSUES.md
+  ("Windows: key release arrives up to 50 ms late").
+- What is left grows with length: the decoder runs once per token (standalone:
+  encoder a flat ~48 ms at the padded shape, decoder ~0.5 ms per token on
+  DirectML, 158 calls = 81 ms on the 28.5 s clip).
 - Model load in the app with the fix: `from_pretrained` 2.7 s, warm-up at the
   40 s shape 0.5 s, the two timed runs that decide on padding 0.3 s (72 ms
   padded vs 219 ms unpadded), 3.6 s in total.

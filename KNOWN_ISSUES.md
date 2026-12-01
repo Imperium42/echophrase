@@ -24,6 +24,7 @@ real cause, where the workaround lives, and what would let us drop it.
 | [tao panics after Windows ends the session](#tao-cannot-move-state-from-destroyed-after-wm_endsession)             | Windows shutdown | Workaround required      |
 | [Linux: F13-F24 hotkeys don't register](#linux-f13-f24-hotkeys-dont-register-on-a-stock-keymap)                    | Linux hotkeys    | User keymap fix          |
 | [WSLg: Ctrl+Shift+Space is reserved](#wslg-ctrlshiftspace-is-reserved-by-the-compositor)                           | WSL hotkeys      | Upstream, no fix         |
+| [Windows: key release arrives up to 50 ms late](#windows-key-release-arrives-up-to-50-ms-late)                     | Windows hotkeys  | Workaround required      |
 | [Windows: admin windows block paste](#windows-admin-elevated-windows-block-paste-and-injected-hotkeys)             | Windows input    | OS design, no fix        |
 | [Windows: tray pin reset once on 1.0](#windows-tray-always-show-pin-reset-once-on-the-update-to-10)                | Windows tray     | One-time, by design      |
 | [rollup-license-plugin: license file pick is random](#rollup-license-plugin-picks-a-license-file-in-readdir-order) | Attribution CI   | Workaround required      |
@@ -313,6 +314,34 @@ happens: Ctrl+Shift held and released with no third key during a pick (the swall
 exactly like that), or when Ctrl+Shift+Space is the saved hotkey (it is the default).
 
 **Drop it when:** WSLg makes the debug binding optional or removes it.
+
+## Windows: key release arrives up to 50 ms late
+
+**Upstream:** `global-hotkey` 0.8.0 (under `tauri-plugin-global-shortcut`), by design since
+[global-hotkey#176](https://github.com/tauri-apps/global-hotkey/issues/176).
+
+**Symptom.** Nothing fails. With a hold-to-talk hotkey, the recording stops 0-50 ms after the
+key is let go (25 ms on average), and so does the pasted text.
+
+**Cause.** Windows' `RegisterHotKey` reports presses only. `global-hotkey` finds the release by
+polling `GetAsyncKeyState` in a thread that sleeps 50 ms between checks (before 0.8.0 it did not
+sleep and held a CPU core for the whole key hold).
+
+**Workaround.** `src-tauri/src/hotkey_release.rs` runs on every shortcut press, finds the held
+key and polls it every millisecond, then emits `hotkey-released` with the shortcut id.
+`keyboardService.ts` passes it to the same release handler as the plugin's `Released` event. The
+hold logic ignores whichever of the two arrives second, so the plugin's event stays as the
+fallback (it is the only one when no single held key can be identified).
+
+**Enforced by:** nothing fails if you remove it; hold-to-talk just gets slower again.
+`e2e_latency.py stages` shows it as "Hotkey release to stop command" (numbers: BENCHMARKS.md).
+Unit tests: `hotkey_release::tests`, and "fast key release from Rust" in
+`keyboardService.test.ts`.
+
+**Drop it when:** `global-hotkey` reports the release without a coarse poll (eg a low-level
+keyboard hook, or a short interval).
+
+---
 
 ## Windows: admin (elevated) windows block paste and injected hotkeys
 

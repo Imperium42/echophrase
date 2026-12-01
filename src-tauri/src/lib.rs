@@ -19,6 +19,7 @@ mod cancel_hotkey;
 mod commands;
 mod error;
 mod gpu_probe;
+mod hotkey_release;
 mod ipc;
 #[cfg(target_os = "macos")]
 mod macos_permissions;
@@ -388,6 +389,10 @@ pub fn run() {
     .plugin(tauri_plugin_clipboard_manager::init())
     .plugin(tauri_plugin_global_shortcut::Builder::new()
       .with_handler(|app, shortcut, event| {
+        // Hold-to-talk: report the key release faster than the plugin does (Windows).
+        if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+          hotkey_release::watch(app, shortcut.id());
+        }
         // F5 reload handler (dev only, registered in setup)
         if shortcut.key == tauri_plugin_global_shortcut::Code::F5
           && event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed
