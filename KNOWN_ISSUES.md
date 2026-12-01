@@ -20,6 +20,7 @@ real cause, where the workaround lives, and what would let us drop it.
 | [cpal pulls a conflicting windows-core](#cpal-can-resolve-a-conflicting-windows-core)                              | Windows build    | Held by Cargo.lock only  |
 | [Tauri: new resource files not copied to dev exe](#tauri-new-resource-files-are-not-copied-next-to-the-dev-exe)    | Windows dev      | Workaround required      |
 | [DirectML: System32 copy too old](#directml-the-copy-in-system32-is-too-old-for-ort-124)                           | Windows runtime  | Workaround required      |
+| [DirectML: only the first input shape is fast](#directml-only-the-first-input-shape-is-fast)                       | Transcription    | Workaround required      |
 | [tao panics after Windows ends the session](#tao-cannot-move-state-from-destroyed-after-wm_endsession)             | Windows shutdown | Workaround required      |
 | [Linux: F13-F24 hotkeys don't register](#linux-f13-f24-hotkeys-dont-register-on-a-stock-keymap)                    | Linux hotkeys    | User keymap fix          |
 | [WSLg: Ctrl+Shift+Space is reserved](#wslg-ctrlshiftspace-is-reserved-by-the-compositor)                           | WSL hotkeys      | Upstream, no fix         |
@@ -135,6 +136,52 @@ bundle Microsoft's (closed-source, Microsoft-signed) `DirectML.dll`. We asked Si
 whether that counts under their "System Libraries" exception for free OSS signing:
 [SignPath/fdn-website#29](https://github.com/SignPath/fdn-website/issues/29) (open, 2026-11-24).
 DirectML stays bundled either way.
+
+---
+
+## DirectML: only the first input shape is fast
+
+**Upstream:** ONNX Runtime DirectML execution provider (behavior measured, not documented).
+Patch carried in our parakeet-rs fork, see "Enforced by".
+
+**Symptom.** Nothing fails. Every transcription on a Windows GPU is just about 200 ms slower
+than it has to be. Standalone, RTX 5080, DirectML 1.15.4, ORT 1.24.4, Parakeet TDT 0.6B v3,
+4.4 s clip:
+
+| Test                                            |            Inference |
+| ----------------------------------------------- | -------------------: |
+| Same length as the first inference after load   |               ~45 ms |
+| Any other length, first time or repeated        |          ~200-270 ms |
+| Two lengths alternating                         |     ~220-240 ms each |
+| Same as the first length, 8 s idle between runs | ~40-45 ms (not idle) |
+
+**Cause.** A DirectML session runs only the first input shape it sees on its fast path. Any
+other audio length takes a slow path with a flat ~200 ms floor (3 s to 20 s clips all landed
+at 200-265 ms). Dictations never repeat a length, so in practice every call was slow.
+`ep.dml.disable_graph_fusion=1` and `ep.dml.disable_memory_arena=1` changed nothing.
+
+**Workaround.** Give the encoder one shape, always: zero-pad the encoder FEATURES to 40 s
+(4000 frames, the longest chunk `transcription/chunking.rs` produces), pass the real length so
+the encoder masks the padding, stop decoding at `encoded_lengths`, and make the warm-up at
+model load the first inference so that shape is the fast one. Result: ~62 ms at 4.4 s, ~90 ms
+at 13.4 s, ~133 ms at 28.5 s, text identical to the unpadded path (numbers in `BENCHMARKS.md`).
+
+**Do not pad the audio instead.** It is the obvious simpler fix and it is wrong: zero-padding
+and noise-floor padding the samples to 40 s both returned EMPTY text on a real voice recording
+and on a noisy clip (the per-utterance feature normalization gets skewed). Clean text-to-speech
+clips passed and hid it.
+
+**Padding is not always a win.** DirectML is the Windows default and falls back to the CPU
+without an error when there is no usable GPU; on the CPU a 40 s input costs far more than it
+saves. So the load path times one short clip both ways and keeps the padding only if it was
+not slower (`keep_padding_if_faster`). CPU and CoreML never pad.
+
+**Enforced by:** `src-tauri/src/transcription/onnx_backend.rs` (`FIXED_SHAPE_SECS`,
+`load_parakeet_tdt`: `set_pad_frames` BEFORE `warm_up_parakeet_tdt`, then
+`keep_padding_if_faster`) and the `set_pad_frames` patch in the parakeet-rs fork pinned in
+`src-tauri/Cargo.toml` (`Imperium42/parakeet-rs`, branch `fixed-shape-padding`; drop the
+fork once upstream ships `set_pad_frames`). Nothing fails if you remove any of it or reorder the warm-up; you only
+lose the speed, so check the `[ONNX timing] fixed-shape padding on` log line after touching it.
 
 ---
 

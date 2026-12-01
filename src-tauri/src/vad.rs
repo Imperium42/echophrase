@@ -364,6 +364,24 @@ pub async fn stop_vad_test(state: Arc<VadTestState>) -> Result<()> {
 mod tests {
     use super::*;
 
+    /// The embedded Silero model must load in the shared ORT environment and
+    /// run. Needs the dynamic runtime, so it is skipped unless `ORT_DYLIB_PATH`
+    /// points at a real file (same rule as the tests in `models/byo_validator.rs`).
+    #[test]
+    fn silero_session_loads_and_predicts() {
+        let ort_ready: bool = crate::is_onnx_runtime_available()
+            && std::env::var("ORT_DYLIB_PATH")
+                .map(|p| std::path::Path::new(&p).exists())
+                .unwrap_or(false);
+        if !ort_ready {
+            return;
+        }
+
+        let mut vad = SileroVad::new().expect("Silero VAD session should load");
+        let probability: f32 = vad.predict(&[0.0; 512]);
+        assert!((0.0..=1.0).contains(&probability), "got {probability}");
+    }
+
     #[test]
     fn test_vad_state() {
         let state = VadTestState::new();

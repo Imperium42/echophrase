@@ -126,8 +126,15 @@ block2 = "0.6"
 # Linux/macOS: CPU only (no GPU acceleration)
 # Note: must match the `ort` feature flags (load-dynamic)
 # or Cargo's feature unification will conflict.
+#
+# FORK: upstream 0.4.4 plus one commit (branch `fixed-shape-padding`) that adds
+# `ParakeetTDT::set_pad_frames`. DirectML needs it: only the first input shape a session
+# sees runs fast, so the encoder input is padded to one shape (KNOWN_ISSUES.md, "DirectML:
+# only the first input shape is fast"). Pinned by `rev` so the build cannot move under us.
+# Drop the fork (back to a crates.io version) once upstream ships `set_pad_frames`.
+# Keep both parakeet-rs lines on the same rev.
 [target.'cfg(not(windows))'.dependencies]
-parakeet-rs = { version = "0.4.4", default-features = false, features = ["load-dynamic", "preload-dylibs"] }
+parakeet-rs = { git = "https://github.com/Imperium42/parakeet-rs", rev = "93db39230787edb391258f11a8157c94f7e6433f", default-features = false, features = ["load-dynamic", "preload-dylibs"] }
 
 # Cross-platform audio device enumeration (Windows + macOS native APIs).
 # Version comes from the workspace root (single cpal across app + echo-audio + cli).
@@ -145,7 +152,7 @@ nvml-wrapper = "0.12"
 # Direct dep only to reach `set_default_guid` (see workspace [patch.crates-io]).
 tray-icon = "0.24"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_System_Threading", "Win32_System_Registry"] }
-parakeet-rs = { version = "0.4.4", default-features = false, features = ["directml", "load-dynamic", "preload-dylibs"] }
+parakeet-rs = { git = "https://github.com/Imperium42/parakeet-rs", rev = "93db39230787edb391258f11a8157c94f7e6433f", default-features = false, features = ["directml", "load-dynamic", "preload-dylibs"] }
 
 [features]
 default = []

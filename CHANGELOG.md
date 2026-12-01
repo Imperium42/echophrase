@@ -7,9 +7,11 @@ All notable changes to Echophrase will be documented in this file.
 ### Improved
 - Windows: text is pasted about a tenth of a second sooner after you stop recording.
 - The first dictation after the app starts is about a second faster on GPU (the model is warmed up while it loads).
+- Windows: transcription on a GPU is about twice as fast, most noticeable on short dictations.
 
 ### Developers
 - `bun run tauri:build` (and `tauri:build:mac`) now build the frontend first. Before, a stale `static/` could produce an app that never left the splash screen.
+- Updated to parakeet-rs 0.4.4 (our fork, one small patch) and ort 2.0.0-rc.15. ONNX Runtime stays on 1.24.4. All ONNX sessions now share one environment: `setup/ort_runtime.rs::ort_environment()`.
 - New `scripts/bench/e2e_latency.py`: measures hotkey release to pasted text for any push-to-talk app on Windows. The app logs `[stop timing]` lines with the time spent in each stage.
 
 ## [v1.2.1] - 2026-11-30

@@ -177,6 +177,9 @@ fn build_parakeet_exec_config(
 /// On DirectML the session settings follow ORT DML EP best practices
 /// (no intra-op threading, no mem-pattern, sequential execution); see
 /// `build_parakeet_exec_config`. Other backends use parakeet-rs defaults.
+///
+/// On DirectML the model also pads its encoder input to one fixed shape, as
+/// long as that measures faster on this machine; see `FIXED_SHAPE_SECS`.
 fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTDT>>> {
     let t_start = std::time::Instant::now();
     let model_path = get_model_path(model_id)?;
@@ -257,7 +260,15 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
         }
     };
 
+    // Order matters: the padding must be on before the warm-up, because the
+    // first inference after a load decides which input shape DirectML runs fast.
+    let pad_frames = (preferred == ExecutionProviderType::DirectMl)
+        .then(|| fixed_shape_pad_frames(model.preprocessor_config().hop_length));
+    model.set_pad_frames(pad_frames);
     warm_up_parakeet_tdt(&mut model);
+    if let Some(frames) = pad_frames {
+        keep_padding_if_faster(&mut model, frames);
+    }
 
     log::info!(
         "[ONNX timing] Parakeet TDT v3 ready (total {}ms)",
@@ -269,32 +280,102 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
 /// Length of the throwaway clip run through a freshly loaded model (1 s).
 const WARMUP_SAMPLES: usize = SAMPLE_RATE as usize;
 
-/// Run one short throwaway inference on a freshly loaded model, so the first
-/// real dictation is not the one that pays for first-run setup.
+/// The one encoder input length used on DirectML: the longest clip a single
+/// inference can get.
 ///
-/// Measured on DirectML (RTX 5080, 4.4 s clip): the first call after a load
-/// took ~1080 ms, the next ones ~40 ms. A failure here is harmless (the first
-/// dictation just stays slow), so it is only logged.
-fn warm_up_parakeet_tdt(model: &mut parakeet_rs::ParakeetTDT) {
+/// DirectML runs only the FIRST input shape a session sees on its fast path.
+/// Every other length costs about 200 ms more per call, however short the clip
+/// (RTX 5080: a 4.4 s clip took ~45 ms at the first shape, ~215 ms otherwise).
+/// Dictations all differ in length, so the encoder FEATURES are zero-padded to
+/// this one length and the warm-up primes it (4.4 s clip: ~62 ms).
+///
+/// Do not pad the AUDIO instead: that returned empty text on real recordings.
+/// See KNOWN_ISSUES.md ("DirectML: only the first input shape is fast").
+const FIXED_SHAPE_SECS: f32 = super::chunking::MAX_CHUNK_SECS;
+
+/// Length of the clip that decides whether padding stays on (5 s, a typical
+/// short dictation).
+const PAD_CALIBRATION_SAMPLES: usize = 5 * SAMPLE_RATE as usize;
+
+/// Encoder feature frames in `FIXED_SHAPE_SECS` of audio (one frame per hop).
+fn fixed_shape_pad_frames(hop_length: usize) -> usize {
+    let samples: usize = (FIXED_SHAPE_SECS * SAMPLE_RATE as f32) as usize;
+    samples / hop_length.max(1)
+}
+
+/// Keep the fixed-shape padding only if it is faster on this machine.
+///
+/// It is not a given. "DirectML" is the Windows default and falls back to the
+/// CPU without an error on a machine with no usable GPU, and there (or on a
+/// slow GPU) a 40 s input for every short dictation costs far more than it
+/// saves. So right after the warm-up, time the same short clip padded and
+/// unpadded, and turn the padding off if it lost. An unpadded run in between
+/// does not undo the fast padded shape (measured).
+fn keep_padding_if_faster(model: &mut parakeet_rs::ParakeetTDT, pad_frames: usize) {
+    let clip: Vec<f32> = tone(PAD_CALIBRATION_SAMPLES);
+    let padded = timed_inference(model, &clip);
+    model.set_pad_frames(None);
+    let unpadded = timed_inference(model, &clip);
+
+    if padding_wins(padded, unpadded) {
+        model.set_pad_frames(Some(pad_frames));
+        log::info!(
+            "[ONNX timing] fixed-shape padding on ({pad_frames} frames): padded {padded:?} vs unpadded {unpadded:?}"
+        );
+    } else {
+        log::warn!(
+            "[ONNX timing] fixed-shape padding off, it is not faster here (GPU missing or slow?): padded {padded:?} vs unpadded {unpadded:?}"
+        );
+    }
+}
+
+/// Padding stays on only when both runs worked and the padded one was no slower.
+fn padding_wins(
+    padded: Option<std::time::Duration>,
+    unpadded: Option<std::time::Duration>,
+) -> bool {
+    matches!((padded, unpadded), (Some(padded), Some(unpadded)) if padded <= unpadded)
+}
+
+/// Run one inference and time it. `None` if it failed (logged).
+fn timed_inference(
+    model: &mut parakeet_rs::ParakeetTDT,
+    samples: &[f32],
+) -> Option<std::time::Duration> {
     use parakeet_rs::{TimestampMode, Transcriber};
 
     let started = std::time::Instant::now();
-    match model.transcribe_samples(warm_up_tone(), SAMPLE_RATE, 1, Some(TimestampMode::Words)) {
-        Ok(_) => log::info!(
-            "[ONNX timing] warm-up inference took {}ms",
-            started.elapsed().as_millis()
-        ),
+    match model.transcribe_samples(samples.to_vec(), SAMPLE_RATE, 1, Some(TimestampMode::Words)) {
+        Ok(_) => Some(started.elapsed()),
         Err(e) => {
-            log::warn!("[ONNX] warm-up inference failed (first dictation will be slower): {e}")
+            log::warn!("[ONNX] timed inference failed: {e}");
+            None
         }
     }
 }
 
+/// Run one short throwaway inference on a freshly loaded model, so the first
+/// real dictation is not the one that pays for first-run setup.
+///
+/// Measured on DirectML (RTX 5080): the first call after a load took ~1100 ms,
+/// the next ones ~60 ms. On DirectML this is also the call that fixes the fast
+/// input shape (see `FIXED_SHAPE_SECS`), so the padding must already be set.
+/// A failure here is harmless (the first dictation just stays slow); it is
+/// logged by `timed_inference`.
+fn warm_up_parakeet_tdt(model: &mut parakeet_rs::ParakeetTDT) {
+    if let Some(took) = timed_inference(model, &tone(WARMUP_SAMPLES)) {
+        log::info!(
+            "[ONNX timing] warm-up inference took {}ms",
+            took.as_millis()
+        );
+    }
+}
+
 /// A quiet 220 Hz tone. Not silence: a backend may skip work on all-zero input.
-fn warm_up_tone() -> Vec<f32> {
+fn tone(samples: usize) -> Vec<f32> {
     const AMPLITUDE: f32 = 0.1;
     const FREQUENCY_HZ: f32 = 220.0;
-    (0..WARMUP_SAMPLES)
+    (0..samples)
         .map(|i| {
             let seconds = i as f32 / SAMPLE_RATE as f32;
             AMPLITUDE * (seconds * FREQUENCY_HZ * std::f32::consts::TAU).sin()
@@ -1490,6 +1571,34 @@ pub fn clear_onnx_cache() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_shape_covers_the_longest_chunk() {
+        // Parakeet's hop is 160 samples (10 ms): 40 s of audio is 4000 frames.
+        let frames: usize = fixed_shape_pad_frames(160);
+        let longest_chunk_frames: usize =
+            (super::super::chunking::MAX_CHUNK_SECS * SAMPLE_RATE as f32) as usize / 160;
+        assert_eq!(frames, 4000);
+        // A chunk longer than the padded shape would run at its own (slow) shape.
+        assert!(frames >= longest_chunk_frames);
+        // A broken config must not divide by zero.
+        assert!(fixed_shape_pad_frames(0) > 0);
+    }
+
+    #[test]
+    fn padding_stays_on_only_when_it_measured_no_slower() {
+        use std::time::Duration;
+        let ms = |n: u64| Some(Duration::from_millis(n));
+
+        assert!(padding_wins(ms(60), ms(215)));
+        assert!(padding_wins(ms(100), ms(100)));
+        // CPU fallback or a slow GPU: the 40 s shape costs more than it saves.
+        assert!(!padding_wins(ms(1500), ms(300)));
+        // A failed run proves nothing, so padding goes off.
+        assert!(!padding_wins(None, ms(300)));
+        assert!(!padding_wins(ms(60), None));
+        assert!(!padding_wins(None, None));
+    }
 
     #[test]
     fn test_model_type_detection() {

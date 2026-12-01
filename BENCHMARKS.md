@@ -225,11 +225,43 @@ How long from letting go of the hotkey until the text is in the target app.
 Machine: RTX 5080, Windows 11, DirectML, ONNX Runtime 1.24.4, model warm.
 Clips are Windows SAPI text-to-speech (clean, easy audio), 4.4 s / 13.4 s / 28.5 s.
 
-**Status: the end-to-end numbers below are a 4-run sample from before any
-latency work. The 10-run comparison at all three clip lengths is still to be
-done.** Do not quote a "faster than X" claim from this section yet.
+**Status: every end-to-end number here is a 3 or 4 run preview. The 10-run
+comparison at all three clip lengths is still to be done.** Do not quote a
+"faster than X" claim from this section yet. In the 3-run preview Echophrase is
+ahead at 4.4 s and 13.4 s and behind at 28.5 s.
 
-### End to end (hotkey release to text in a textbox), 4.4 s clip, 4 runs
+### End to end after the fixed-shape fix, 3 runs per clip
+
+Hotkey release to text in a textbox, median ms. Echophrase: this branch
+(feature padding on DirectML, 0 ms pre-paste delay). Same session, same
+method, Handy measured right after.
+
+| App | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| Echophrase (Parakeet TDT 0.6B v3, DirectML, padded) | 124 | 170 | 251 |
+| Handy | 210 | 213 | 215 |
+| Echophrase before the fix (same branch without padding) | 268 | - | - |
+
+Echophrase median per stage (`e2e_latency.py stages`):
+
+| Stage | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| Hotkey release to stop command | 12 | 8 | 48 |
+| Capture stop | 8 | 8 | 8 |
+| Inference | 75 | 114 | 162 |
+| Frontend | 14 | 13 | 14 |
+| Keystroke | 13 | 13 | 12 |
+
+- Inference was ~217 ms on the 4.4 s clip before the fix.
+- Why 28.5 s is behind: inference still grows with length (the decoder runs
+  once per token), and the stop command arrived 48 ms after the key release
+  instead of ~10 ms. That recording is 29.4 s, right under the default 30 s
+  recording cap; the cause is not investigated yet.
+- Model load in the app with the fix: `from_pretrained` 2.7 s, warm-up at the
+  40 s shape 0.5 s, the two timed runs that decide on padding 0.3 s (72 ms
+  padded vs 219 ms unpadded), 3.6 s in total.
+
+### End to end before any latency work, 4.4 s clip, 4 runs
 
 | App | Median |
 |---|---:|
@@ -243,25 +275,82 @@ session: neither the hotkey nor the paste is delivered there.
 
 ### Inference only (no app, no audio capture, no paste)
 
-Median of 3 warm runs per clip, same model files the app uses.
+Median of 3 warm runs per clip, same model files the app uses. **In the two
+DirectML rows the 4.4 s clip was the first inference after the load**, which
+is why it alone is fast; see the next section.
 
 | Model | Provider | 4.4 s | 13.4 s | 28.5 s |
 |---|---|---:|---:|---:|
-| Parakeet TDT 0.6B v3 (parakeet-rs 0.3.4, what ships) | DirectML | 40 ms | 213 ms | 265 ms |
+| Parakeet TDT 0.6B v3 (parakeet-rs 0.3.4, shipped up to v1.2.1) | DirectML | 40 ms | 213 ms | 265 ms |
 | Parakeet TDT 0.6B v3 (parakeet-rs 0.4.4) | DirectML | 44 ms | 240 ms | 280 ms |
 | Parakeet TDT 0.6B v3 (parakeet-rs 0.4.4) | CPU | 283 ms | 658 ms | 1485 ms |
 
 Two things follow from this:
 
-- On the short clip, inference is about 40 ms of the ~355 ms. The rest is
-  around the model: two fixed waits that are now gone (a 100 ms sleep before
-  the paste keystroke and a capture-stop poll of up to 50 ms), plus the hotkey
-  event, frontend post-processing, clipboard write and keystroke delivery. The
-  `[stop timing]` log lines and `e2e_latency.py stages` break that down per
-  stage.
-- The first inference after a model load took ~1080 ms against ~40 ms for the
-  next one. The model load now runs a 1 s warm-up clip (885 ms measured in the
-  app), so the first dictation no longer pays that.
+- **Correction:** an earlier version of this section said inference is about
+  40 ms of the ~355 ms end-to-end time on the short clip. That 40 ms was an
+  artifact of the 4.4 s clip being the first shape the session saw. In the app
+  no dictation matches the first shape, so inference was ~217 ms of the total
+  (in-app stage medians: hotkey release to stop command 18 ms, capture stop
+  6 ms, inference 217 ms, frontend 14 ms, keystroke 9 ms). Everything outside
+  inference is about 50 ms.
+- The first inference after a model load took ~1080 ms. The model load now
+  runs a warm-up clip, so the first dictation no longer pays that.
+
+### DirectML: only the first input shape is fast (2026-12-01)
+
+Same machine. Session options: 1 intra-op thread, memory pattern off,
+sequential execution. Standalone harness (no app).
+
+A DirectML session runs the first input shape it sees on a fast path and
+every other length on a slow one:
+
+| Test (4.4 s clip) | Inference |
+|---|---:|
+| Same length as the first inference after load | ~45 ms |
+| Any other length, first time or repeated | ~200-270 ms |
+| Two lengths alternating | ~220-240 ms each |
+| Same as the first length, 8 s idle between runs | ~40-45 ms (idle is not the cause) |
+
+Length sweep after a 2.0 s first inference (parakeet-rs 0.3.4): 3 s 265 ms,
+4.4 s 216, 6 s 200, 9 s 206, 13.4 s 221, 16 s 246, 20 s 245, 28 s 340. A flat
+~200 ms floor, whatever the length. `ep.dml.disable_graph_fusion=1` and
+`ep.dml.disable_memory_arena=1` changed nothing.
+
+The fix: zero-pad the encoder features (not the audio) to one fixed 40 s
+shape, pass the real length, stop decoding at `encoded_lengths`, and make the
+warm-up at load the first inference. parakeet-rs 0.4.4 with our patch, median
+of 5 runs:
+
+| Clip | Unpadded (first shape: 1 s tone) | Padded to 40 s (first shape: 40 s) | Text vs unpadded |
+|---|---:|---:|---|
+| 2.0 s real voice (`tests/audio/test-1-2.wav`) | - | 60 ms | identical |
+| 4.4 s TTS | 186 ms | 62 ms | identical |
+| 13.4 s TTS | 226 ms | 90 ms | identical |
+| 28.5 s TTS | 284 ms | 133 ms | identical |
+
+Clips with added noise (-25 dBFS) also kept identical text (measured on the
+0.3.4 patch: 75 / 104 / 150 ms at 4.4 / 13.4 / 28.5 s).
+
+- **Padding the audio does not work.** Zero-padding and noise-floor padding the
+  samples to 40 s both returned empty text on the real voice clip and on the
+  noisy 4.4 s clip. Clean TTS passed and hid it.
+- **GPU memory is not higher.** After load, warm-up and the three TTS clips, the
+  process held 2,858 MB dedicated GPU memory padded to 40 s against 2,931 MB
+  unpadded (`\GPU Process Memory\Dedicated Usage`). A 30 s pad measured the
+  same 2,858 MB, so there is nothing to gain from a smaller pad.
+- **On CPU the padding is a large loss**: the 4.4 s clip took ~209 ms unpadded
+  and ~1640 ms padded to 40 s. DirectML is the Windows default and falls back
+  to the CPU silently, so the app times a 5 s clip both ways at model load and
+  keeps the padding only if it was not slower. CPU and CoreML never pad.
+- An unpadded run between padded ones does not undo the fast padded shape
+  (padded 67 ms, unpadded 243 ms, padded again 64 ms).
+- **Running the decoder on the CPU is slower** (encoder padded on DirectML,
+  `from_pretrained_with_joint_config`): 28.5 s clip 133 ms with the decoder on
+  DirectML, 356 ms on 1 CPU thread, 173 ms on 4. 4.4 s clip: 64 / 96 / 81 ms.
+
+Background and the code that enforces this: KNOWN_ISSUES.md ("DirectML: only
+the first input shape is fast").
 
 ### Streaming model spike (transcribe while recording)
 
@@ -274,7 +363,7 @@ plus `flush()`.
 
 | Provider | Mode | 4.4 s | 13.4 s | 28.5 s | Per 0.56 s chunk (median / max) |
 |---|---|---:|---:|---:|---:|
-| DirectML | TDT v3 batch (today) | 44 ms | 240 ms | 280 ms | - |
+| DirectML | TDT v3 batch (unpadded; 4.4 s was the first shape) | 44 ms | 240 ms | 280 ms | - |
 | DirectML | Unified streaming, release | 245 ms | 584 ms | 566 ms | ~290 / ~330 ms |
 | DirectML | Unified batch | 270 ms | 939 ms | 2215 ms | - |
 | CPU | TDT v3 batch (today) | 283 ms | 658 ms | 1485 ms | - |
