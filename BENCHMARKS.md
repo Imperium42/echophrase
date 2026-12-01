@@ -311,9 +311,24 @@ it as rough; 3 of the 15 pastes missed the bench textbox):
 | Hotkey release to text, int8 on CPU | 114 ms | 159 ms (2 runs) | 180 ms |
 
 - The gain is real only on long dictations: about 15% of the inference stage
-  at 28.5 s, nothing measurable at 4.4 s (24 tokens). The app shows less gain
-  than the standalone harness, and inference in the app is 20-40 ms slower than
-  standalone with either decoder; why is not known yet.
+  at 28.5 s, nothing measurable at 4.4 s (24 tokens).
+- Why the app's inference stage reads 10-30 ms above the standalone numbers:
+  it is the unlocked desktop, not the code (the stage wraps the same
+  `transcribe_samples` call). With the session locked, the same build measured
+  62-67 ms (5 s clip) and 102-109 ms (30 s clip) in the app, the same as the
+  best standalone runs; unlocked it measured 76 and 132 ms. Recording overlay
+  off (locked): 65-74 and 102-120 ms, so the overlay is not a large cost
+  there. Not yet tested: overlay on/off and the main window hidden on an
+  UNLOCKED desktop, which is where the difference shows.
+- Standalone numbers in this file are back-to-back runs. After an idle gap the
+  harness is erratic: with 5-25 s between runs the 4.4 s clip took 65-277 ms
+  and the 28.5 s clip 135-332 ms (fp32 decoder). The GPU idles at ~260 MHz
+  (P8; 2895 MHz under load, `nvidia-smi`) and the first work after a pause
+  runs before it ramps up. A full inference every second during the gap keeps
+  it at 63-67 / 133-148 ms; a busy CPU thread or a 1 ms ping on a second small
+  DirectML session does not. The effect comes and goes between runs. The app
+  has never shown it (unlocked or locked, overlay on or off); why it is spared
+  is not known, so no keep-warm was added.
 - Text was identical to the fp32 decoder on all five test clips (four TTS, one
   real voice). That is a small sample.
 - CPU-only (encoder on CPU too): 28.5 s clip ~1640 ms with the fp32 decoder,
