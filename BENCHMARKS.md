@@ -216,3 +216,81 @@ with the general Electron-vs-Tauri resource gap (directionally solid, but
 blog-sourced rather than academic), and echoes the same "avoid heavy Electron
 wrappers" reasoning other Rust/Tauri dictation devs (Handy, Ratschn) cite for
 their own apps.
+
+---
+
+## Release-to-text latency (2026-12-01)
+
+How long from letting go of the hotkey until the text is in the target app.
+Machine: RTX 5080, Windows 11, DirectML, ONNX Runtime 1.24.4, model warm.
+Clips are Windows SAPI text-to-speech (clean, easy audio), 4.4 s / 13.4 s / 28.5 s.
+
+**Status: the end-to-end numbers below are a 4-run sample from before any
+latency work. The 10-run comparison at all three clip lengths is still to be
+done.** Do not quote a "faster than X" claim from this section yet.
+
+### End to end (hotkey release to text in a textbox), 4.4 s clip, 4 runs
+
+| App | Median |
+|---|---:|
+| Echophrase 1.2.1 (Parakeet TDT 0.6B v3, DirectML) | ~355 ms |
+| Handy (Parakeet Unified EN Q8 GGUF, Vulkan, 60 ms paste delay) | ~261 ms |
+
+Measured with `scripts/bench/e2e_latency.py` (plays the clip into VB-CABLE, which
+the app records from; presses and releases the push-to-talk key; timestamps the
+first edit in a focused textbox). The script cannot run on a locked Windows
+session: neither the hotkey nor the paste is delivered there.
+
+### Inference only (no app, no audio capture, no paste)
+
+Median of 3 warm runs per clip, same model files the app uses.
+
+| Model | Provider | 4.4 s | 13.4 s | 28.5 s |
+|---|---|---:|---:|---:|
+| Parakeet TDT 0.6B v3 (parakeet-rs 0.3.4, what ships) | DirectML | 40 ms | 213 ms | 265 ms |
+| Parakeet TDT 0.6B v3 (parakeet-rs 0.4.4) | DirectML | 44 ms | 240 ms | 280 ms |
+| Parakeet TDT 0.6B v3 (parakeet-rs 0.4.4) | CPU | 283 ms | 658 ms | 1485 ms |
+
+Two things follow from this:
+
+- On the short clip, inference is about 40 ms of the ~355 ms. The rest is
+  around the model: two fixed waits that are now gone (a 100 ms sleep before
+  the paste keystroke and a capture-stop poll of up to 50 ms), plus the hotkey
+  event, frontend post-processing, clipboard write and keystroke delivery. The
+  `[stop timing]` log lines and `e2e_latency.py stages` break that down per
+  stage.
+- The first inference after a model load took ~1080 ms against ~40 ms for the
+  next one. The model load now runs a 1 s warm-up clip (885 ms measured in the
+  app), so the first dictation no longer pays that.
+
+### Streaming model spike (transcribe while recording)
+
+Candidate: `nemotron-labs-unified-asr-0.6b` (25 languages, offline + buffered
+streaming, ONNX export from the `altunenes/parakeet-rs` Hugging Face repo, about
+2.55 GB fp32, OpenMDW-1.1 license) through parakeet-rs 0.4.4 `ParakeetUnified`,
+default streaming config (0.56 s chunks, 0.56 s right context, 5.6 s left
+context). "Release" is the work left when the key is released: the last chunk
+plus `flush()`.
+
+| Provider | Mode | 4.4 s | 13.4 s | 28.5 s | Per 0.56 s chunk (median / max) |
+|---|---|---:|---:|---:|---:|
+| DirectML | TDT v3 batch (today) | 44 ms | 240 ms | 280 ms | - |
+| DirectML | Unified streaming, release | 245 ms | 584 ms | 566 ms | ~290 / ~330 ms |
+| DirectML | Unified batch | 270 ms | 939 ms | 2215 ms | - |
+| CPU | TDT v3 batch (today) | 283 ms | 658 ms | 1485 ms | - |
+| CPU | Unified streaming, release | 463 ms | 678 ms | 630 ms | ~340 / ~400 ms |
+| CPU | Unified batch | 311 ms | 845 ms | 1697 ms | - |
+
+- On DirectML, streaming with this model is slower at release than TDT v3 batch
+  at every length tested. Each chunk re-encodes a ~6.7 s window, so the GPU is
+  busy about half the time while recording.
+- On CPU, streaming is about even at 13 s and 2.4x faster at 28.5 s, and
+  slower on short clips. The CPU here is fast; a slower one may not keep up
+  with real time (a chunk has to finish in under 0.56 s).
+- Word error rate on these clips was 0% everywhere except Unified batch at
+  13.4 s (8.8%, a garbled sentence boundary). TTS audio is too easy to rank
+  accuracy; NVIDIA's model card reports English WER of 4.68 full context vs
+  5.68 at this streaming setting.
+- parakeet-rs 0.4.4 pins `ort` to exactly 2.0.0-rc.15. It loaded our ONNX
+  Runtime 1.24.4 and DirectML 1.15.4 without changes in the spike, and the
+  opset 23 export ran on DirectML.

@@ -150,6 +150,8 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 |-------|----------|-----|--------------|--------------|
 | parakeet-tdt-0.6b-v3 | DirectML | RTX 5080 | warm | ~7.1s |
 
+The load ends with a 1 s warm-up inference (`warm_up_parakeet_tdt`, adds ~0.9s to the preload on this machine; one preload measured 5.3s including it on 2026-12-01) so the first dictation is not the one that pays first-run setup (~1080 ms vs ~40 ms warm).
+
 > **Warm vs cold matters more than the number.** DirectML JIT-compiles shaders on the *first* run for a given GPU architecture and caches them per machine. Warm-cache reloads (above) are fast. A cold first-run on a new GPU arch can take far longer. Two separate limits: a preload reports failure after 60s (`PRELOAD_CEILING_SECS`, `commands/transcription.rs`; the ORT#26858 DirectML workaround makes session creation return in seconds, so a real hang fails fast), while a transcription that races an in-flight load waits up to 300s for it (`LOAD_LOCK_TRY_TIMEOUT`, `onnx_backend.rs`). A fast dev reload does **not** prove the cold-JIT deadlock path is healthy. Treat ~7s as the warm regression baseline, not the worst case. See [model load baselines](https://docs.echophrase.com/developers/deep-dives/model-load-baselines).
 
 ### Backend Architecture (Trait-Based)

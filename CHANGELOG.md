@@ -6,6 +6,7 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Improved
 - Windows: text is pasted about a tenth of a second sooner after you stop recording.
+- The first dictation after the app starts is about a second faster on GPU (the model is warmed up while it loads).
 
 ### Developers
 - `bun run tauri:build` (and `tauri:build:mac`) now build the frontend first. Before, a stale `static/` could produce an app that never left the splash screen.

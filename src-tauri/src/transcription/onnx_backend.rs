@@ -240,7 +240,7 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
         t_load_ms as f64 / 1000.0
     );
 
-    let model = match load_result {
+    let mut model = match load_result {
         Ok(Ok(m)) => m,
         Ok(Err(e)) => return Err(anyhow!("Failed to load ParakeetTDT: {}", e)),
         Err(panic) => {
@@ -255,11 +255,49 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
         }
     };
 
+    warm_up_parakeet_tdt(&mut model);
+
     log::info!(
         "[ONNX timing] Parakeet TDT v3 ready (total {}ms)",
         t_start.elapsed().as_millis()
     );
     Ok(Arc::new(Mutex::new(model)))
+}
+
+/// Length of the throwaway clip run through a freshly loaded model (1 s).
+const WARMUP_SAMPLES: usize = SAMPLE_RATE as usize;
+
+/// Run one short throwaway inference on a freshly loaded model, so the first
+/// real dictation is not the one that pays for first-run setup.
+///
+/// Measured on DirectML (RTX 5080, 4.4 s clip): the first call after a load
+/// took ~1080 ms, the next ones ~40 ms. A failure here is harmless (the first
+/// dictation just stays slow), so it is only logged.
+fn warm_up_parakeet_tdt(model: &mut parakeet_rs::ParakeetTDT) {
+    use parakeet_rs::{TimestampMode, Transcriber};
+
+    let started = std::time::Instant::now();
+    match model.transcribe_samples(warm_up_tone(), SAMPLE_RATE, 1, Some(TimestampMode::Words)) {
+        Ok(_) => log::info!(
+            "[ONNX timing] warm-up inference took {}ms",
+            started.elapsed().as_millis()
+        ),
+        Err(e) => {
+            log::warn!("[ONNX] warm-up inference failed (first dictation will be slower): {e}")
+        }
+    }
+}
+
+/// A quiet 220 Hz tone. Not silence: a backend may skip work on all-zero input.
+fn warm_up_tone() -> Vec<f32> {
+    const AMPLITUDE: f32 = 0.1;
+    const FREQUENCY_HZ: f32 = 220.0;
+    (0..WARMUP_SAMPLES)
+        .map(|i| {
+            let seconds = i as f32 / SAMPLE_RATE as f32;
+            AMPLITUDE * (seconds * FREQUENCY_HZ * std::f32::consts::TAU).sin()
+        })
+        .collect()
 }
 
 /// Transcribe audio using Parakeet TDT v3 (3-model pipeline).
