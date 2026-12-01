@@ -7,6 +7,7 @@ pub mod custom_model;
 pub mod execution_provider;
 pub mod managed_install;
 pub mod model_detection;
+pub mod model_update;
 pub mod output;
 pub mod recording;
 pub mod transcription;

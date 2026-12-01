@@ -450,6 +450,8 @@ pub fn run() {
       commands::recording::copy_to_windows_clipboard,
       commands::recording::check_ort_available,
       commands::managed_install::get_managed_install,
+      commands::model_update::get_model_update,
+      commands::model_update::apply_model_update,
       settings::get_settings,
       settings::save_settings,
       settings::update_settings_patch,

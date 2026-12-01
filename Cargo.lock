@@ -4495,7 +4495,7 @@ dependencies = [
 [[package]]
 name = "parakeet-rs"
 version = "0.4.4"
-source = "git+https://github.com/Imperium42/parakeet-rs?rev=93db39230787edb391258f11a8157c94f7e6433f#93db39230787edb391258f11a8157c94f7e6433f"
+source = "git+https://github.com/Imperium42/parakeet-rs?rev=72749857200bb450541a92c55f276f8e371636fe#72749857200bb450541a92c55f276f8e371636fe"
 dependencies = [
  "eyre",
  "hound",

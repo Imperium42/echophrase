@@ -43,6 +43,11 @@ const PINNED_DIGESTS: &[(&str, &str, &str)] = &[
     ),
     (
         "istupakov/parakeet-tdt-0.6b-v3-onnx",
+        "decoder_joint-model.int8.onnx",
+        "eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70",
+    ),
+    (
+        "istupakov/parakeet-tdt-0.6b-v3-onnx",
         "nemo128.onnx",
         "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f",
     ),

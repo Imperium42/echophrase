@@ -631,6 +631,18 @@
     "metalUnavailable": "Using CPU (Metal unavailable on this macOS version)",
     "unableToDetect": "Unable to detect GPU configuration"
   },
+  "modelUpdate": {
+    "title": "Model Update",
+    "subtitle": "{model} - {size} MB",
+    "updateNow": "Update Model",
+    "noRestart": "Model updates are seamless and won't require an app restart.",
+    "downloading": "Downloading... {progress}%",
+    "reloading": "Reloading the model...",
+    "failed": "The model update failed. It will be offered again the next time you start the app.",
+    "notes": {
+      "parakeet-tdt-fast-decoder": "### Faster transcription\n- Longer dictations (around 30 seconds) transcribe up to 15% faster. Short ones stay as fast as they were.\n- Adds one small file (18 MB) to the model you already have. Nothing else is downloaded again."
+    }
+  },
   "update": {
     "update": "Update",
     "updateAvailable": "Update Available",

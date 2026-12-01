@@ -16,9 +16,31 @@ SPDX-License-Identifier: MPL-2.0
     releaseNotes?: string;
     onUpdate: () => void;
     onLater: () => void;
+    /** Overrides for a non-app update (the Model Update prompt). Default: the app update texts. */
+    title?: string;
+    subtitle?: string;
+    confirmLabel?: string;
+    /** One muted line under the notes. */
+    footnote?: string;
+    /** While set, replaces the confirm button with this status text (work in progress). */
+    busyLabel?: string;
+    /** Shown in place of the footnote when the update failed. */
+    errorText?: string;
   }
 
-  let { isOpen = false, version = '', releaseNotes = '', onUpdate, onLater }: Props = $props();
+  let {
+    isOpen = false,
+    version = '',
+    releaseNotes = '',
+    onUpdate,
+    onLater,
+    title,
+    subtitle,
+    confirmLabel,
+    footnote = '',
+    busyLabel = '',
+    errorText = '',
+  }: Props = $props();
 
   // "### Developers" changelog sections stay hidden unless the user opts in.
   // Per-device convenience, so localStorage (wrapped: it can throw or be empty).
@@ -73,8 +95,8 @@ SPDX-License-Identifier: MPL-2.0
     <div class="update-header">
       <ArrowUpCircle class="update-icon" strokeWidth={2} />
       <div>
-        <h2 class="update-title">{t('update.updateAvailable')}</h2>
-        <p class="update-version">{t('update.versionLabel', { version })}</p>
+        <h2 class="update-title">{title ?? t('update.updateAvailable')}</h2>
+        <p class="update-version">{subtitle ?? t('update.versionLabel', { version })}</p>
       </div>
     </div>
 
@@ -95,12 +117,22 @@ SPDX-License-Identifier: MPL-2.0
       {/if}
     {/if}
 
+    {#if errorText}
+      <p class="update-footnote update-error">{errorText}</p>
+    {:else if footnote}
+      <p class="update-footnote">{footnote}</p>
+    {/if}
+
     <div class="update-actions">
       <button class="later-btn" onclick={onLater}>{t('update.later')}</button>
-      <button class="update-btn" onclick={onUpdate}>
-        <ArrowUpCircle class="w-4 h-4" strokeWidth={2.5} />
-        {t('update.updateNow')}
-      </button>
+      {#if busyLabel}
+        <span class="update-busy" role="status">{busyLabel}</span>
+      {:else}
+        <button class="update-btn" onclick={onUpdate}>
+          <ArrowUpCircle class="w-4 h-4" strokeWidth={2.5} />
+          {confirmLabel ?? t('update.updateNow')}
+        </button>
+      {/if}
     </div>
   </div>
 </ModalWindow>
@@ -226,6 +258,24 @@ SPDX-License-Identifier: MPL-2.0
     font-family: monospace;
     font-size: 0.875em;
     color: #7dd3fc;
+  }
+
+  .update-footnote {
+    font-size: 0.75rem;
+    color: #71717a;
+    margin: -0.25rem 0 0;
+  }
+
+  .update-error {
+    color: #f87171;
+  }
+
+  .update-busy {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.8125rem;
+    color: #38bdf8;
   }
 
   .update-actions {

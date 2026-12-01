@@ -281,6 +281,46 @@ then with the fast key release:
 - What is left grows with length: the decoder runs once per token (standalone:
   encoder a flat ~48 ms at the padded shape, decoder ~0.5 ms per token on
   DirectML, 158 calls = 81 ms on the 28.5 s clip).
+
+### int8 decoder on the CPU (the first Model Update)
+
+The decoder makes one call per token and reads all of its weights each time.
+Per call, decoder alone (`decoder_joint-model*.onnx`, onnxruntime 1.32 CPU):
+
+| Decoder | Where | 1 thread | 2 threads | 4 threads |
+|---|---|---:|---:|---:|
+| fp32, 72 MB | CPU | 1.89 ms | 1.20 ms | 0.82 ms |
+| fp32, 72 MB | DirectML | ~0.5 ms | - | - |
+| int8, 18 MB | CPU | 0.38 ms | 0.26 ms | 0.18 ms |
+
+fp32 on the CPU is memory-bound (72 MB does not fit in cache); int8 does fit.
+Whole inference, standalone, encoder padded on DirectML, median-ish of 5 runs:
+
+| Decoder | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| fp32 on DirectML (before) | ~61 ms | ~95 ms | ~135 ms |
+| int8 on CPU, 2 threads | ~58 ms | ~74-79 ms | ~91-108 ms |
+
+In the app (4 runs per clip, the machine was in use during this run, so treat
+it as rough; 3 of the 15 pastes missed the bench textbox):
+
+| | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| Inference stage, fp32 on DirectML | 69 ms | 108 ms | 158 ms |
+| Inference stage, int8 on CPU | 76 ms | 100 ms | 132 ms |
+| Hotkey release to text, int8 on CPU | 114 ms | 159 ms (2 runs) | 180 ms |
+
+- The gain is real only on long dictations: about 15% of the inference stage
+  at 28.5 s, nothing measurable at 4.4 s (24 tokens). The app shows less gain
+  than the standalone harness, and inference in the app is 20-40 ms slower than
+  standalone with either decoder; why is not known yet.
+- Text was identical to the fp32 decoder on all five test clips (four TTS, one
+  real voice). That is a small sample.
+- CPU-only (encoder on CPU too): 28.5 s clip ~1640 ms with the fp32 decoder,
+  ~1370 ms with int8.
+- Existing installs get the file through the Model Update prompt (18 MB, no
+  restart); new downloads include it. Measured once on this machine: click to
+  reloaded model in about 5 s.
 - Model load in the app with the fix: `from_pretrained` 2.7 s, warm-up at the
   40 s shape 0.5 s, the two timed runs that decide on padding 0.3 s (72 ms
   padded vs 219 ms unpadded), 3.6 s in total.

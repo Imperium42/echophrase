@@ -19,7 +19,7 @@ use ort::{
     value::Value,
 };
 use parking_lot::Mutex; // Non-poisoning mutex for panic recovery
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use tauri::{AppHandle, Emitter};
 use tokenizers::Tokenizer;
@@ -231,13 +231,38 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
     // parakeet-rs 0.4 creates its sessions in the environment it is handed.
     let exec_config = exec_config.with_environment(crate::setup::ort_runtime::ort_environment()?);
 
+    let int8_decoder = int8_decoder_path(&model_path, preferred);
+    let int8_decoder_config = match &int8_decoder {
+        Some(_) => Some(
+            parakeet_rs::ExecutionConfig::new()
+                .with_intra_threads(INT8_DECODER_THREADS)
+                .with_environment(crate::setup::ort_runtime::ort_environment()?),
+        ),
+        None => None,
+    };
+    log::info!(
+        "[ONNX timing] decoder: {}",
+        if int8_decoder.is_some() {
+            "int8 on CPU"
+        } else {
+            "fp32 on the encoder's provider"
+        }
+    );
+
     let t_load = std::time::Instant::now();
     log::info!("[ONNX timing] entering parakeet_rs::from_pretrained (encoder session creation)...");
 
     // catch_unwind: ORT panics on macOS < 13.3 due to missing C++20 symbols
-    let load_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        parakeet_rs::ParakeetTDT::from_pretrained(&model_path, Some(exec_config))
-    }));
+    let load_result =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &int8_decoder {
+            Some(decoder) => parakeet_rs::ParakeetTDT::from_pretrained_with_decoder_joint(
+                &model_path,
+                Some(decoder),
+                Some(exec_config),
+                int8_decoder_config,
+            ),
+            None => parakeet_rs::ParakeetTDT::from_pretrained(&model_path, Some(exec_config)),
+        }));
     let t_load_ms = t_load.elapsed().as_millis();
     log::info!(
         "[ONNX timing] from_pretrained returned in {}ms ({:.2}s)",
@@ -275,6 +300,33 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
         t_start.elapsed().as_millis()
     );
     Ok(Arc::new(Mutex::new(model)))
+}
+
+/// CPU threads for the int8 decoder. Two measured as fast as four (28.5 s clip,
+/// 158 decoder calls) and leaves the other cores alone.
+const INT8_DECODER_THREADS: usize = 2;
+
+/// The int8 decoder/joint file, when it is on disk and should be used.
+///
+/// The decoder runs once per token and reads all of its weights every time.
+/// The fp32 file is 72 MB: on the CPU that is memory-bound (~1.9 ms per call),
+/// and on DirectML every call pays a GPU round trip (~0.5 ms). The int8 file is
+/// 18 MB and stays in the CPU cache: ~0.2 ms per call on 2 threads. RTX 5080,
+/// 28.5 s clip (158 calls), whole inference: standalone ~135 ms with the fp32
+/// decoder on DirectML and ~91-108 ms with the int8 one on the CPU; in the app
+/// 158 ms and 132 ms. Same text. Short clips have few tokens and gain nothing.
+/// A CPU-only load gains too (~1640 ms to ~1370 ms). Numbers: BENCHMARKS.md.
+///
+/// The file is optional: installs from before it was added get it through a
+/// Model Update (`models/updates.rs`), and until then this returns `None` and
+/// the fp32 decoder runs as before. CoreML is left alone (not measured).
+fn int8_decoder_path(model_dir: &Path, preferred: ExecutionProviderType) -> Option<PathBuf> {
+    let path = model_dir.join(crate::models::updates::PARAKEET_TDT_INT8_DECODER);
+    let wanted = match preferred {
+        ExecutionProviderType::DirectMl | ExecutionProviderType::Cpu => true,
+        ExecutionProviderType::CoreMl => false,
+    };
+    (wanted && path.is_file()).then_some(path)
 }
 
 /// Length of the throwaway clip run through a freshly loaded model (1 s).
@@ -1571,6 +1623,32 @@ pub fn clear_onnx_cache() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn int8_decoder_is_used_only_when_on_disk_and_not_on_coreml() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::DirectMl),
+            None
+        );
+
+        let file = dir
+            .path()
+            .join(crate::models::updates::PARAKEET_TDT_INT8_DECODER);
+        std::fs::write(&file, b"x").expect("write");
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::DirectMl),
+            Some(file.clone())
+        );
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::Cpu),
+            Some(file)
+        );
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::CoreMl),
+            None
+        );
+    }
 
     #[test]
     fn fixed_shape_covers_the_longest_chunk() {

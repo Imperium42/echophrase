@@ -631,6 +631,18 @@
     "metalUnavailable": "使用 CPU（此 macOS 版本不支援 Metal）",
     "unableToDetect": "無法偵測 GPU 設定"
   },
+  "modelUpdate": {
+    "title": "模型更新",
+    "subtitle": "{model} - {size} MB",
+    "updateNow": "更新模型",
+    "noRestart": "模型更新會無縫完成，不需要重新啟動應用程式。",
+    "downloading": "下載中... {progress}%",
+    "reloading": "正在重新載入模型...",
+    "failed": "模型更新失敗。下次啟動應用程式時會再次提供。",
+    "notes": {
+      "parakeet-tdt-fast-decoder": "### 轉錄更快\n- 較長的語音輸入（約 30 秒）轉錄速度最多提升 15%，短的維持原本的速度。\n- 只為你已安裝的模型加入一個小檔案（18 MB），不會重新下載其他內容。"
+    }
+  },
   "update": {
     "update": "更新",
     "updateAvailable": "有可用更新",

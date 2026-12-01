@@ -180,8 +180,9 @@ not slower (`keep_padding_if_faster`). CPU and CoreML never pad.
 **Enforced by:** `src-tauri/src/transcription/onnx_backend.rs` (`FIXED_SHAPE_SECS`,
 `load_parakeet_tdt`: `set_pad_frames` BEFORE `warm_up_parakeet_tdt`, then
 `keep_padding_if_faster`) and the `set_pad_frames` patch in the parakeet-rs fork pinned in
-`src-tauri/Cargo.toml` (`Imperium42/parakeet-rs`, branch `fixed-shape-padding`; drop the
-fork once upstream ships `set_pad_frames`). Nothing fails if you remove any of it or reorder the warm-up; you only
+`src-tauri/Cargo.toml` (`Imperium42/parakeet-rs`, branch `echophrase-patches`; the padding
+commit is also alone on `fixed-shape-padding`. Drop the fork once upstream ships `set_pad_frames`
+and `from_pretrained_with_decoder_joint`). Nothing fails if you remove any of it or reorder the warm-up; you only
 lose the speed, so check the `[ONNX timing] fixed-shape padding on` log line after touching it.
 
 ---

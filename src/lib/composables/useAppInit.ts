@@ -354,6 +354,8 @@ export function useAppInit(): AppInit {
                 // double-preload race stayed hidden.
                 if (get(preloadPhase) === 'done') {
                   appLog('[AppInit] Model preloaded - transcriptions will be instant');
+                  // The model is up: offer a Model Update if this install lacks a newer file.
+                  void import('#lib/stores/modelUpdate.ts').then(m => m.checkForModelUpdate());
                 } else {
                   appWarn(
                     `[AppInit] Preload did not complete (phase=${get(preloadPhase)}) - ` +
