@@ -44,9 +44,24 @@ Tap or hold a hotkey, speak, and the text lands wherever your cursor is.
 |---|---|
 | **It just works** | Install, press the hotkey, talk. No CUDA, no Python, no driver or toolkit installs, no model wrangling: the GPU runtime ships inside the app and models download themselves. No compatibility hell, unlike most local speech-to-text setups. |
 | **Private by design** | Audio is captured in memory and transcribed on your device. No account, no cloud, no upload. No telemetry and no analytics: the only network traffic is model downloads (Hugging Face) and update checks (CrabNebula). |
-| **Fast** | GPU inference via ONNX Runtime (DirectML on Windows, CoreML on Apple Silicon). Transcripts in well under real time. |
+| **Fast** | GPU inference via ONNX Runtime (DirectML on Windows, CoreML on Apple Silicon). From letting go of the hotkey to pasted text: up to 1.9x faster than Handy on dictations up to 30 s (table below). |
 | **Light** | Tauri + Rust, not a bundled browser. A fraction of an Electron app's size and memory. See [BENCHMARKS.md](BENCHMARKS.md). |
 | **Free, for real** | Every feature, no tiers, no trials, no limits. [MPL-2.0](LICENSE) licensed. |
+
+### Speed
+
+Hotkey release to text in a textbox, median, Windows 11, RTX 5080:
+
+| Dictation length | Echophrase | Handy | Echophrase is |
+|---|---:|---:|---:|
+| 4.4 s | 110 ms | 210 ms | 1.9x faster |
+| 13.4 s | 146 ms | 213 ms | 1.5x faster |
+| 28.5 s | 195 ms | 215 ms | 1.1x faster |
+
+A preview, not a lab result: 3-4 runs per clip, dictations up to 30 s, each app on the model it
+was set to (Echophrase: Parakeet TDT 0.6B v3 on DirectML; Handy 0.10.2: Parakeet Unified English
+0.6B Q8). Longer recordings are not measured yet. Method, per-stage numbers and how to reproduce:
+[BENCHMARKS.md](BENCHMARKS.md#release-to-text-latency-2026-12-01).
 
 Speaking runs at ~150 words per minute; typing at ~40. Echophrase is built for long prompts to AI
 assistants, docs, messages and anything else you would rather say than type.

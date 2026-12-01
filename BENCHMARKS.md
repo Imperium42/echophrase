@@ -225,11 +225,28 @@ How long from letting go of the hotkey until the text is in the target app.
 Machine: RTX 5080, Windows 11, DirectML, ONNX Runtime 1.24.4, model warm.
 Clips are Windows SAPI text-to-speech (clean, easy audio), 4.4 s / 13.4 s / 28.5 s.
 
-**Status: every end-to-end number here is a 3 or 4 run preview. The 10-run
-comparison at all three clip lengths is still to be done.** Do not quote a
-"faster than X" claim from this section yet. In the latest preview Echophrase is
-ahead at all three lengths, but Handy was measured a few hours earlier, not in
-the same run.
+**Status: every end-to-end number here is a 3 or 4 run preview.** In it
+Echophrase is ahead of Handy at all three lengths, by up to 1.9x (4.4 s clip).
+That is the claim the README and the website make, always with "up to" and
+"dictations up to 30 s".
+
+What the comparison is, exactly:
+
+- Each app on the model it was set to, not the same model on both. Echophrase:
+  Parakeet TDT 0.6B v3 (multilingual) on DirectML. Handy 0.10.2: Parakeet
+  Unified English 0.6B, Q8 GGUF, accelerator "auto", paste delay 60 ms
+  (`paste_delay_ms`, as found in its settings).
+- Hold-to-talk, the same clips played into both through a virtual audio cable,
+  the same textbox, one machine, idle. Handy was measured a few hours before
+  Echophrase's latest build.
+- The 28.5 s margin is thin (Echophrase's four runs: 189-210 ms).
+
+TODO:
+
+- Measure recordings longer than 30 s (the default recording cap is 30 s, the
+  maximum 180 s; audio over 40 s is transcribed in chunks, which is a different
+  code path).
+- The 10-run comparison at all three lengths, both apps in one session.
 
 ### End to end after the fixed-shape and key-release fixes, 3-4 runs per clip
 
