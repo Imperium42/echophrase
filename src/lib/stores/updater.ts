@@ -10,6 +10,7 @@
  */
 
 import { writable, derived, get } from 'svelte/store';
+import { translate } from '#lib/locales/index.ts';
 
 /** Update check state */
 export type UpdateStatus = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error';
@@ -82,7 +83,7 @@ export function openReleaseNotes(): void {
     version: s.currentVersion || s.version,
     releaseNotes:
       s.releaseNotes ||
-      `Release notes for v${current.currentVersion || 'current'} are not bundled in this build.`,
+      translate('update.notesNotBundled', { version: current.currentVersion || '?' }),
   }));
   showUpdateModal.set(true);
 }
@@ -175,7 +176,7 @@ export async function checkForUpdates(silent = false): Promise<boolean | null> {
       ...s,
       status: 'available',
       version: update.version,
-      releaseNotes: update.body || 'Bug fixes and improvements.',
+      releaseNotes: update.body || translate('update.defaultNotes'),
     }));
 
     // In silent mode on startup, just note the update exists
