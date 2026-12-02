@@ -249,6 +249,14 @@ TODO:
 - Find out why Echophrase's inference stage is sometimes 100-170 ms slower on
   an untouched desktop (next section), then decide on a GPU keep-warm during
   recording. Until then the 28.5 s result is "about level", not a win.
+  Not built yet. Ideas, cheapest first: one dummy transcription when speech
+  pauses (release usually follows within a few hundred ms; misses a release
+  mid-word); one every few seconds, starting a few seconds into the recording
+  (4.4 s clips were almost always fast and 28.5 s ones mostly slow, so the GPU
+  seems to drop off after roughly 5-15 s; measure that first, it sets the
+  interval). The kick must be a real-sized inference (~60 ms): a tiny ping on
+  a second DirectML session did not keep the GPU up in the standalone tests.
+  A kick still running at key release delays the paste by up to its length.
 
 - Measure recordings longer than 30 s (the default recording cap is 30 s, the
   maximum 180 s; audio over 40 s is transcribed in chunks, which is a different
