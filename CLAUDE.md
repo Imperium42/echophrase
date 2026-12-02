@@ -412,9 +412,11 @@ buttons). Add an entry whenever you work around a bug you do not own.
   (staging vite mode + devtools). Every release publishes to the CrabNebula
   **default** channel. `# TRANSITION:` steps in `release.yml` also publish to the
   legacy `beta`/`stable` channels until old installs migrate.
-- **Every release ships its full patch notes, everywhere.** The release's CHANGELOG section
-  (minus `### Developers`) is the notes for the in-app update modal (CrabNebula) AND the
-  `echophrase-releases` GitHub Release (`scripts/changelog-section.sh`). Never placeholder
+- **Every release ships its full patch notes, everywhere.** CrabNebula (the in-app update
+  modal) gets every released CHANGELOG section, `### Developers` included: the modal hides
+  those sections itself until the user ticks "Show developer changes". The
+  `echophrase-releases` GitHub Release gets only the release's own section with
+  `### Developers` removed (`scripts/changelog-section.sh`). Never placeholder
   notes like "See echophrase.com for details". A successful release also posts a one-line
   summary to the #echophrase Discord (`DISCORD_WEBHOOK_URL` secret; text from the
   `<!-- discord: ... -->` line in the CHANGELOG section).
