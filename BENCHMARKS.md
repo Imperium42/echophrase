@@ -281,6 +281,14 @@ below, so all of the spread is inference.
   at 660 MHz (P5). The 2026-12-01 runs were on a desktop in use or on other
   sessions and did not show it.
 - The overlay is not the cause: on and off behave the same.
+- Follow-up the same day, 28.5 s clip, 4 runs each, `nvidia-smi` sampled every
+  250 ms. As is: 137, 145, 211, 248 ms. With a small WebGL animation running
+  in another window: 156, 158, 162, 164 ms. The GPU clock was NOT low at key
+  release in any run (1700-2400 MHz), so "clocked down" is too simple. What
+  did separate the runs was the reported performance state: P5 at release in
+  both slow runs, P3 in all six others. Eight runs is thin, but a steady GPU
+  load removed the slow runs, at the price of the fastest ones (contention).
+  A keep-warm during recording looks worth building and measuring.
 - A real dictation into an otherwise quiet desktop is this case, so treat the
   28.5 s numbers in the next table as the best case.
 
