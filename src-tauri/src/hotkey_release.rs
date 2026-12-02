@@ -20,6 +20,7 @@
 //! plugin's slower event is the only one.
 
 /// Emitted to the frontend with the shortcut id (`u32`) when the held key goes up.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub const RELEASED_EVENT: &str = "hotkey-released";
 
 /// Start watching for the release of the key that just triggered `shortcut_id`.
