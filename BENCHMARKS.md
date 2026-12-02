@@ -216,3 +216,302 @@ with the general Electron-vs-Tauri resource gap (directionally solid, but
 blog-sourced rather than academic), and echoes the same "avoid heavy Electron
 wrappers" reasoning other Rust/Tauri dictation devs (Handy, Ratschn) cite for
 their own apps.
+
+---
+
+## Release-to-text latency (2026-12-01)
+
+How long from letting go of the hotkey until the text is in the target app.
+Machine: RTX 5080, Windows 11, DirectML, ONNX Runtime 1.24.4, model warm.
+Clips are Windows SAPI text-to-speech (clean, easy audio), 4.4 s / 13.4 s / 28.5 s.
+
+**Status: every end-to-end number here is a 3 or 4 run preview.** Echophrase
+is ahead of Handy on short dictations, by 1.9x to 2.5x at 4.4 s and 1.5x to
+1.8x at 13.4 s. At 28.5 s the two sessions disagree: 1.1x ahead on 2026-12-01,
+1.3x BEHIND on 2026-12-02 (both apps back to back on an untouched desktop, see
+the next section). The README and the website claim "up to 1.9x" and say that
+it is about level near 30 s.
+
+What the comparison is, exactly:
+
+- Each app on the model it was set to, not the same model on both. Echophrase:
+  Parakeet TDT 0.6B v3 (multilingual) on DirectML. Handy 0.10.2: Parakeet
+  Unified English 0.6B, Q8 GGUF, accelerator "auto", paste delay 60 ms
+  (`paste_delay_ms`, as found in its settings).
+- Hold-to-talk, the same clips played into both through a virtual audio cable,
+  the same textbox, one machine, idle. Handy was measured a few hours before
+  Echophrase's latest build.
+- At 28.5 s there is no margin: 189-210 ms on 2026-12-01, 255-262 ms on
+  2026-12-02, against Handy's 202-215 ms.
+
+TODO:
+
+- Find out why Echophrase's inference stage is sometimes 100-170 ms slower on
+  an untouched desktop (next section), then decide on a GPU keep-warm during
+  recording. Until then the 28.5 s result is "about level", not a win.
+  Not built yet. Ideas, cheapest first: one dummy transcription when speech
+  pauses (release usually follows within a few hundred ms; misses a release
+  mid-word); one every few seconds, starting a few seconds into the recording
+  (4.4 s clips were almost always fast and 28.5 s ones mostly slow, so the GPU
+  seems to drop off after roughly 5-15 s; measure that first, it sets the
+  interval). The kick must be a real-sized inference (~60 ms): a tiny ping on
+  a second DirectML session did not keep the GPU up in the standalone tests.
+  A kick still running at key release delays the paste by up to its length.
+
+- Measure recordings longer than 30 s (the default recording cap is 30 s, the
+  maximum 180 s; audio over 40 s is transcribed in chunks, which is a different
+  code path).
+- The 10-run comparison at all three lengths, both apps in one session.
+
+### Both apps back to back on an untouched desktop (2026-12-02), 3 runs per clip
+
+Hotkey release to text, ms, median (range). Build `ce58e06` (int8 decoder),
+unlocked desktop, nobody at the machine, about 13 minutes for all three rows.
+All 27 pastes landed and every transcript was exact.
+
+| App | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| Echophrase, overlay on | 94 (92-262) | 115 (109-219) | 261 (255-262) |
+| Echophrase, overlay off | 93 (82-96) | 201 (104-221) | 271 (195-296) |
+| Handy 0.10.2 | 238 (217-238) | 206 (204-206) | 203 (202-206) |
+
+Echophrase inference stage, median (`stages`): 60 / 80 / 228 ms with the
+overlay on, 61 / 160 / 237 ms with it off. Every other stage matches the table
+below, so all of the spread is inference.
+
+- Echophrase has two speeds here. A run is either fast (82-115 ms at the two
+  shorter lengths, 195 ms at 28.5 s) or 100-170 ms slower, and the slow ones
+  are most of the 28.5 s runs (5 of 6). Handy does not move.
+- Likely cause, NOT confirmed: the GPU clocks down while nothing draws, and
+  the inference that follows a quiet recording runs before it ramps back up.
+  The size matches the idle-gap effect measured in the standalone harness
+  (see the int8 section), and right after the run `nvidia-smi` showed the GPU
+  at 660 MHz (P5). The 2026-12-01 runs were on a desktop in use or on other
+  sessions and did not show it.
+- The overlay is not the cause: on and off behave the same.
+- Follow-up the same day, 28.5 s clip, 4 runs each, `nvidia-smi` sampled every
+  250 ms. As is: 137, 145, 211, 248 ms. With a small WebGL animation running
+  in another window: 156, 158, 162, 164 ms. The GPU clock was NOT low at key
+  release in any run (1700-2400 MHz), so "clocked down" is too simple. What
+  did separate the runs was the reported performance state: P5 at release in
+  both slow runs, P3 in all six others. Eight runs is thin, but a steady GPU
+  load removed the slow runs, at the price of the fastest ones (contention).
+  A keep-warm during recording looks worth building and measuring.
+- A real dictation into an otherwise quiet desktop is this case, so treat the
+  28.5 s numbers in the next table as the best case.
+
+### End to end after the fixed-shape and key-release fixes, 3-4 runs per clip
+
+Hotkey release to text in a textbox, median ms, same machine and method.
+
+| App | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| Echophrase, fixed shape + fast key release (4 runs) | 110 | 146 | 195 |
+| Echophrase, fixed shape only (3 runs) | 124 | 170 | 251 |
+| Handy (3 runs, same session as the row above) | 210 | 213 | 215 |
+| Echophrase before both (3 runs) | 268 | - | - |
+
+Echophrase median per stage (`e2e_latency.py stages`), fixed shape only and
+then with the fast key release:
+
+| Stage | 4.4 s | 13.4 s | 28.5 s | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|---:|---:|---:|
+| | fixed shape only | | | + fast key release | | |
+| Hotkey release to stop command | 12 | 8 | 48 | 2 | 2 | 2 |
+| Capture stop | 8 | 8 | 8 | 8 | 8 | 7 |
+| Inference | 75 | 114 | 162 | 69 | 108 | 158 |
+| Frontend | 14 | 13 | 14 | 16 | 14 | 15 |
+| Keystroke | 13 | 13 | 12 | 12 | 12 | 12 |
+
+- Inference was ~217 ms on the 4.4 s clip before the fixed shape.
+- The "hotkey release to stop command" stage was never ours: `global-hotkey`
+  polls for the key release every 50 ms on Windows, so the stop arrived 0-50 ms
+  late (per run: 12, 10, 28, 49, 8, 4, 48, 44, 50 ms). The hold length fixes the
+  poll phase, which is why the 28.5 s clip always drew ~48 ms. We now poll the
+  held key every millisecond ourselves: 2 ms in all 12 runs. See KNOWN_ISSUES.md
+  ("Windows: key release arrives up to 50 ms late").
+- What is left grows with length: the decoder runs once per token (standalone:
+  encoder a flat ~48 ms at the padded shape, decoder ~0.5 ms per token on
+  DirectML, 158 calls = 81 ms on the 28.5 s clip).
+
+### int8 decoder on the CPU (the first Model Update)
+
+The decoder makes one call per token and reads all of its weights each time.
+Per call, decoder alone (`decoder_joint-model*.onnx`, onnxruntime 1.32 CPU):
+
+| Decoder | Where | 1 thread | 2 threads | 4 threads |
+|---|---|---:|---:|---:|
+| fp32, 72 MB | CPU | 1.89 ms | 1.20 ms | 0.82 ms |
+| fp32, 72 MB | DirectML | ~0.5 ms | - | - |
+| int8, 18 MB | CPU | 0.38 ms | 0.26 ms | 0.18 ms |
+
+fp32 on the CPU is memory-bound (72 MB does not fit in cache); int8 does fit.
+Whole inference, standalone, encoder padded on DirectML, median-ish of 5 runs:
+
+| Decoder | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| fp32 on DirectML (before) | ~61 ms | ~95 ms | ~135 ms |
+| int8 on CPU, 2 threads | ~58 ms | ~74-79 ms | ~91-108 ms |
+
+In the app (4 runs per clip, the machine was in use during this run, so treat
+it as rough; 3 of the 15 pastes missed the bench textbox):
+
+| | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| Inference stage, fp32 on DirectML | 69 ms | 108 ms | 158 ms |
+| Inference stage, int8 on CPU | 76 ms | 100 ms | 132 ms |
+| Hotkey release to text, int8 on CPU | 114 ms | 159 ms (2 runs) | 180 ms |
+
+- The gain is real only on long dictations: about 15% of the inference stage
+  at 28.5 s, nothing measurable at 4.4 s (24 tokens).
+- The app's inference stage varies by session, and the reason is not pinned
+  down (the stage wraps the same `transcribe_samples` call as the standalone
+  harness). Hotkey-only runs with no paste target measured 62-67 ms (5 s clip)
+  and 102-109 ms (30 s clip), the same as the best standalone runs; with the
+  overlay off 65-74 and 102-120 ms. Those runs were logged as "session
+  locked", which was never verified (the bench had failed once to take the
+  foreground and was not retried). On the desktop in use: 76 and 132 ms. On an
+  untouched unlocked desktop (2026-12-02, section above): 60 and 228 ms, the
+  same with the overlay on or off. Not tested: the main window hidden to tray.
+- Standalone numbers in this file are back-to-back runs. After an idle gap the
+  harness is erratic: with 5-25 s between runs the 4.4 s clip took 65-277 ms
+  and the 28.5 s clip 135-332 ms (fp32 decoder). The GPU idles at ~260 MHz
+  (P8; 2895 MHz under load, `nvidia-smi`) and the first work after a pause
+  runs before it ramps up. A full inference every second during the gap keeps
+  it at 63-67 / 133-148 ms; a busy CPU thread or a 1 ms ping on a second small
+  DirectML session does not. The effect comes and goes between runs. The app
+  did not show it on 2026-12-01 but most likely did on 2026-12-02 (untouched
+  desktop, section above). No keep-warm has been added yet.
+- Text was identical to the fp32 decoder on all five test clips (four TTS, one
+  real voice). That is a small sample.
+- CPU-only (encoder on CPU too): 28.5 s clip ~1640 ms with the fp32 decoder,
+  ~1370 ms with int8.
+- Existing installs get the file through the Model Update prompt (18 MB, no
+  restart); new downloads include it. Measured once on this machine: click to
+  reloaded model in about 5 s.
+- Model load in the app with the fix: `from_pretrained` 2.7 s, warm-up at the
+  40 s shape 0.5 s, the two timed runs that decide on padding 0.3 s (72 ms
+  padded vs 219 ms unpadded), 3.6 s in total.
+
+### End to end before any latency work, 4.4 s clip, 4 runs
+
+| App | Median |
+|---|---:|
+| Echophrase 1.2.1 (Parakeet TDT 0.6B v3, DirectML) | ~355 ms |
+| Handy (Parakeet Unified EN Q8 GGUF, Vulkan, 60 ms paste delay) | ~261 ms |
+
+Measured with `scripts/bench/e2e_latency.py` (plays the clip into VB-CABLE, which
+the app records from; presses and releases the push-to-talk key; timestamps the
+first edit in a focused textbox). The script cannot run on a locked Windows
+session: neither the hotkey nor the paste is delivered there.
+
+### Inference only (no app, no audio capture, no paste)
+
+Median of 3 warm runs per clip, same model files the app uses. **In the two
+DirectML rows the 4.4 s clip was the first inference after the load**, which
+is why it alone is fast; see the next section.
+
+| Model | Provider | 4.4 s | 13.4 s | 28.5 s |
+|---|---|---:|---:|---:|
+| Parakeet TDT 0.6B v3 (parakeet-rs 0.3.4, shipped up to v1.2.1) | DirectML | 40 ms | 213 ms | 265 ms |
+| Parakeet TDT 0.6B v3 (parakeet-rs 0.4.4) | DirectML | 44 ms | 240 ms | 280 ms |
+| Parakeet TDT 0.6B v3 (parakeet-rs 0.4.4) | CPU | 283 ms | 658 ms | 1485 ms |
+
+Two things follow from this:
+
+- **Correction:** an earlier version of this section said inference is about
+  40 ms of the ~355 ms end-to-end time on the short clip. That 40 ms was an
+  artifact of the 4.4 s clip being the first shape the session saw. In the app
+  no dictation matches the first shape, so inference was ~217 ms of the total
+  (in-app stage medians: hotkey release to stop command 18 ms, capture stop
+  6 ms, inference 217 ms, frontend 14 ms, keystroke 9 ms). Everything outside
+  inference is about 50 ms.
+- The first inference after a model load took ~1080 ms. The model load now
+  runs a warm-up clip, so the first dictation no longer pays that.
+
+### DirectML: only the first input shape is fast (2026-12-01)
+
+Same machine. Session options: 1 intra-op thread, memory pattern off,
+sequential execution. Standalone harness (no app).
+
+A DirectML session runs the first input shape it sees on a fast path and
+every other length on a slow one:
+
+| Test (4.4 s clip) | Inference |
+|---|---:|
+| Same length as the first inference after load | ~45 ms |
+| Any other length, first time or repeated | ~200-270 ms |
+| Two lengths alternating | ~220-240 ms each |
+| Same as the first length, 8 s idle between runs | ~40-45 ms (idle is not the cause) |
+
+Length sweep after a 2.0 s first inference (parakeet-rs 0.3.4): 3 s 265 ms,
+4.4 s 216, 6 s 200, 9 s 206, 13.4 s 221, 16 s 246, 20 s 245, 28 s 340. A flat
+~200 ms floor, whatever the length. `ep.dml.disable_graph_fusion=1` and
+`ep.dml.disable_memory_arena=1` changed nothing.
+
+The fix: zero-pad the encoder features (not the audio) to one fixed 40 s
+shape, pass the real length, stop decoding at `encoded_lengths`, and make the
+warm-up at load the first inference. parakeet-rs 0.4.4 with our patch, median
+of 5 runs:
+
+| Clip | Unpadded (first shape: 1 s tone) | Padded to 40 s (first shape: 40 s) | Text vs unpadded |
+|---|---:|---:|---|
+| 2.0 s real voice (`tests/audio/test-1-2.wav`) | - | 60 ms | identical |
+| 4.4 s TTS | 186 ms | 62 ms | identical |
+| 13.4 s TTS | 226 ms | 90 ms | identical |
+| 28.5 s TTS | 284 ms | 133 ms | identical |
+
+Clips with added noise (-25 dBFS) also kept identical text (measured on the
+0.3.4 patch: 75 / 104 / 150 ms at 4.4 / 13.4 / 28.5 s).
+
+- **Padding the audio does not work.** Zero-padding and noise-floor padding the
+  samples to 40 s both returned empty text on the real voice clip and on the
+  noisy 4.4 s clip. Clean TTS passed and hid it.
+- **GPU memory is not higher.** After load, warm-up and the three TTS clips, the
+  process held 2,858 MB dedicated GPU memory padded to 40 s against 2,931 MB
+  unpadded (`\GPU Process Memory\Dedicated Usage`). A 30 s pad measured the
+  same 2,858 MB, so there is nothing to gain from a smaller pad.
+- **On CPU the padding is a large loss**: the 4.4 s clip took ~209 ms unpadded
+  and ~1640 ms padded to 40 s. DirectML is the Windows default and falls back
+  to the CPU silently, so the app times a 5 s clip both ways at model load and
+  keeps the padding only if it was not slower. CPU and CoreML never pad.
+- An unpadded run between padded ones does not undo the fast padded shape
+  (padded 67 ms, unpadded 243 ms, padded again 64 ms).
+- **Running the decoder on the CPU is slower** (encoder padded on DirectML,
+  `from_pretrained_with_joint_config`): 28.5 s clip 133 ms with the decoder on
+  DirectML, 356 ms on 1 CPU thread, 173 ms on 4. 4.4 s clip: 64 / 96 / 81 ms.
+
+Background and the code that enforces this: KNOWN_ISSUES.md ("DirectML: only
+the first input shape is fast").
+
+### Streaming model spike (transcribe while recording)
+
+Candidate: `nemotron-labs-unified-asr-0.6b` (25 languages, offline + buffered
+streaming, ONNX export from the `altunenes/parakeet-rs` Hugging Face repo, about
+2.55 GB fp32, OpenMDW-1.1 license) through parakeet-rs 0.4.4 `ParakeetUnified`,
+default streaming config (0.56 s chunks, 0.56 s right context, 5.6 s left
+context). "Release" is the work left when the key is released: the last chunk
+plus `flush()`.
+
+| Provider | Mode | 4.4 s | 13.4 s | 28.5 s | Per 0.56 s chunk (median / max) |
+|---|---|---:|---:|---:|---:|
+| DirectML | TDT v3 batch (unpadded; 4.4 s was the first shape) | 44 ms | 240 ms | 280 ms | - |
+| DirectML | Unified streaming, release | 245 ms | 584 ms | 566 ms | ~290 / ~330 ms |
+| DirectML | Unified batch | 270 ms | 939 ms | 2215 ms | - |
+| CPU | TDT v3 batch (today) | 283 ms | 658 ms | 1485 ms | - |
+| CPU | Unified streaming, release | 463 ms | 678 ms | 630 ms | ~340 / ~400 ms |
+| CPU | Unified batch | 311 ms | 845 ms | 1697 ms | - |
+
+- On DirectML, streaming with this model is slower at release than TDT v3 batch
+  at every length tested. Each chunk re-encodes a ~6.7 s window, so the GPU is
+  busy about half the time while recording.
+- On CPU, streaming is about even at 13 s and 2.4x faster at 28.5 s, and
+  slower on short clips. The CPU here is fast; a slower one may not keep up
+  with real time (a chunk has to finish in under 0.56 s).
+- Word error rate on these clips was 0% everywhere except Unified batch at
+  13.4 s (8.8%, a garbled sentence boundary). TTS audio is too easy to rank
+  accuracy; NVIDIA's model card reports English WER of 4.68 full context vs
+  5.68 at this streaming setting.
+- parakeet-rs 0.4.4 pins `ort` to exactly 2.0.0-rc.15. It loaded our ONNX
+  Runtime 1.24.4 and DirectML 1.15.4 without changes in the spike, and the
+  opset 23 export ran on DirectML.

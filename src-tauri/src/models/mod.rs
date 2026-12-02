@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod byo_validator;
 pub mod checker;
+pub mod updates;
 pub mod utils;
 
 pub use checker::ModelFileChecker;
@@ -163,11 +164,14 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
             "encoder-model.onnx",
             "encoder-model.onnx.data",
             "decoder_joint-model.onnx",
+            // Optional (not in the checker): installs without it are offered a
+            // Model Update, see `updates.rs`.
+            updates::PARAKEET_TDT_INT8_DECODER,
             "nemo128.onnx",
             "config.json",
             "vocab.txt",
         ],
-        expected_size_mb: 2550,
+        expected_size_mb: 2570,
         checker: &checker::ONNX_PARAKEET_TDT_0_6B_V3,
         bundled: false,
         bundled_resource_dir: None,

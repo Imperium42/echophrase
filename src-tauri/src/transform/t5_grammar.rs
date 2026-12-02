@@ -180,8 +180,9 @@ fn load_t5_model(entry: &'static ModelRegistryEntry) -> Result<CachedT5Grammar> 
         tokenizer_rel,
     );
 
+    let env = crate::setup::ort_runtime::ort_environment()?;
     let session_builder = || {
-        Session::builder()
+        Session::builder(&env)
             .map_err(|e| anyhow!("Failed to create session builder: {}", e))?
             .with_optimization_level(GraphOptimizationLevel::Level3)
             .map_err(|e| anyhow!("Failed to set optimization level: {}", e))

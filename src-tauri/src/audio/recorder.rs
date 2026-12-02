@@ -213,6 +213,7 @@ impl AudioRecorder {
             if let Some(session) = inner.session.take() {
                 session.stop(); // joins the capture thread; tail chunk flushed
             }
+            crate::stop_timing::mark("capture_stopped");
             inner.done_rx.take()
         };
 
@@ -221,10 +222,12 @@ impl AudioRecorder {
         if let Some(rx) = done_rx {
             let _ = rx.await;
         }
+        crate::stop_timing::mark("chunks_drained");
 
         let mut inner = self.inner.lock().await;
         let samples = collect_session_samples(&mut inner);
         inner.reset();
+        crate::stop_timing::mark("samples_collected");
         Ok(samples)
     }
 

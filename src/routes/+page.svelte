@@ -87,6 +87,14 @@ SPDX-License-Identifier: MPL-2.0
     downloadAndInstall,
     updateStatus,
   } from '#lib/stores/updater.ts';
+  import {
+    pendingModelUpdate,
+    showModelUpdateModal,
+    modelUpdatePhase,
+    modelUpdateProgress,
+    applyModelUpdate,
+    dismissModelUpdate,
+  } from '#lib/stores/modelUpdate.ts';
   import UnsupportedPlatformBanner from '#lib/components/UnsupportedPlatformBanner.svelte';
   import OutputToastsContainer from '#lib/components/OutputToastsContainer.svelte';
   import ModelAutoSwitchToast from '#lib/components/ModelAutoSwitchToast.svelte';
@@ -504,6 +512,29 @@ SPDX-License-Identifier: MPL-2.0
     onUpdate={() => downloadAndInstall()}
     onLater={() => resolveUpdatePrompt(false)}
   />
+
+  <!-- Model Update: same dialog, own texts. Never restarts the app. -->
+  {#if $pendingModelUpdate}
+    <UpdateModal
+      isOpen={$showModelUpdateModal}
+      title={t('modelUpdate.title')}
+      subtitle={t('modelUpdate.subtitle', {
+        model: $pendingModelUpdate.modelName,
+        size: String($pendingModelUpdate.sizeMb),
+      })}
+      releaseNotes={t(`modelUpdate.notes.${$pendingModelUpdate.id}`)}
+      confirmLabel={t('modelUpdate.updateNow')}
+      footnote={t('modelUpdate.noRestart')}
+      busyLabel={$modelUpdatePhase === 'downloading'
+        ? t('modelUpdate.downloading', { progress: String($modelUpdateProgress) })
+        : $modelUpdatePhase === 'reloading'
+          ? t('modelUpdate.reloading')
+          : ''}
+      errorText={$modelUpdatePhase === 'failed' ? t('modelUpdate.failed') : ''}
+      onUpdate={() => applyModelUpdate()}
+      onLater={() => dismissModelUpdate()}
+    />
+  {/if}
 
   <!--
     Install blocker: the instant "Update Now" is clicked, downloadAndInstall()

@@ -107,6 +107,9 @@ transcription/          # ML backends (trait-based, swappable)
 cancel_hotkey.rs        # Global Esc cancel, registered only while Recording
                         #   (driven by tray_status::set; no-op on Linux; pattern from Handy)
 
+hotkey_release.rs       # Windows: 1 ms key-release poll for hold-to-talk (the plugin's
+                        #   own Released event lags up to 50 ms; see KNOWN_ISSUES.md)
+
 overlay/                # Recording overlay pill (second window `recording_overlay`,
 ├── mod.rs              #   route src/routes/overlay); driven by tray_status::set
 └── levels.rs           # FFT voice-band meter fed from the capture loops
@@ -142,6 +145,10 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 
 **Parakeet TDT Gotcha**: Always use `TimestampMode::Words` when calling `transcribe_samples()`. Without it, the TDT decoder's beam search can collapse tokens, causing entire sentences to be dropped (eg "He saves the world with his brother, Luigi" → "Luigi"). See the comment above the `transcribe_samples()` call in `onnx_backend.rs`.
 
+**DirectML fixed-shape gotcha (Parakeet TDT)**: a DirectML session runs only the FIRST input shape it sees on its fast path; any other audio length costs ~200 ms more per call. So on DirectML `load_parakeet_tdt` calls `set_pad_frames` (zero-pads the encoder FEATURES to 40 s = `chunking::MAX_CHUNK_SECS`) BEFORE the warm-up, and `keep_padding_if_faster` turns it back off when it measures slower (CPU fallback, slow GPU). Never pad the audio instead (empty transcripts on real voice), never reorder the warm-up, and CPU/CoreML never pad. `set_pad_frames` is our patch: parakeet-rs is pinned to our fork (`Imperium42/parakeet-rs`, branch `echophrase-patches`, 0.4.4 + two commits) by git `rev` in `src-tauri/Cargo.toml` until upstream takes it. Details: KNOWN_ISSUES.md ("DirectML: only the first input shape is fast"), numbers: BENCHMARKS.md.
+
+**Model Updates + int8 decoder (Parakeet TDT)**: a Model Update is a file added to a model users already have (`src-tauri/src/models/updates.rs`). The file goes in the registry's `model_files` (new downloads get it) but NEVER in the model's checker, or every existing install reads as "not downloaded"; the loader must work without it. After the startup preload the frontend asks `get_model_update`, shows the "Model Update" prompt (`stores/modelUpdate.ts`, the shared `UpdateModal` with its own texts and notes from `modelUpdate.notes.<id>`), and on accept calls `apply_model_update` (downloads only the missing file, SHA256-pinned) then `modelStore.reloadModel()`. Never restart the app for one, and do not use the normal preload to pick the file up: it finds the model already loaded and does nothing. The first update is `decoder_joint-model.int8.onnx`: when present, `load_parakeet_tdt` runs the decoder from it on the CPU (2 threads) on DirectML and CPU providers, because the decoder runs once per token and the fp32 one costs a GPU round trip per call. CoreML is left alone (not measured), so the update is not offered on CoreML: `models::updates::int8_decoder_runs_on` is the one rule both the loader and `pending_update` use (an update's `used_on` decides where it is offered), and it reads the same saved provider preference the loader does. New Parakeet downloads on macOS still fetch the 18 MB file (it is in `model_files`); it sits unused there. Numbers: BENCHMARKS.md.
+
 **Memory guards (Parakeet TDT)**: encoder working memory grows much faster than clip length and ORT keeps the peak, so a single 300s call pushed a real Windows install to ~4.5 GB (2026-11-14). Two guards: `transcription/chunking.rs` splits audio over 40s into ~30s chunks cut at the quietest frame near each boundary (clips up to 40s are still one call, text untouched), and `transcription/idle.rs` can unload the model after N idle minutes (OPT-IN: Settings > Optimization, `idle_unload_enabled` default false, `idle_unload_minutes` default 10, clamped 1-120, local-only; never during Recording/Transcribing; the next recording start reloads it in the background, ~7s warm). Measured numbers and the repro method: `BENCHMARKS.md`. Qwen3-ASR and Candle are NOT chunked yet.
 
 **Model Preload Baselines** (`from_pretrained` wall time, for spotting regressions):
@@ -149,6 +156,8 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 | Model | Provider | GPU | Shader cache | Preload time |
 |-------|----------|-----|--------------|--------------|
 | parakeet-tdt-0.6b-v3 | DirectML | RTX 5080 | warm | ~7.1s |
+
+The load ends with a warm-up inference (`warm_up_parakeet_tdt`, ~1.1s on this machine) so the first dictation is not the one that pays first-run setup. On DirectML the warm-up runs at a fixed 40 s input shape and is followed by two short timed runs (~0.3s) that decide whether the fixed shape stays on; see the gotcha below.
 
 > **Warm vs cold matters more than the number.** DirectML JIT-compiles shaders on the *first* run for a given GPU architecture and caches them per machine. Warm-cache reloads (above) are fast. A cold first-run on a new GPU arch can take far longer. Two separate limits: a preload reports failure after 60s (`PRELOAD_CEILING_SECS`, `commands/transcription.rs`; the ORT#26858 DirectML workaround makes session creation return in seconds, so a real hang fails fast), while a transcription that races an in-flight load waits up to 300s for it (`LOAD_LOCK_TRY_TIMEOUT`, `onnx_backend.rs`). A fast dev reload does **not** prove the cold-JIT deadlock path is healthy. Treat ~7s as the warm regression baseline, not the worst case. See [model load baselines](https://docs.echophrase.com/developers/deep-dives/model-load-baselines).
 
@@ -177,7 +186,7 @@ pub trait VadBackend: Send {
 This allows:
 - Swapping ONNX, Candle, or future backends (safetensors, GGUF, etc.)
 - Platform-specific GPU providers (DirectML, CoreML, NPU)
-- Auto-device EP selection via ort 2.0.0-rc.12+ `with_auto_device(MaxPerformance)`
+- Auto-device EP selection via ort `with_auto_device(MaxPerformance)`
 
 ### Environment Configuration
 
@@ -243,8 +252,17 @@ Why there is no CUDA, and what was removed: [ADR 0001: no CUDA](https://docs.ech
 
 ### ONNX Runtime (load-dynamic, auto-installed for dev)
 
-ort 2.0.0-rc.12 uses `load-dynamic` to load `onnxruntime.dll`/`.so`/`.dylib` at runtime
-via the C API. This avoids MSVC STL ABI coupling from static linking (pykeio/ort#361).
+ort `=2.0.0-rc.15` (the exact version parakeet-rs pins) uses `load-dynamic` to load
+`onnxruntime.dll`/`.so`/`.dylib` at runtime via the C API. This avoids MSVC STL ABI coupling
+from static linking (pykeio/ort#361).
+
+- **One ort environment per process**: `setup/ort_runtime.rs::ort_environment()` is the only
+  place `ort::init()` is called. Every session uses it: ours via `Session::builder(&env)`,
+  parakeet-rs's via `ExecutionConfig::with_environment(env)`. A second environment is an error.
+- **`api-24`, not ort's defaults**: `src-tauri/Cargo.toml` sets `default-features = false` on
+  ort. ort's default is `api-31`, and ORT 1.24 hands back no API for that version, so every ORT
+  call would panic. Raise the `api-NN` feature only together with the ORT version in
+  `scripts/ensure-ort.mjs`.
 
 - **One stager, all platforms**: `scripts/ensure-ort.mjs` is the ONLY place ORT versions and
   NuGet SHA256s live (ORT 1.24.4, DirectML 1.15.4 = what the ORT DirectML nuspec depends on).

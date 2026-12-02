@@ -9,7 +9,7 @@ anything else about you or your machine, and there are no accounts.
 
 | Destination | When | What is sent |
 |-------------|------|--------------|
-| `huggingface.co` | You download a speech or grammar model (on demand, from Settings or first run) | A normal HTTPS file request for the model you chose. Nothing about your audio or text. |
+| `huggingface.co` | You download a speech or grammar model (on demand, from Settings or first run), or accept a Model Update for one you have | A normal HTTPS file request for the model you chose. Nothing about your audio or text. |
 | `cdn.crabnebula.app` | The app checks for updates, and downloads one if you accept it | The standard Tauri updater request: current app version, OS and CPU architecture. |
 
 Nothing else. Once the models you want are downloaded, Echophrase works fully offline.

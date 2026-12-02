@@ -1,0 +1,104 @@
+// SPDX-FileCopyrightText: 2025-2026 Imperium42 LLC
+//
+// SPDX-License-Identifier: MPL-2.0
+
+/**
+ * Model Update: a file added to a model the user already has (Rust:
+ * `models/updates.rs`). Offered once per app start, after the model has loaded.
+ * Accepting downloads only the missing file and reloads the model; the app is
+ * never restarted.
+ */
+
+import { writable, get } from 'svelte/store';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { appLog, appWarn } from '#lib/utils/appLog.ts';
+import { modelStore } from '#lib/stores/modelStore.ts';
+import { showUpdateModal } from '#lib/stores/updater.ts';
+
+/** Mirrors Rust `ModelUpdateInfo`. */
+export interface ModelUpdateInfo {
+  /** Notes live under the locale key `modelUpdate.notes.<id>`. */
+  id: string;
+  modelId: string;
+  modelName: string;
+  sizeMb: number;
+}
+
+export type ModelUpdatePhase = 'idle' | 'downloading' | 'reloading' | 'failed';
+
+export const pendingModelUpdate = writable<ModelUpdateInfo | null>(null);
+export const showModelUpdateModal = writable(false);
+export const modelUpdatePhase = writable<ModelUpdatePhase>('idle');
+/** 0-100 while `modelUpdatePhase` is 'downloading'. */
+export const modelUpdateProgress = writable(0);
+
+/** "Later" holds until the next app start. */
+let dismissedThisSession = false;
+
+/** Test hook: forget a "Later" from an earlier test. */
+export function resetModelUpdateForTests(): void {
+  dismissedThisSession = false;
+  pendingModelUpdate.set(null);
+  showModelUpdateModal.set(false);
+  modelUpdatePhase.set('idle');
+  modelUpdateProgress.set(0);
+}
+
+/**
+ * Ask Rust whether the selected model has an update and open the prompt if so.
+ * Stays quiet while the app's own update prompt is open (that one restarts the
+ * app; this one is offered again on the next start).
+ */
+export async function checkForModelUpdate(): Promise<void> {
+  if (dismissedThisSession || get(modelUpdatePhase) !== 'idle') return;
+  try {
+    const modelId = get(modelStore).selectedModel;
+    const info = await mustInvoke<ModelUpdateInfo | null>('get_model_update', { modelId });
+    pendingModelUpdate.set(info);
+    if (info && !get(showUpdateModal)) showModelUpdateModal.set(true);
+  } catch (err) {
+    appWarn(`[ModelUpdate] check failed: ${err}`);
+  }
+}
+
+export function dismissModelUpdate(): void {
+  // Closing the prompt mid-download does not stop the download.
+  if (get(modelUpdatePhase) === 'idle' || get(modelUpdatePhase) === 'failed') {
+    dismissedThisSession = true;
+    modelUpdatePhase.set('idle');
+  }
+  showModelUpdateModal.set(false);
+}
+
+/** Download the missing file(s), then reload the model so it uses them. */
+export async function applyModelUpdate(): Promise<void> {
+  const info = get(pendingModelUpdate);
+  if (!info || get(modelUpdatePhase) === 'downloading' || get(modelUpdatePhase) === 'reloading') {
+    return;
+  }
+
+  modelUpdateProgress.set(0);
+  modelUpdatePhase.set('downloading');
+  let stopListening: (() => void) | null = null;
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    stopListening = await listen<{ progress: number }>('model-download-progress', event => {
+      modelUpdateProgress.set(Math.round(event.payload.progress));
+    });
+    await mustInvoke('apply_model_update', { modelId: info.modelId });
+
+    modelUpdatePhase.set('reloading');
+    // The normal preload would find the model already loaded and do nothing.
+    await modelStore.reloadModel();
+
+    appLog(`[ModelUpdate] ${info.id} applied to ${info.modelId}`);
+    pendingModelUpdate.set(null);
+    modelUpdatePhase.set('idle');
+    showModelUpdateModal.set(false);
+  } catch (err) {
+    appWarn(`[ModelUpdate] ${info.id} failed: ${err}`);
+    modelUpdatePhase.set('failed');
+  } finally {
+    stopListening?.();
+  }
+}

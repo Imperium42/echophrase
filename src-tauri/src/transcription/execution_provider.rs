@@ -14,10 +14,10 @@
 
 use log::{info, warn};
 #[cfg(target_os = "macos")]
-use ort::execution_providers::CoreMLExecutionProvider;
+use ort::ep::CoreML as CoreMLExecutionProvider;
 #[cfg(target_os = "windows")]
-use ort::execution_providers::DirectMLExecutionProvider;
-use ort::execution_providers::ExecutionProviderDispatch;
+use ort::ep::DirectML as DirectMLExecutionProvider;
+use ort::ep::ExecutionProviderDispatch;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -216,10 +216,10 @@ pub fn list_devices() -> Vec<DeviceInfo> {
         return Vec::new();
     }
 
-    let env = match ort::environment::current() {
+    let env = match crate::setup::ort_runtime::ort_environment() {
         Ok(env) => env,
         Err(e) => {
-            warn!("ort::environment::current() failed: {} ({:?})", e, e);
+            warn!("ONNX Runtime environment unavailable: {e}");
             return Vec::new();
         }
     };
@@ -229,11 +229,13 @@ pub fn list_devices() -> Vec<DeviceInfo> {
         .map(|d| {
             let ep_name = d.ep().unwrap_or("unknown").to_string();
             let ep_vendor = d.ep_vendor().unwrap_or("unknown").to_string();
-            let hw_vendor = d.vendor().unwrap_or("unknown").to_string();
-            let device_type = match d.ty() {
+            let hardware = d.hardware_device();
+            let hw_vendor = hardware.vendor().unwrap_or("unknown").to_string();
+            let device_type = match hardware.ty() {
                 ort::memory::DeviceType::CPU => "CPU",
                 ort::memory::DeviceType::GPU => "GPU",
                 ort::memory::DeviceType::NPU => "NPU",
+                ort::memory::DeviceType::FPGA => "FPGA",
             }
             .to_string();
             DeviceInfo {
@@ -241,7 +243,7 @@ pub fn list_devices() -> Vec<DeviceInfo> {
                 ep_vendor,
                 hw_vendor,
                 device_type,
-                device_id: d.id(),
+                device_id: hardware.id(),
             }
         })
         .collect();
@@ -366,7 +368,7 @@ pub fn get_execution_provider_status(preferred_str: Option<&str>) -> ExecutionPr
     let active_preferred = preferred_type.unwrap_or(platform_default);
 
     // Build provider list from static/compiled-in knowledge. Does NOT call into
-    // ORT (no list_devices, no ort::environment::current) so this is instant.
+    // ORT (no list_devices, no ORT environment) so this is instant.
     // ORT device enumeration is only needed for the Settings detail view
     // (list_ort_devices command), not for determining which EP is active.
 

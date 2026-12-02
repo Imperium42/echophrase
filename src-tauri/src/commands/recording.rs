@@ -45,10 +45,13 @@ pub async fn stop_audio_recording_and_transcribe(
     state: State<'_, RecorderState>,
     app: AppHandle,
 ) -> Result<String, String> {
+    crate::stop_timing::begin();
     let recorder = state.0.lock().await;
+    crate::stop_timing::mark("recorder_lock");
 
     // Get raw audio samples directly from memory
     let samples = recorder.stop_recording_raw().await?;
+    let sample_count: usize = samples.len();
     // Release the recorder lock before kicking off transcription. Whisper /
     // Parakeet inference can take seconds; holding this lock blocks every
     // other recorder command (reset, status checks) for the full inference.
@@ -60,11 +63,13 @@ pub async fn stop_audio_recording_and_transcribe(
     // Captured samples are already 16 kHz mono - wrap as an in-memory source
     // and let the shared router pick the backend (Candle gets preview events).
     let source = echo_audio::AudioSource::from_samples_16k(samples);
-    let transcript = crate::transcription::transcribe_source(&source, Some(&app))
+    let result = crate::transcription::transcribe_source(&source, Some(&app))
         .await
-        .map_err(|e| format!("Transcription failed: {}", e))?;
+        .map_err(|e| format!("Transcription failed: {}", e));
+    crate::stop_timing::mark("transcribed");
+    crate::stop_timing::finish(sample_count);
 
-    Ok(transcript)
+    result
 }
 
 /// Start recording with inline VAD monitoring for open mic mode.

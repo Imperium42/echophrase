@@ -19,7 +19,7 @@ use ort::{
     value::Value,
 };
 use parking_lot::Mutex; // Non-poisoning mutex for panic recovery
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use tauri::{AppHandle, Emitter};
 use tokenizers::Tokenizer;
@@ -47,7 +47,7 @@ const SAMPLE_RATE: u32 = echo_audio::TARGET_SAMPLE_RATE;
 
 /// Get the user's preferred execution provider from saved settings,
 /// falling back to platform default if not set.
-fn get_preferred_provider() -> ExecutionProviderType {
+pub(crate) fn get_preferred_provider() -> ExecutionProviderType {
     crate::settings::AppSettings::load()
         .ok()
         .and_then(|s| s.execution_provider)
@@ -148,8 +148,8 @@ struct CachedParakeetTDT {
 ///
 /// DirectML EP best practices (per Microsoft ORT docs): the DML EP does not
 /// support intra-op multi-threading, memory pattern optimization, or parallel
-/// execution mode. parakeet-rs 0.3.4 defaults to 4 intra threads, mem-pattern
-/// ON, and parallel execution - all unsupported on DML. The
+/// execution mode. parakeet-rs defaults to 4 intra threads, and ORT defaults to
+/// mem-pattern ON - unsupported on DML. The
 /// `with_custom_configure` closure runs LAST in `apply_to_session_builder`, so
 /// it can override those defaults. We gate this on DirectML only; CoreML/CPU
 /// keep parakeet-rs defaults.
@@ -177,6 +177,9 @@ fn build_parakeet_exec_config(
 /// On DirectML the session settings follow ORT DML EP best practices
 /// (no intra-op threading, no mem-pattern, sequential execution); see
 /// `build_parakeet_exec_config`. Other backends use parakeet-rs defaults.
+///
+/// On DirectML the model also pads its encoder input to one fixed shape, as
+/// long as that measures faster on this machine; see `FIXED_SHAPE_SECS`.
 fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTDT>>> {
     let t_start = std::time::Instant::now();
     let model_path = get_model_path(model_id)?;
@@ -225,14 +228,41 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
             parakeet_rs::ExecutionConfig::new()
         }
     };
+    // parakeet-rs 0.4 creates its sessions in the environment it is handed.
+    let exec_config = exec_config.with_environment(crate::setup::ort_runtime::ort_environment()?);
+
+    let int8_decoder = int8_decoder_path(&model_path, preferred);
+    let int8_decoder_config = match &int8_decoder {
+        Some(_) => Some(
+            parakeet_rs::ExecutionConfig::new()
+                .with_intra_threads(INT8_DECODER_THREADS)
+                .with_environment(crate::setup::ort_runtime::ort_environment()?),
+        ),
+        None => None,
+    };
+    log::info!(
+        "[ONNX timing] decoder: {}",
+        if int8_decoder.is_some() {
+            "int8 on CPU"
+        } else {
+            "fp32 on the encoder's provider"
+        }
+    );
 
     let t_load = std::time::Instant::now();
     log::info!("[ONNX timing] entering parakeet_rs::from_pretrained (encoder session creation)...");
 
     // catch_unwind: ORT panics on macOS < 13.3 due to missing C++20 symbols
-    let load_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        parakeet_rs::ParakeetTDT::from_pretrained(&model_path, Some(exec_config))
-    }));
+    let load_result =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &int8_decoder {
+            Some(decoder) => parakeet_rs::ParakeetTDT::from_pretrained_with_decoder_joint(
+                &model_path,
+                Some(decoder),
+                Some(exec_config),
+                int8_decoder_config,
+            ),
+            None => parakeet_rs::ParakeetTDT::from_pretrained(&model_path, Some(exec_config)),
+        }));
     let t_load_ms = t_load.elapsed().as_millis();
     log::info!(
         "[ONNX timing] from_pretrained returned in {}ms ({:.2}s)",
@@ -240,7 +270,7 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
         t_load_ms as f64 / 1000.0
     );
 
-    let model = match load_result {
+    let mut model = match load_result {
         Ok(Ok(m)) => m,
         Ok(Err(e)) => return Err(anyhow!("Failed to load ParakeetTDT: {}", e)),
         Err(panic) => {
@@ -255,11 +285,152 @@ fn load_parakeet_tdt(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetTD
         }
     };
 
+    // Order matters: the padding must be on before the warm-up, because the
+    // first inference after a load decides which input shape DirectML runs fast.
+    let pad_frames = (preferred == ExecutionProviderType::DirectMl)
+        .then(|| fixed_shape_pad_frames(model.preprocessor_config().hop_length));
+    model.set_pad_frames(pad_frames);
+    warm_up_parakeet_tdt(&mut model);
+    if let Some(frames) = pad_frames {
+        keep_padding_if_faster(&mut model, frames);
+    }
+
     log::info!(
         "[ONNX timing] Parakeet TDT v3 ready (total {}ms)",
         t_start.elapsed().as_millis()
     );
     Ok(Arc::new(Mutex::new(model)))
+}
+
+/// CPU threads for the int8 decoder. Two measured as fast as four (28.5 s clip,
+/// 158 decoder calls) and leaves the other cores alone.
+const INT8_DECODER_THREADS: usize = 2;
+
+/// The int8 decoder/joint file, when it is on disk and should be used.
+///
+/// The decoder runs once per token and reads all of its weights every time.
+/// The fp32 file is 72 MB: on the CPU that is memory-bound (~1.9 ms per call),
+/// and on DirectML every call pays a GPU round trip (~0.5 ms). The int8 file is
+/// 18 MB and stays in the CPU cache: ~0.2 ms per call on 2 threads. RTX 5080,
+/// 28.5 s clip (158 calls), whole inference: standalone ~135 ms with the fp32
+/// decoder on DirectML and ~91-108 ms with the int8 one on the CPU; in the app
+/// 158 ms and 132 ms. Same text. Short clips have few tokens and gain nothing.
+/// A CPU-only load gains too (~1640 ms to ~1370 ms). Numbers: BENCHMARKS.md.
+///
+/// The file is optional: installs from before it was added get it through a
+/// Model Update (`models/updates.rs`), and until then this returns `None` and
+/// the fp32 decoder runs as before. Which providers use it is decided in one
+/// place, `models::updates::int8_decoder_runs_on` (CoreML does not).
+fn int8_decoder_path(model_dir: &Path, preferred: ExecutionProviderType) -> Option<PathBuf> {
+    let path = model_dir.join(crate::models::updates::PARAKEET_TDT_INT8_DECODER);
+    let wanted = crate::models::updates::int8_decoder_runs_on(preferred);
+    (wanted && path.is_file()).then_some(path)
+}
+
+/// Length of the throwaway clip run through a freshly loaded model (1 s).
+const WARMUP_SAMPLES: usize = SAMPLE_RATE as usize;
+
+/// The one encoder input length used on DirectML: the longest clip a single
+/// inference can get.
+///
+/// DirectML runs only the FIRST input shape a session sees on its fast path.
+/// Every other length costs about 200 ms more per call, however short the clip
+/// (RTX 5080: a 4.4 s clip took ~45 ms at the first shape, ~215 ms otherwise).
+/// Dictations all differ in length, so the encoder FEATURES are zero-padded to
+/// this one length and the warm-up primes it (4.4 s clip: ~62 ms).
+///
+/// Do not pad the AUDIO instead: that returned empty text on real recordings.
+/// See KNOWN_ISSUES.md ("DirectML: only the first input shape is fast").
+const FIXED_SHAPE_SECS: f32 = super::chunking::MAX_CHUNK_SECS;
+
+/// Length of the clip that decides whether padding stays on (5 s, a typical
+/// short dictation).
+const PAD_CALIBRATION_SAMPLES: usize = 5 * SAMPLE_RATE as usize;
+
+/// Encoder feature frames in `FIXED_SHAPE_SECS` of audio (one frame per hop).
+fn fixed_shape_pad_frames(hop_length: usize) -> usize {
+    let samples: usize = (FIXED_SHAPE_SECS * SAMPLE_RATE as f32) as usize;
+    samples / hop_length.max(1)
+}
+
+/// Keep the fixed-shape padding only if it is faster on this machine.
+///
+/// It is not a given. "DirectML" is the Windows default and falls back to the
+/// CPU without an error on a machine with no usable GPU, and there (or on a
+/// slow GPU) a 40 s input for every short dictation costs far more than it
+/// saves. So right after the warm-up, time the same short clip padded and
+/// unpadded, and turn the padding off if it lost. An unpadded run in between
+/// does not undo the fast padded shape (measured).
+fn keep_padding_if_faster(model: &mut parakeet_rs::ParakeetTDT, pad_frames: usize) {
+    let clip: Vec<f32> = tone(PAD_CALIBRATION_SAMPLES);
+    let padded = timed_inference(model, &clip);
+    model.set_pad_frames(None);
+    let unpadded = timed_inference(model, &clip);
+
+    if padding_wins(padded, unpadded) {
+        model.set_pad_frames(Some(pad_frames));
+        log::info!(
+            "[ONNX timing] fixed-shape padding on ({pad_frames} frames): padded {padded:?} vs unpadded {unpadded:?}"
+        );
+    } else {
+        log::warn!(
+            "[ONNX timing] fixed-shape padding off, it is not faster here (GPU missing or slow?): padded {padded:?} vs unpadded {unpadded:?}"
+        );
+    }
+}
+
+/// Padding stays on only when both runs worked and the padded one was no slower.
+fn padding_wins(
+    padded: Option<std::time::Duration>,
+    unpadded: Option<std::time::Duration>,
+) -> bool {
+    matches!((padded, unpadded), (Some(padded), Some(unpadded)) if padded <= unpadded)
+}
+
+/// Run one inference and time it. `None` if it failed (logged).
+fn timed_inference(
+    model: &mut parakeet_rs::ParakeetTDT,
+    samples: &[f32],
+) -> Option<std::time::Duration> {
+    use parakeet_rs::{TimestampMode, Transcriber};
+
+    let started = std::time::Instant::now();
+    match model.transcribe_samples(samples.to_vec(), SAMPLE_RATE, 1, Some(TimestampMode::Words)) {
+        Ok(_) => Some(started.elapsed()),
+        Err(e) => {
+            log::warn!("[ONNX] timed inference failed: {e}");
+            None
+        }
+    }
+}
+
+/// Run one short throwaway inference on a freshly loaded model, so the first
+/// real dictation is not the one that pays for first-run setup.
+///
+/// Measured on DirectML (RTX 5080): the first call after a load took ~1100 ms,
+/// the next ones ~60 ms. On DirectML this is also the call that fixes the fast
+/// input shape (see `FIXED_SHAPE_SECS`), so the padding must already be set.
+/// A failure here is harmless (the first dictation just stays slow); it is
+/// logged by `timed_inference`.
+fn warm_up_parakeet_tdt(model: &mut parakeet_rs::ParakeetTDT) {
+    if let Some(took) = timed_inference(model, &tone(WARMUP_SAMPLES)) {
+        log::info!(
+            "[ONNX timing] warm-up inference took {}ms",
+            took.as_millis()
+        );
+    }
+}
+
+/// A quiet 220 Hz tone. Not silence: a backend may skip work on all-zero input.
+fn tone(samples: usize) -> Vec<f32> {
+    const AMPLITUDE: f32 = 0.1;
+    const FREQUENCY_HZ: f32 = 220.0;
+    (0..samples)
+        .map(|i| {
+            let seconds = i as f32 / SAMPLE_RATE as f32;
+            AMPLITUDE * (seconds * FREQUENCY_HZ * std::f32::consts::TAU).sin()
+        })
+        .collect()
 }
 
 /// Transcribe audio using Parakeet TDT v3 (3-model pipeline).
@@ -341,8 +512,11 @@ fn transcribe_parakeet_v3(model_id: &str, samples: &[f32]) -> Result<String> {
         }
     };
 
+    crate::stop_timing::mark("model_ready");
+
     // Normalize audio
     let normalized = normalize_audio(samples);
+    crate::stop_timing::mark("normalized");
 
     // Use parakeet-rs Transcriber trait.
     // IMPORTANT: TimestampMode::Words prevents TDT decoder from collapsing tokens.
@@ -394,6 +568,8 @@ fn transcribe_parakeet_v3(model_id: &str, samples: &[f32]) -> Result<String> {
         }
         texts.push(result.text);
     }
+    drop(model);
+    crate::stop_timing::mark("inference");
 
     // A single chunk is the whole clip: return the model's text untouched so
     // short dictation behaves exactly as it did before chunking existed.
@@ -452,6 +628,7 @@ fn load_parakeet_eou(model_id: &str) -> Result<Arc<Mutex<parakeet_rs::ParakeetEO
             parakeet_rs::ExecutionConfig::new()
         }
     };
+    let exec_config = exec_config.with_environment(crate::setup::ort_runtime::ort_environment()?);
 
     log::info!("[ONNX timing] EOU entering from_pretrained (encoder session creation)...");
     let t_load = std::time::Instant::now();
@@ -709,7 +886,7 @@ impl OnnxRuntimeBackend {
 
         // catch_unwind: ORT panics on macOS < 13.3 due to missing C++20 symbols.
         //
-        // rc.12 session builder policy:
+        // Session builder policy:
         //   - ep_preference == None            -> with_auto_device(MaxPerformance)
         //                                         (ort picks best DirectML/CoreML/NPU/CPU)
         //   - ep_preference == Some(Cpu)       -> no EP calls; CPU is the implicit default
@@ -719,7 +896,9 @@ impl OnnxRuntimeBackend {
         // so stringify at each boundary instead of propagating via ?.
         let session_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
             || -> std::result::Result<Session, String> {
-                let b = Session::builder().map_err(|e| e.to_string())?;
+                let env =
+                    crate::setup::ort_runtime::ort_environment().map_err(|e| e.to_string())?;
+                let b = Session::builder(&env).map_err(|e| e.to_string())?;
 
                 let b = match ep_preference {
                     None => {
@@ -889,17 +1068,35 @@ impl OnnxRuntimeBackend {
     }
 }
 
+/// Run blocking Parakeet inference on tokio's blocking pool.
+///
+/// Inference takes hundreds of milliseconds, and a call that races a model
+/// load waits on the load lock for up to `LOAD_LOCK_TRY_TIMEOUT`. Doing either
+/// inside an `async fn` parks an async worker thread for that long, which
+/// starves every other command (the paste, settings reads, the overlay).
+async fn run_blocking_inference(
+    model_id: &str,
+    samples: &[f32],
+    infer: fn(&str, &[f32]) -> Result<String>,
+) -> Result<String> {
+    let model_id: String = model_id.to_string();
+    let samples: Vec<f32> = samples.to_vec();
+    tokio::task::spawn_blocking(move || infer(&model_id, &samples))
+        .await
+        .map_err(|e| anyhow!("Inference task failed: {e}"))?
+}
+
 impl TranscriptionBackend for OnnxRuntimeBackend {
     /// Transcribe 16 kHz mono samples, dispatching on the model type.
     async fn transcribe_samples(&self, samples: &[f32]) -> Result<String> {
         match self.model_type {
             OnnxModelType::ParakeetV3 => {
                 // Use parakeet-rs for proper TDT decoding
-                transcribe_parakeet_v3(&self.model_id, samples)
+                run_blocking_inference(&self.model_id, samples, transcribe_parakeet_v3).await
             }
             OnnxModelType::ParakeetEOU => {
                 // Use parakeet-rs ParakeetEOU for lightweight streaming transcription
-                transcribe_parakeet_eou(&self.model_id, samples)
+                run_blocking_inference(&self.model_id, samples, transcribe_parakeet_eou).await
             }
             #[allow(deprecated)]
             OnnxModelType::ParakeetV2 => {
@@ -1424,6 +1621,60 @@ pub fn clear_onnx_cache() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn int8_decoder_is_used_only_when_on_disk_and_not_on_coreml() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::DirectMl),
+            None
+        );
+
+        let file = dir
+            .path()
+            .join(crate::models::updates::PARAKEET_TDT_INT8_DECODER);
+        std::fs::write(&file, b"x").expect("write");
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::DirectMl),
+            Some(file.clone())
+        );
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::Cpu),
+            Some(file)
+        );
+        assert_eq!(
+            int8_decoder_path(dir.path(), ExecutionProviderType::CoreMl),
+            None
+        );
+    }
+
+    #[test]
+    fn fixed_shape_covers_the_longest_chunk() {
+        // Parakeet's hop is 160 samples (10 ms): 40 s of audio is 4000 frames.
+        let frames: usize = fixed_shape_pad_frames(160);
+        let longest_chunk_frames: usize =
+            (super::super::chunking::MAX_CHUNK_SECS * SAMPLE_RATE as f32) as usize / 160;
+        assert_eq!(frames, 4000);
+        // A chunk longer than the padded shape would run at its own (slow) shape.
+        assert!(frames >= longest_chunk_frames);
+        // A broken config must not divide by zero.
+        assert!(fixed_shape_pad_frames(0) > 0);
+    }
+
+    #[test]
+    fn padding_stays_on_only_when_it_measured_no_slower() {
+        use std::time::Duration;
+        let ms = |n: u64| Some(Duration::from_millis(n));
+
+        assert!(padding_wins(ms(60), ms(215)));
+        assert!(padding_wins(ms(100), ms(100)));
+        // CPU fallback or a slow GPU: the 40 s shape costs more than it saves.
+        assert!(!padding_wins(ms(1500), ms(300)));
+        // A failed run proves nothing, so padding goes off.
+        assert!(!padding_wins(None, ms(300)));
+        assert!(!padding_wins(ms(60), None));
+        assert!(!padding_wins(None, None));
+    }
 
     #[test]
     fn test_model_type_detection() {
