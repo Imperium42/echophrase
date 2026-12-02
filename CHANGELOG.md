@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.3.0] - 2026-12-02
+<!-- discord: new seamless model updates, up to 1.9x faster than handy on short dictations on windows, hold-to-talk stops the instant you let go -->
 
 ### Added
 - Model Updates: when a model you already have gets an improvement, Echophrase offers it with its own notes. Model updates are seamless: only the new part is downloaded and the app does not restart. The first one is for Parakeet-TDT 0.6B: longer dictations transcribe up to 15% faster.
