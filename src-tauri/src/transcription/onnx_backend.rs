@@ -47,7 +47,7 @@ const SAMPLE_RATE: u32 = echo_audio::TARGET_SAMPLE_RATE;
 
 /// Get the user's preferred execution provider from saved settings,
 /// falling back to platform default if not set.
-fn get_preferred_provider() -> ExecutionProviderType {
+pub(crate) fn get_preferred_provider() -> ExecutionProviderType {
     crate::settings::AppSettings::load()
         .ok()
         .and_then(|s| s.execution_provider)
@@ -319,13 +319,11 @@ const INT8_DECODER_THREADS: usize = 2;
 ///
 /// The file is optional: installs from before it was added get it through a
 /// Model Update (`models/updates.rs`), and until then this returns `None` and
-/// the fp32 decoder runs as before. CoreML is left alone (not measured).
+/// the fp32 decoder runs as before. Which providers use it is decided in one
+/// place, `models::updates::int8_decoder_runs_on` (CoreML does not).
 fn int8_decoder_path(model_dir: &Path, preferred: ExecutionProviderType) -> Option<PathBuf> {
     let path = model_dir.join(crate::models::updates::PARAKEET_TDT_INT8_DECODER);
-    let wanted = match preferred {
-        ExecutionProviderType::DirectMl | ExecutionProviderType::Cpu => true,
-        ExecutionProviderType::CoreMl => false,
-    };
+    let wanted = crate::models::updates::int8_decoder_runs_on(preferred);
     (wanted && path.is_file()).then_some(path)
 }
 

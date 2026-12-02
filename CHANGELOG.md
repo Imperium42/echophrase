@@ -16,7 +16,7 @@ All notable changes to Echophrase will be documented in this file.
 ### Developers
 - `bun run tauri:build` (and `tauri:build:mac`) now build the frontend first. Before, a stale `static/` could produce an app that never left the splash screen.
 - Updated to parakeet-rs 0.4.4 (our fork, two small patches) and ort 2.0.0-rc.15. ONNX Runtime stays on 1.24.4. All ONNX sessions now share one environment: `setup/ort_runtime.rs::ort_environment()`.
-- Model updates are declared in `src-tauri/src/models/updates.rs`: list the new file there and in the model's `model_files` (never in its checker), pin its SHA256 in `manifest.rs`, and add notes under `modelUpdate.notes.<id>` in the three locale files.
+- Model updates are declared in `src-tauri/src/models/updates.rs`: list the new file there and in the model's `model_files` (never in its checker), say where it is used (`used_on`: an update is not offered on a provider that would ignore it), pin its SHA256 in `manifest.rs`, and add notes under `modelUpdate.notes.<id>` in the three locale files.
 - New `scripts/bench/e2e_latency.py`: measures hotkey release to pasted text for any push-to-talk app on Windows. The app logs `[stop timing]` lines with the time spent in each stage.
 
 ## [v1.2.1] - 2026-11-30

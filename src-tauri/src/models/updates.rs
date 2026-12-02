@@ -16,9 +16,23 @@
 
 use std::path::Path;
 
+use crate::transcription::ExecutionProviderType;
+
 /// Parakeet TDT 0.6B v3: the int8 decoder/joint, run on the CPU. See
 /// `onnx_backend.rs` (`INT8_DECODER_THREADS`) for why it is faster.
 pub const PARAKEET_TDT_INT8_DECODER: &str = "decoder_joint-model.int8.onnx";
+
+/// Whether a model loaded with `provider` runs its decoder from
+/// [`PARAKEET_TDT_INT8_DECODER`]. The one rule for both the loader
+/// (`onnx_backend.rs::int8_decoder_path`) and the update offer below, so the
+/// app never offers a download the loader would then ignore. CoreML is left
+/// on the fp32 decoder (not measured).
+pub fn int8_decoder_runs_on(provider: ExecutionProviderType) -> bool {
+    match provider {
+        ExecutionProviderType::DirectMl | ExecutionProviderType::Cpu => true,
+        ExecutionProviderType::CoreMl => false,
+    }
+}
 
 pub struct ModelUpdate {
     /// Stable id; the frontend looks up its notes under `modelUpdate.notes.<id>`.
@@ -27,6 +41,9 @@ pub struct ModelUpdate {
     pub files: &'static [&'static str],
     /// Download size shown in the prompt.
     pub size_mb: u64,
+    /// Whether the files do anything for a model loaded with this provider.
+    /// The update is not offered where this is false.
+    pub used_on: fn(ExecutionProviderType) -> bool,
 }
 
 pub const MODEL_UPDATES: &[ModelUpdate] = &[ModelUpdate {
@@ -34,6 +51,7 @@ pub const MODEL_UPDATES: &[ModelUpdate] = &[ModelUpdate {
     model_id: "parakeet-tdt-0.6b-v3",
     files: &[PARAKEET_TDT_INT8_DECODER],
     size_mb: 18,
+    used_on: int8_decoder_runs_on,
 }];
 
 /// What the frontend needs to offer an update.
@@ -46,23 +64,36 @@ pub struct ModelUpdateInfo {
     pub size_mb: u64,
 }
 
-/// The update `model_id` can take right now: the model is installed and at
-/// least one of the update's files is not on disk.
+/// The update `model_id` can take right now: the model is installed, at least
+/// one of the update's files is not on disk, and the files are used with the
+/// execution provider the model loads with (the same saved preference the
+/// loader reads). A user who later switches to a provider that uses them is
+/// offered the update on the next start.
 pub fn pending_update(model_id: &str) -> Option<ModelUpdateInfo> {
     let entry = super::get_model_info(model_id)?;
     if !entry.is_downloaded() {
         return None;
     }
     let model_dir = entry.resolve_model_dir()?;
-    MODEL_UPDATES
-        .iter()
-        .find(|update| update.model_id == model_id && is_missing_files(update, &model_dir))
-        .map(|update| ModelUpdateInfo {
-            id: update.id,
-            model_id: update.model_id,
-            model_name: entry.name,
-            size_mb: update.size_mb,
-        })
+    let provider = crate::transcription::onnx_backend::get_preferred_provider();
+    applicable_update(model_id, &model_dir, provider).map(|update| ModelUpdateInfo {
+        id: update.id,
+        model_id: update.model_id,
+        model_name: entry.name,
+        size_mb: update.size_mb,
+    })
+}
+
+fn applicable_update(
+    model_id: &str,
+    model_dir: &Path,
+    provider: ExecutionProviderType,
+) -> Option<&'static ModelUpdate> {
+    MODEL_UPDATES.iter().find(|update| {
+        update.model_id == model_id
+            && (update.used_on)(provider)
+            && is_missing_files(update, model_dir)
+    })
 }
 
 fn is_missing_files(update: &ModelUpdate, model_dir: &Path) -> bool {
@@ -104,5 +135,31 @@ mod tests {
             std::fs::write(dir.path().join(file), b"x").expect("write");
         }
         assert!(!is_missing_files(update, dir.path()));
+    }
+
+    #[test]
+    fn the_int8_decoder_update_is_offered_on_directml_and_cpu_but_not_on_coreml() {
+        let update = &MODEL_UPDATES[0];
+        let dir = tempfile::tempdir().expect("temp dir");
+        let offered =
+            |provider| applicable_update(update.model_id, dir.path(), provider).map(|u| u.id);
+
+        assert_eq!(offered(ExecutionProviderType::DirectMl), Some(update.id));
+        assert_eq!(offered(ExecutionProviderType::Cpu), Some(update.id));
+        // The loader ignores the file on CoreML, so the prompt would promise nothing.
+        assert_eq!(offered(ExecutionProviderType::CoreMl), None);
+    }
+
+    #[test]
+    fn no_update_is_offered_for_another_model_or_once_the_files_are_there() {
+        let update = &MODEL_UPDATES[0];
+        let dir = tempfile::tempdir().expect("temp dir");
+        let provider = ExecutionProviderType::DirectMl;
+        assert!(applicable_update("some-other-model", dir.path(), provider).is_none());
+
+        for file in update.files {
+            std::fs::write(dir.path().join(file), b"x").expect("write");
+        }
+        assert!(applicable_update(update.model_id, dir.path(), provider).is_none());
     }
 }
