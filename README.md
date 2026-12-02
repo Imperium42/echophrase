@@ -44,7 +44,7 @@ Tap or hold a hotkey, speak, and the text lands wherever your cursor is.
 |---|---|
 | **It just works** | Install, press the hotkey, talk. No CUDA, no Python, no driver or toolkit installs, no model wrangling: the GPU runtime ships inside the app and models download themselves. No compatibility hell, unlike most local speech-to-text setups. |
 | **Private by design** | Audio is captured in memory and transcribed on your device. No account, no cloud, no upload. No telemetry and no analytics: the only network traffic is model downloads (Hugging Face) and update checks (CrabNebula). |
-| **Fast** | GPU inference via ONNX Runtime (DirectML on Windows, CoreML on Apple Silicon). From letting go of the hotkey to pasted text: up to 1.9x faster than Handy on dictations up to 30 s (table below). |
+| **Fast** | GPU inference via ONNX Runtime (DirectML on Windows, CoreML on Apple Silicon). From letting go of the hotkey to pasted text: up to 1.9x faster than Handy on short dictations, about level near 30 s (table below). |
 | **Light** | Tauri + Rust, not a bundled browser. A fraction of an Electron app's size and memory. See [BENCHMARKS.md](BENCHMARKS.md). |
 | **Free, for real** | Every feature, no tiers, no trials, no limits. [MPL-2.0](LICENSE) licensed. |
 
@@ -54,11 +54,11 @@ Hotkey release to text in a textbox, median, Windows 11, RTX 5080:
 
 | Dictation length | Echophrase | Handy | Echophrase is |
 |---|---:|---:|---:|
-| 4.4 s | 110 ms | 210 ms | 1.9x faster |
-| 13.4 s | 146 ms | 213 ms | 1.5x faster |
-| 28.5 s | 195 ms | 215 ms | 1.1x faster |
+| 4.4 s | 94-110 ms | 210-238 ms | 1.9x-2.5x faster |
+| 13.4 s | 115-146 ms | 206-213 ms | 1.5x-1.8x faster |
+| 28.5 s | 195-261 ms | 203-215 ms | 1.1x faster to 1.3x slower |
 
-A preview, not a lab result: 3-4 runs per clip, dictations up to 30 s, each app on the model it
+A preview, not a lab result: medians of two sessions, 3-4 runs per clip, each app on the model it
 was set to (Echophrase: Parakeet TDT 0.6B v3 on DirectML; Handy 0.10.2: Parakeet Unified English
 0.6B Q8). Longer recordings are not measured yet. Method, per-stage numbers and how to reproduce:
 [BENCHMARKS.md](BENCHMARKS.md#release-to-text-latency-2026-12-01).

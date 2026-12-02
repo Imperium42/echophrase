@@ -225,10 +225,12 @@ How long from letting go of the hotkey until the text is in the target app.
 Machine: RTX 5080, Windows 11, DirectML, ONNX Runtime 1.24.4, model warm.
 Clips are Windows SAPI text-to-speech (clean, easy audio), 4.4 s / 13.4 s / 28.5 s.
 
-**Status: every end-to-end number here is a 3 or 4 run preview.** In it
-Echophrase is ahead of Handy at all three lengths, by up to 1.9x (4.4 s clip).
-That is the claim the README and the website make, always with "up to" and
-"dictations up to 30 s".
+**Status: every end-to-end number here is a 3 or 4 run preview.** Echophrase
+is ahead of Handy on short dictations, by 1.9x to 2.5x at 4.4 s and 1.5x to
+1.8x at 13.4 s. At 28.5 s the two sessions disagree: 1.1x ahead on 2026-12-01,
+1.3x BEHIND on 2026-12-02 (both apps back to back on an untouched desktop, see
+the next section). The README and the website claim "up to 1.9x" and say that
+it is about level near 30 s.
 
 What the comparison is, exactly:
 
@@ -239,14 +241,48 @@ What the comparison is, exactly:
 - Hold-to-talk, the same clips played into both through a virtual audio cable,
   the same textbox, one machine, idle. Handy was measured a few hours before
   Echophrase's latest build.
-- The 28.5 s margin is thin (Echophrase's four runs: 189-210 ms).
+- At 28.5 s there is no margin: 189-210 ms on 2026-12-01, 255-262 ms on
+  2026-12-02, against Handy's 202-215 ms.
 
 TODO:
+
+- Find out why Echophrase's inference stage is sometimes 100-170 ms slower on
+  an untouched desktop (next section), then decide on a GPU keep-warm during
+  recording. Until then the 28.5 s result is "about level", not a win.
 
 - Measure recordings longer than 30 s (the default recording cap is 30 s, the
   maximum 180 s; audio over 40 s is transcribed in chunks, which is a different
   code path).
 - The 10-run comparison at all three lengths, both apps in one session.
+
+### Both apps back to back on an untouched desktop (2026-12-02), 3 runs per clip
+
+Hotkey release to text, ms, median (range). Build `ce58e06` (int8 decoder),
+unlocked desktop, nobody at the machine, about 13 minutes for all three rows.
+All 27 pastes landed and every transcript was exact.
+
+| App | 4.4 s | 13.4 s | 28.5 s |
+|---|---:|---:|---:|
+| Echophrase, overlay on | 94 (92-262) | 115 (109-219) | 261 (255-262) |
+| Echophrase, overlay off | 93 (82-96) | 201 (104-221) | 271 (195-296) |
+| Handy 0.10.2 | 238 (217-238) | 206 (204-206) | 203 (202-206) |
+
+Echophrase inference stage, median (`stages`): 60 / 80 / 228 ms with the
+overlay on, 61 / 160 / 237 ms with it off. Every other stage matches the table
+below, so all of the spread is inference.
+
+- Echophrase has two speeds here. A run is either fast (82-115 ms at the two
+  shorter lengths, 195 ms at 28.5 s) or 100-170 ms slower, and the slow ones
+  are most of the 28.5 s runs (5 of 6). Handy does not move.
+- Likely cause, NOT confirmed: the GPU clocks down while nothing draws, and
+  the inference that follows a quiet recording runs before it ramps back up.
+  The size matches the idle-gap effect measured in the standalone harness
+  (see the int8 section), and right after the run `nvidia-smi` showed the GPU
+  at 660 MHz (P5). The 2026-12-01 runs were on a desktop in use or on other
+  sessions and did not show it.
+- The overlay is not the cause: on and off behave the same.
+- A real dictation into an otherwise quiet desktop is this case, so treat the
+  28.5 s numbers in the next table as the best case.
 
 ### End to end after the fixed-shape and key-release fixes, 3-4 runs per clip
 
@@ -312,14 +348,15 @@ it as rough; 3 of the 15 pastes missed the bench textbox):
 
 - The gain is real only on long dictations: about 15% of the inference stage
   at 28.5 s, nothing measurable at 4.4 s (24 tokens).
-- Why the app's inference stage reads 10-30 ms above the standalone numbers:
-  it is the unlocked desktop, not the code (the stage wraps the same
-  `transcribe_samples` call). With the session locked, the same build measured
-  62-67 ms (5 s clip) and 102-109 ms (30 s clip) in the app, the same as the
-  best standalone runs; unlocked it measured 76 and 132 ms. Recording overlay
-  off (locked): 65-74 and 102-120 ms, so the overlay is not a large cost
-  there. Not yet tested: overlay on/off and the main window hidden on an
-  UNLOCKED desktop, which is where the difference shows.
+- The app's inference stage varies by session, and the reason is not pinned
+  down (the stage wraps the same `transcribe_samples` call as the standalone
+  harness). Hotkey-only runs with no paste target measured 62-67 ms (5 s clip)
+  and 102-109 ms (30 s clip), the same as the best standalone runs; with the
+  overlay off 65-74 and 102-120 ms. Those runs were logged as "session
+  locked", which was never verified (the bench had failed once to take the
+  foreground and was not retried). On the desktop in use: 76 and 132 ms. On an
+  untouched unlocked desktop (2026-12-02, section above): 60 and 228 ms, the
+  same with the overlay on or off. Not tested: the main window hidden to tray.
 - Standalone numbers in this file are back-to-back runs. After an idle gap the
   harness is erratic: with 5-25 s between runs the 4.4 s clip took 65-277 ms
   and the 28.5 s clip 135-332 ms (fp32 decoder). The GPU idles at ~260 MHz
@@ -327,8 +364,8 @@ it as rough; 3 of the 15 pastes missed the bench textbox):
   runs before it ramps up. A full inference every second during the gap keeps
   it at 63-67 / 133-148 ms; a busy CPU thread or a 1 ms ping on a second small
   DirectML session does not. The effect comes and goes between runs. The app
-  has never shown it (unlocked or locked, overlay on or off); why it is spared
-  is not known, so no keep-warm was added.
+  did not show it on 2026-12-01 but most likely did on 2026-12-02 (untouched
+  desktop, section above). No keep-warm has been added yet.
 - Text was identical to the fp32 decoder on all five test clips (four TTS, one
   real voice). That is a small sample.
 - CPU-only (encoder on CPU too): 28.5 s clip ~1640 ms with the fp32 decoder,
