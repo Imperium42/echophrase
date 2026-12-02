@@ -13,6 +13,9 @@ All notable changes to Echophrase will be documented in this file.
 - The first dictation after the app starts is about a second faster on GPU (the model is warmed up while it loads).
 - Windows: transcription on a GPU is about twice as fast, most noticeable on short dictations.
 
+### Fixed
+- Pressing Tab in an open dialog no longer reaches the buttons behind it.
+
 ### Developers
 - `bun run tauri:build` (and `tauri:build:mac`) now build the frontend first. Before, a stale `static/` could produce an app that never left the splash screen.
 - Updated to parakeet-rs 0.4.4 (our fork, two small patches) and ort 2.0.0-rc.15. ONNX Runtime stays on 1.24.4. All ONNX sessions now share one environment: `setup/ort_runtime.rs::ort_environment()`.
