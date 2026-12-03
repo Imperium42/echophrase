@@ -126,9 +126,10 @@ pub fn force_exit(code: i32) -> ! {
 /// moves its runner to `Destroyed` but keeps pumping messages, and the next
 /// event dispatched panics with "cannot move state from Destroyed"
 /// (tao runner.rs:371, tauri-apps/tao#1310). Terminating inside this event
-/// means there is no next event. tao 0.37 calls `std::process::exit` here
-/// instead, which can still hang in ORT/DirectML DLL teardown, so this stays
-/// useful after a tauri bump too. See KNOWN_ISSUES.md.
+/// means there is no next event. tao 0.37+ (we ship 0.38) calls
+/// `std::process::exit` right after dispatching this event instead, which can
+/// still hang in ORT/DirectML DLL teardown, so terminating here first stays
+/// the better exit. See KNOWN_ISSUES.md.
 pub fn exit_code_for_run_event(event: &tauri::RunEvent, exit_requested_seen: bool) -> Option<i32> {
     match event {
         tauri::RunEvent::Exit if !exit_requested_seen => Some(0),

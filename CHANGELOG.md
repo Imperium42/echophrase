@@ -4,7 +4,12 @@ All notable changes to Echophrase will be documented in this file.
 
 ## [Unreleased]
 
+### Improved
+- Security updates for bundled libraries, including the in-app updater.
+- macOS: a failed update can no longer leave you without the app installed.
+
 ### Developers
+- Updated to Tauri 2.13 and tauri-plugin-updater 2.14.1. Building now needs Rust 1.94 or newer (`rustup update stable`). The tray-icon fork is rebased on 0.27. See [ADR 0008](https://docs.echophrase.com/developers/decisions/0008-tauri-2-13-rust-1-94).
 - Committing a dependency change (`Cargo.lock`, `bun.lock`) now regenerates the third-party notices in the same commit, so the "Attribution is current" check no longer fails afterwards. It needs `cargo-about` at the version `ci.yml` pins.
 - `static/index.html` is no longer tracked. It is build output, so it showed up as modified after every build.
 - Beta releases are retired: the release workflow rejects `-beta`/`-alpha`/`-rc` tags and the `release:beta` script is gone.

@@ -132,7 +132,7 @@ network traffic is model downloads (Hugging Face) and update checks (CrabNebula)
 
 ## Build from source
 
-**Prerequisites:** [Rust](https://rustup.rs) (stable, 1.88+), [Bun](https://bun.sh), and the
+**Prerequisites:** [Rust](https://rustup.rs) (stable, 1.94+), [Bun](https://bun.sh), and the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
 [Node.js](https://nodejs.org) is also needed to run the frontend tests (vitest runs on Node).
 

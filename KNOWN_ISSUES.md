@@ -34,7 +34,8 @@ real cause, where the workaround lives, and what would let us drop it.
 ## Tauri: data: URL truncated at the first `#`
 
 **Upstream:** [tauri-apps/tauri#15966](https://github.com/tauri-apps/tauri/issues/15966) (filed 2026-09-03, open)
-**Affects:** tauri 2.11.5. Any `data:` URL webview in an app that declares a CSP.
+**Affects:** tauri 2.11.5 through 2.13.0 (re-checked on the 2.13 bump: the issue is closed upstream
+but `manager/webview.rs` still re-serializes unencoded). Any `data:` URL webview in an app that declares a CSP.
 
 **Symptom.** The splash window opens as a blank white rectangle. No error, no
 warning, nothing in the log.
@@ -250,7 +251,8 @@ back to `CARGO_MANIFEST_DIR/resources/ort/directml/onnxruntime.dll`. Release bui
 
 **Upstream:** [tauri-apps/tao#1310](https://github.com/tauri-apps/tao/issues/1310) (open),
 fixed in tao 0.37.0 by [tauri-apps/tao#1157](https://github.com/tauri-apps/tao/pull/1157)
-**Affects:** tao 0.35.x (tauri 2.11.x, what we ship). Windows only.
+**Affects:** tao 0.35.x (tauri 2.11.x). We now ship tao 0.38 (tauri 2.13), which has the upstream
+fix; the workaround stays, see "Drop it when". Windows only.
 
 **Symptom.** The app crashes with `panicked at ... tao-0.35.3\src\platform_impl\windows\event_loop\runner.rs:371:
 cannot move state from Destroyed` while Windows signs out, shuts down or restarts, or when an
@@ -270,8 +272,10 @@ and force-exiting there would kill every relaunch. Decision logic and tests:
 
 **Drop it when:** probably never outright. tao 0.37's fix calls `std::process::exit(0)`, which on
 Windows still runs DLL detach for ORT/DirectML and can hang (see `shutdown.rs`), so our
-`TerminateProcess` path stays the better exit. Re-check on the tauri 2.12 bump (blocked on the
-tray-icon GUID fork, see the `[patch.crates-io]` note in the root `Cargo.toml`).
+`TerminateProcess` path stays the better exit. Re-checked on the tauri 2.13 bump (tao 0.38): on
+`WM_ENDSESSION` tao calls `loop_destroyed()`, which dispatches `LoopDestroyed` (our `RunEvent::Exit`)
+synchronously BEFORE its own `std::process::exit(0)`, so our force-exit still ends the process first.
+Read from the tao source, not exercised with a real sign-out.
 
 ## Linux: F13-F24 hotkeys don't register on a stock keymap
 
@@ -427,7 +431,8 @@ automatically, or the overlay sizes itself from the page.
 ## tao: `focused(false)` only applies to the first show
 
 **Upstream:** tao `window_state.rs` (`MARKER_DONT_FOCUS` is cleared on first show).
-**Affects:** tao 0.35 on Windows (Tauri 2.11.5).
+**Affects:** tao 0.35 through 0.38 on Windows (Tauri 2.11.5 through 2.13.0; 0.38 still removes the
+marker right after creating an unfocused window).
 
 **Symptom.** None visible yet; found in review. The second and later `show()` of a
 non-focusable window use `SW_SHOW`, which can activate it and pull focus away from

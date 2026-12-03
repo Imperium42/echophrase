@@ -16,7 +16,7 @@
 //! Serving the HTML as a base64 `data:` URL removes the filesystem
 //! dependency entirely - there is nothing to lock, quarantine, or race.
 //!
-//! # KNOWN UPSTREAM BUG (tauri 2.11.5): no `#` in the splash HTML
+//! # KNOWN UPSTREAM BUG (tauri 2.11.5 through 2.13.0): no `#` in the splash HTML
 //!
 //! Tauri mangles `data:` URLs whenever the app declares a CSP (ours is in
 //! `tauri.conf.json5` under `app.security.csp`). In
