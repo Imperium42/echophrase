@@ -38,9 +38,6 @@ const INPUTS = [
 /** The committed generator outputs that CI diffs. */
 const OUTPUTS = ["ATTRIBUTION.md", "src-tauri/licenses/THIRD-PARTY-NOTICES.txt"];
 
-/** `vite build` rewrites this tracked file; it is not an attribution output. */
-const BUILD_CHURN = "static/index.html";
-
 function git(args) {
   return execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
 }
@@ -95,17 +92,12 @@ function main() {
     );
   }
 
-  const churnWasClean = git(["status", "--porcelain", "--", BUILD_CHURN]).trim() === "";
-
-  let generated = true;
   try {
-    execFileSync("bun", ["scripts/gen-attribution.mjs"], { cwd: repoRoot, stdio: "inherit" });
+    execFileSync("bun", ["scripts/gen-attribution.mjs", "--skip-www"], {
+      cwd: repoRoot,
+      stdio: "inherit",
+    });
   } catch {
-    generated = false;
-  }
-  // Restore before failing: fail() exits the process, which would skip a `finally`.
-  if (churnWasClean) git(["checkout", "--", BUILD_CHURN]);
-  if (!generated) {
     fail("scripts/gen-attribution.mjs failed (see the output above); nothing was staged");
   }
 
