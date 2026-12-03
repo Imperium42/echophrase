@@ -2,6 +2,15 @@
 
 All notable changes to Echophrase will be documented in this file.
 
+## [v1.3.2] - 2026-12-04
+<!-- discord: macos gets the v1.3.1 security updates and safer updates -->
+
+### Fixed
+- macOS: v1.3.1 was only published for Windows, which also broke the Mac download link. This release brings its changes to the Mac.
+
+### Developers
+- The release workflow no longer publishes when the macOS build did not finish. A published release cannot take more uploads, so a missing platform could not be added afterwards.
+
 ## [v1.3.1] - 2026-12-03
 <!-- discord: security updates for bundled libraries and the updater, safer macos updates, fixed tray hover text on windows -->
 

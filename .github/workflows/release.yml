@@ -921,16 +921,17 @@ jobs:
           git commit -m "echophrase ${VERSION}"
           git push
 
-  # Publish release to appropriate channel
-  # Windows is the primary beta target (Linux/macOS are "Coming Soon" per
-  # the marketing site). publish SUCCEEDS-GATES on Windows only so a Linux or
-  # macOS flake cannot block the Windows installer from shipping, but it WAITS
-  # for every build job to finish first (`!cancelled()` lets it run after a
-  # failed sibling). Publishing while macOS was still building/failing left it
-  # unable to upload ("The release was already published") on rerun (v0.9.6).
+  # Publish the release. Windows and macOS are both shipped platforms, so
+  # publish needs BOTH builds: CrabNebula refuses uploads to a published
+  # release ("The release was already published"), so publishing with one
+  # platform missing leaves that platform without the version for good and
+  # its `latest` download link 404 (v0.9.6; v1.3.1, when no macOS runner was
+  # ever assigned). If a build fails, nothing is published: re-run the failed
+  # jobs and publish follows. Linux is a compile check only and cannot block
+  # (`!cancelled()` lets publish run after a failed sibling).
   publish:
     needs: [draft, build-windows, build-linux, build-macos]
-    if: ${{ !cancelled() && needs.build-windows.result == 'success' }}
+    if: ${{ !cancelled() && needs.build-windows.result == 'success' && needs.build-macos.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
