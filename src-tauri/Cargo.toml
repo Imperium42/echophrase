@@ -1,6 +1,6 @@
 [package]
 name = "echophrase"
-version = "1.3.1"
+version = "1.3.2"
 description = "Privacy-1st gpu speech→text desktop app"
 authors = ["Imperium42"]
 license = "MPL-2.0"
