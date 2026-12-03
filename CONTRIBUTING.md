@@ -43,6 +43,9 @@ are in [CLAUDE.md](CLAUDE.md), which is written for human contributors and AI co
    ```
 8. **New dependencies** must be permissively licensed. Rust crates must match the
    `accepted` list in `src-tauri/about.toml` (no GPL/AGPL/LGPL).
+   A commit that changes `Cargo.lock` or `bun.lock` regenerates the third-party notices
+   through the pre-commit hook (`scripts/ensure-attribution.mjs`), which needs
+   `cargo-about` at the version pinned in `.github/workflows/ci.yml`.
 
 ## Style
 
