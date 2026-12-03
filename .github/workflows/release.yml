@@ -4,9 +4,11 @@
 # Triggered on v* tag pushes (see `on:` below).
 #
 # Channel model (since 2026-08):
-#   - The tag suffix (-beta/-alpha vs none) controls the BUILD FLAVOR only:
-#     vite mode staging vs production, devtools features,
-#     winget --prerelease.
+#   - NO BETA TAGS (since 2026-12). The app is in production: every release is a
+#     plain vX.Y.Z tag and builds the production flavor. A -beta/-alpha tag (or a
+#     manual run asking for the beta flavor) is rejected in "Determine channel".
+#     The `channel == 'beta'` branches further down are unreachable leftovers of
+#     the old staging flavor (staging vite mode, devtools, winget --prerelease).
 #   - ALL releases publish to the CrabNebula DEFAULT channel (no --channel
 #     flag). The public releases page ONLY lists the default channel - named
 #     channels (including one literally called "stable") are invisible to it,
@@ -66,7 +68,7 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'  # Triggers on version tags (v0.8.1, v0.8.1-beta.1, etc.)
+      - 'v*'  # Triggers on version tags (v1.3.0). Pre-release suffixes are rejected below.
   workflow_dispatch:
     inputs:
       channel:
@@ -75,7 +77,6 @@ on:
         type: choice
         options:
           - auto
-          - beta
           - stable
         default: auto
 
@@ -156,17 +157,18 @@ jobs:
           INPUT_CHANNEL: ${{ github.event.inputs.channel }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          # `channel` = build flavor only (beta vs stable UX/config differences).
-          if [ "$INPUT_CHANNEL" != "auto" ] && [ -n "$INPUT_CHANNEL" ]; then
-            case "$INPUT_CHANNEL" in beta|stable) ;; *) echo "::error::channel must be beta, stable or auto"; exit 1 ;; esac
-            echo "channel=$INPUT_CHANNEL" >> "$GITHUB_OUTPUT"
-          elif [[ "$REF_NAME" == *"-beta"* ]] || [[ "$REF_NAME" == *"-alpha"* ]]; then
-            # Tags like v0.8.1-beta.1 build the beta flavor
-            echo "channel=beta" >> $GITHUB_OUTPUT
-          else
-            # Tags like v0.8.1 build the stable flavor
-            echo "channel=stable" >> $GITHUB_OUTPUT
+          # `channel` = build flavor. Only the production ("stable") flavor exists now:
+          # beta/alpha releases were retired (2026-12), so they fail here before
+          # anything is drafted or built.
+          if [[ "$REF_NAME" == *"-beta"* ]] || [[ "$REF_NAME" == *"-alpha"* ]] || [[ "$REF_NAME" == *"-rc"* ]]; then
+            echo "::error::Pre-release tags are not supported ($REF_NAME). Tag a plain vX.Y.Z release."
+            exit 1
           fi
+          if [ "$INPUT_CHANNEL" != "auto" ] && [ -n "$INPUT_CHANNEL" ] && [ "$INPUT_CHANNEL" != "stable" ]; then
+            echo "::error::channel must be stable or auto"
+            exit 1
+          fi
+          echo "channel=stable" >> "$GITHUB_OUTPUT"
 
       - name: Create draft release
         id: create_release

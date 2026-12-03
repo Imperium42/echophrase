@@ -7,6 +7,7 @@ All notable changes to Echophrase will be documented in this file.
 ### Developers
 - Committing a dependency change (`Cargo.lock`, `bun.lock`) now regenerates the third-party notices in the same commit, so the "Attribution is current" check no longer fails afterwards. It needs `cargo-about` at the version `ci.yml` pins.
 - `static/index.html` is no longer tracked. It is build output, so it showed up as modified after every build.
+- Beta releases are retired: the release workflow rejects `-beta`/`-alpha`/`-rc` tags and the `release:beta` script is gone.
 
 ## [v1.3.0] - 2026-12-02
 <!-- discord: new seamless model updates, up to 1.9x faster than handy on short dictations on windows, hold-to-talk stops the instant you let go -->

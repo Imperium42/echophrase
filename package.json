@@ -65,7 +65,6 @@
     "tauri:build:win:prod": "bun scripts/ensure-ort.mjs && bunx --bun vite build --mode production && bunx tauri build --ci",
     "prepare": "bunx --bun svelte-kit sync && husky",
     "release": "release-it",
-    "release:beta": "release-it --preRelease=beta",
     "release:patch": "release-it patch",
     "release:minor": "release-it minor",
     "release:major": "release-it major",

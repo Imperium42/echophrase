@@ -408,10 +408,13 @@ buttons). Add an entry whenever you work around a bug you do not own.
   diffs skip them. PRs check Linux + Windows; macOS clippy/tests run on pushes to `main` (its
   runners queue ~10 min), so a macOS-only failure shows up after merge. Runs on `main` are never
   cancelled by a newer push.
-- All tags release from `main`. A `-beta.N` suffix only changes the build flavor
-  (staging vite mode + devtools). Every release publishes to the CrabNebula
-  **default** channel. `# TRANSITION:` steps in `release.yml` also publish to the
-  legacy `beta`/`stable` channels until old installs migrate.
+- All tags release from `main`. **There are no beta tags: the app is in production.**
+  Every release is a plain `vX.Y.Z` tag; `release.yml` rejects `-beta`/`-alpha`/`-rc`
+  tags. Never suggest "test it on a beta first" - verify before merging instead.
+  Every release publishes to the CrabNebula **default** channel. `# TRANSITION:` steps
+  in `release.yml` also publish to the legacy `beta`/`stable` update CHANNELS (not tags)
+  so old installs with a channel baked into their updater URL still receive updates;
+  leave those until they migrate.
 - **Every release ships its full patch notes, everywhere.** CrabNebula (the in-app update
   modal) gets every released CHANGELOG section, `### Developers` included: the modal hides
   those sections itself until the user ticks "Show developer changes". The
