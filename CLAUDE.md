@@ -389,7 +389,7 @@ buttons). Add an entry whenever you work around a bug you do not own.
 - When updating `env.yaml`, also update `env.yaml.template`
 - Safetensors only for Candle models (no GGUF, no PyTorch .bin)
 - All user-facing strings must be localized. When adding or changing any string, update all three of `src/lib/locales/en.json`, `src/lib/locales/zh-TW.json` and `src/lib/locales/zh-CN.json` (a vitest parity test fails on key drift). Use `t('key')` in templates and `translate('key')` in JS.
-- **When adding a new Rust dependency** (`cargo add`), check its license against `src-tauri/about.toml`'s `accepted` allowlist (the copyleft guard - `cargo about generate` fails the build if a shipped crate's license isn't listed). If the license is already accepted (MIT, Apache-2.0, BSD, MIT-0, CC0-1.0, etc.), no action needed - attribution text itself is auto-generated from `Cargo.lock` at release time (`bun run licenses:generate`), never hand-written. If it's a new license not yet in the list, confirm it's permissive/notice-only (never add GPL/AGPL/LGPL) before adding it to `accepted`. New frontend (`bun add`) dependencies are covered automatically by `rollup-license-plugin` in `vite.config.js` - no manual step there either.
+- **When adding a new Rust dependency** (`cargo add`), check its license against `src-tauri/about.toml`'s `accepted` allowlist (the copyleft guard - `cargo about generate` fails the build if a shipped crate's license isn't listed). If the license is already accepted (MIT, Apache-2.0, BSD, MIT-0, CC0-1.0, etc.), no action needed - attribution text itself is auto-generated from `Cargo.lock` (`bun run licenses:generate`), never hand-written. Any `Cargo.lock` change that alters a shipped crate's name, version or license (even a patch bump of a transitive crate) must commit the regenerated `ATTRIBUTION.md` / `src-tauri/licenses/THIRD-PARTY-NOTICES.txt` in the same PR, or the "Attribution is current" CI job fails. The generator also rebuilds the frontend (which rewrites the tracked `static/index.html` - restore it) and writes `licenses.generated.json` into a sibling `echophrase-www` checkout when one exists. If it's a new license not yet in the list, confirm it's permissive/notice-only (never add GPL/AGPL/LGPL) before adding it to `accepted`. New frontend (`bun add`) dependencies are covered automatically by `rollup-license-plugin` in `vite.config.js` - no manual step there either.
 
 ### Backend Architecture Principles
 - **Traits for swappable systems**: VAD, transcription, GPU providers use trait interfaces
@@ -412,9 +412,11 @@ buttons). Add an entry whenever you work around a bug you do not own.
   (staging vite mode + devtools). Every release publishes to the CrabNebula
   **default** channel. `# TRANSITION:` steps in `release.yml` also publish to the
   legacy `beta`/`stable` channels until old installs migrate.
-- **Every release ships its full patch notes, everywhere.** The release's CHANGELOG section
-  (minus `### Developers`) is the notes for the in-app update modal (CrabNebula) AND the
-  `echophrase-releases` GitHub Release (`scripts/changelog-section.sh`). Never placeholder
+- **Every release ships its full patch notes, everywhere.** CrabNebula (the in-app update
+  modal) gets every released CHANGELOG section, `### Developers` included: the modal hides
+  those sections itself until the user ticks "Show developer changes". The
+  `echophrase-releases` GitHub Release gets only the release's own section with
+  `### Developers` removed (`scripts/changelog-section.sh`). Never placeholder
   notes like "See echophrase.com for details". A successful release also posts a one-line
   summary to the #echophrase Discord (`DISCORD_WEBHOOK_URL` secret; text from the
   `<!-- discord: ... -->` line in the CHANGELOG section).

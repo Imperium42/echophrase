@@ -6,7 +6,10 @@ import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 export default defineConfig({
-  plugins: [svelte({ hot: false })],
+  // configFile: false - SvelteKit 3 keeps its config inline in vite.config.js, so there
+  // is no svelte.config.js for this standalone plugin to find (it logs a notice if it looks).
+  // compilerOptions.hmr replaces the removed `hot` plugin option.
+  plugins: [svelte({ configFile: false, compilerOptions: { hmr: false } })],
   resolve: {
     // Svelte 5 ships separate client/server builds selected via package export
     // conditions. Without forcing 'browser' here, vite-plugin-svelte compiles
