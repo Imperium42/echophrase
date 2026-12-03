@@ -44,7 +44,8 @@ strip = false
 # is released and tauri exposes `with_guid`. The PR shipped in tray-icon 0.27;
 # the branch (`echophrase/0.27.0-guid`) is 0.27.0 + a process-wide
 # `set_default_guid`, still needed because tauri 2.13's builder does not pass
-# the attribute through. When bumping tauri to a tray-icon it does not match,
-# redo that one commit on the new tag.
+# the attribute through, + a fix so `set_tooltip` passes the GUID (upstream
+# omits it, so every tooltip update fails for a GUID icon). When bumping tauri
+# to a tray-icon it does not match, redo those two commits on the new tag.
 [patch.crates-io]
-tray-icon = { git = "https://github.com/dylanh724/tray-icon", rev = "e2ed76b285caedd23382957b0d03f3668e0ed4bc" }
+tray-icon = { git = "https://github.com/dylanh724/tray-icon", rev = "daef69ecc8ca3ded55491325f0f99ac2724b726d" }

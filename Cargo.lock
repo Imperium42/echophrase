@@ -6974,7 +6974,7 @@ dependencies = [
 [[package]]
 name = "tray-icon"
 version = "0.27.0"
-source = "git+https://github.com/dylanh724/tray-icon?rev=e2ed76b285caedd23382957b0d03f3668e0ed4bc#e2ed76b285caedd23382957b0d03f3668e0ed4bc"
+source = "git+https://github.com/dylanh724/tray-icon?rev=daef69ecc8ca3ded55491325f0f99ac2724b726d#daef69ecc8ca3ded55491325f0f99ac2724b726d"
 dependencies = [
  "crossbeam-channel",
  "dirs 7.0.0",
