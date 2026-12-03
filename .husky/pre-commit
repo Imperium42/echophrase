@@ -1,1 +1,2 @@
+bun scripts/ensure-attribution.mjs
 bun run check
