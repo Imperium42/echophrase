@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.3.1] - 2026-12-03
+<!-- discord: security updates for bundled libraries and the updater, safer macos updates, fixed tray hover text on windows -->
 
 ### Improved
 - Security updates for bundled libraries, including the in-app updater.
