@@ -48,6 +48,12 @@ export const DEFAULT_DEMO_OPTIONS: DemoOptions = {
   transcriptionText: DEMO_TEXT,
 };
 
+/** Earlier defaults that a saved options entry may still hold; they load as the current default. */
+const LEGACY_DEMO_TEXTS: readonly string[] = [
+  'Save your fingers and type faster - free and unlimited.',
+  "Just speak. It's already typed.",
+];
+
 const MAX_OPTION_SEC = 600;
 const MAX_TEXT_LEN = 500;
 /** localStorage key remembering the last-used options as the next defaults. */
@@ -65,7 +71,7 @@ export function sanitizeDemoOptions(raw: unknown): DemoOptions {
   };
   const text: unknown = src.transcriptionText;
   const transcriptionText: string =
-    typeof text === 'string' && text.trim().length > 0
+    typeof text === 'string' && text.trim().length > 0 && !LEGACY_DEMO_TEXTS.includes(text)
       ? text.slice(0, MAX_TEXT_LEN)
       : DEFAULT_DEMO_OPTIONS.transcriptionText;
   return {

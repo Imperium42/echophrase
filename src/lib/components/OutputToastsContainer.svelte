@@ -559,25 +559,25 @@ SPDX-License-Identifier: MPL-2.0
   }
 
   .chips-wrap.staggered.visible > * {
-    animation: chip-in 220ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
+    animation: chip-in 450ms cubic-bezier(0.22, 1, 0.36, 1) 150ms backwards;
   }
 
   .chips-wrap.staggered.visible > :nth-child(2) {
-    animation-delay: 130ms;
+    animation-delay: 400ms;
   }
 
   .chips-wrap.staggered.visible > :nth-child(3) {
-    animation-delay: 260ms;
+    animation-delay: 650ms;
   }
 
   .chips-wrap.staggered.visible > :nth-child(n + 4) {
-    animation-delay: 390ms;
+    animation-delay: 900ms;
   }
 
   @keyframes chip-in {
     from {
       opacity: 0;
-      transform: translate3d(6px, 0, 0);
+      transform: translate3d(14px, 0, 0);
     }
     to {
       opacity: 1;

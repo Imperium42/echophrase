@@ -36,7 +36,7 @@ Tap or hold a hotkey, speak, and the text lands wherever your cursor is.
 
 ---
 
-[echophrase-demo.webm](https://github.com/user-attachments/assets/0724dfa7-0117-4311-9645-059953de3d88)
+[echophrase-demo.webm](https://github.com/user-attachments/assets/f64112fd-0abc-4024-a859-0a36a6089d6e)
 
 ## Why Echophrase
 
