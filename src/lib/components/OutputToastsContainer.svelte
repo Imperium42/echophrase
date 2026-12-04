@@ -417,6 +417,7 @@ SPDX-License-Identifier: MPL-2.0
       <div
         class="chips-wrap flex flex-col gap-1.5 items-end w-full"
         class:visible={showChips}
+        class:staggered={$demoChipsPinned}
         inert={!showChips || undefined}
       >
         {#if showPager || speedLabel}
@@ -547,6 +548,47 @@ SPDX-License-Identifier: MPL-2.0
       opacity 160ms cubic-bezier(0.4, 0, 0.2, 1),
       transform 160ms cubic-bezier(0.4, 0, 0.2, 1),
       visibility 0s linear 0s;
+  }
+
+  /* Scripted demo only: the rows arrive one after another, top to bottom (timing,
+     transcript, output), the order a real run produces them, instead of the
+     whole stack at once. The wrapper shows instantly so each row's own fade is
+     the only motion. A hover in normal use keeps the single 160ms fade above. */
+  .chips-wrap.staggered.visible {
+    transition: none;
+  }
+
+  .chips-wrap.staggered.visible > * {
+    animation: chip-in 220ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+
+  .chips-wrap.staggered.visible > :nth-child(2) {
+    animation-delay: 130ms;
+  }
+
+  .chips-wrap.staggered.visible > :nth-child(3) {
+    animation-delay: 260ms;
+  }
+
+  .chips-wrap.staggered.visible > :nth-child(n + 4) {
+    animation-delay: 390ms;
+  }
+
+  @keyframes chip-in {
+    from {
+      opacity: 0;
+      transform: translate3d(6px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chips-wrap.staggered.visible > * {
+      animation: none;
+    }
   }
 
   /* Vertically centered on the 128px record button (the area is top-aligned with it). */
