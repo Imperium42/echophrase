@@ -36,7 +36,7 @@ Tap or hold a hotkey, speak, and the text lands wherever your cursor is.
 
 ---
 
-https://github.com/user-attachments/assets/6b4dd899-1fe5-4df7-81ad-43af175eee99
+<p align="center"><img src="https://github.com/user-attachments/assets/f9facc89-4a51-4c6c-9ccb-39c0728241e4" width="598" alt="10-second demo: click record, speak, and the transcript appears"></p>
 
 ## Why Echophrase
 
