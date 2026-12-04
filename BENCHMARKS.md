@@ -229,7 +229,7 @@ Clips are Windows SAPI text-to-speech (clean, easy audio), 4.4 s / 13.4 s / 28.5
 is ahead of Handy on short dictations, by 1.9x to 2.5x at 4.4 s and 1.5x to
 1.8x at 13.4 s. At 28.5 s the two sessions disagree: 1.1x ahead on 2026-12-01,
 1.3x BEHIND on 2026-12-02 (both apps back to back on an untouched desktop, see
-the next section). The README and the website claim "up to 1.9x" and say that
+the next section). The README and the website claim "up to 2.5x" and say that
 it is about level near 30 s.
 
 What the comparison is, exactly:
