@@ -21,6 +21,9 @@ import { isMac } from '#lib/utils/platform.ts';
  */
 export const demoSession = writable<boolean>(false);
 
+/** Version label the demo shows in the corner; empty = the app's real version. */
+export const demoVersionLabel = writable<string>('');
+
 /** Whether the demo options modal is open. */
 export const demoModalOpen = writable<boolean>(false);
 

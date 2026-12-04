@@ -87,7 +87,13 @@ describe('demoService', () => {
       recordSec: DEFAULT_DEMO_OPTIONS.recordSec,
       resetGraceSec: DEFAULT_DEMO_OPTIONS.resetGraceSec,
       transcriptionText: DEFAULT_DEMO_OPTIONS.transcriptionText,
+      versionLabel: '',
     });
+  });
+
+  it('keeps a trimmed version label', () => {
+    expect(sanitizeDemoOptions({ versionLabel: ' 1.4.0 ' }).versionLabel).toBe('1.4.0');
+    expect(sanitizeDemoOptions({ versionLabel: 7 }).versionLabel).toBe('');
   });
 
   it('replaces a saved old default text with the current one', () => {
