@@ -213,9 +213,8 @@ jobs:
           # there), exits 101, and aborts the whole job under `set -e`.
           cache-workspaces: "src-tauri -> target"
 
-      # Set up MSVC environment so native crates find cl.exe
-      - name: Setup MSVC
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      # No MSVC environment step: rustc and the cc crate locate cl.exe and link.exe
+      # themselves, as the Windows job in ci.yml has always relied on.
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
