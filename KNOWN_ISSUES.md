@@ -428,6 +428,32 @@ automatically, or the overlay sizes itself from the page.
 
 ---
 
+## tao: a transparent window turns opaque black after DWM restarts
+
+**Upstream:** tao `event_loop.rs` carries the FIXME itself ("detect WM_DWMCOMPOSITIONCHANGED and
+call DwmEnableBlurBehindWindow if necessary"). No upstream issue found (searched 2026-12-05).
+**Affects:** tao 0.35 through 0.38 on Windows (Tauri 2.11.5 through 2.13.0), any `transparent(true)`
+window. Our only one is the recording overlay.
+
+**Symptom.** The recording overlay pill sits in an opaque black rectangle the size of its window.
+It stays that way until the app restarts. Seen 2026-12-05 on a v1.3.0 install: the event log showed
+`dwm.exe` crashing with NVIDIA driver errors (nvlddmkm 153) the evening before.
+
+**Cause.** tao makes a window see-through with one `DwmEnableBlurBehindWindow` call (an empty blur
+region) when the window is created. The setting is held by the Desktop Window Manager, so a new
+`dwm.exe` (GPU driver reset, DWM crash) no longer has it. Measured on a healthy overlay: turning
+the setting off from outside gives the same black box, turning it back on fixes it. A WebView2 GPU
+process restart alone does NOT cause it. The DWM restart itself was not reproduced (it needs an
+elevated kill of `dwm.exe`); it is inferred from the event log and the timing.
+
+**Workaround.** `overlay::reapply_transparency()` (`src-tauri/src/overlay/mod.rs`) repeats tao's
+call on every show, before `ShowWindow`. A DWM restart while the pill is on screen still leaves it
+black until the next recording.
+
+**Drop it when:** tao re-applies the blur region itself after DWM restarts.
+
+---
+
 ## tao: `focused(false)` only applies to the first show
 
 **Upstream:** tao `window_state.rs` (`MARKER_DONT_FOCUS` is cleared on first show).

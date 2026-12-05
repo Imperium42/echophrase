@@ -145,11 +145,51 @@ fn schedule_hide(app: &AppHandle, generation: u64) {
 fn platform_show(window: &WebviewWindow) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{SW_SHOWNOACTIVATE, ShowWindow};
     match window.hwnd() {
-        // SAFETY: the HWND belongs to a live window owned by this process.
-        Ok(hwnd) => unsafe {
-            ShowWindow(hwnd.0 as _, SW_SHOWNOACTIVATE);
-        },
+        Ok(hwnd) => {
+            reapply_transparency(hwnd.0 as _);
+            // SAFETY: the HWND belongs to a live window owned by this process.
+            unsafe {
+                ShowWindow(hwnd.0 as _, SW_SHOWNOACTIVATE);
+            }
+        }
         Err(e) => log::warn!("[overlay] no HWND to show: {e}"),
+    }
+}
+
+/// Windows: make the window see-through again. tao does this once, when the
+/// window is created, and the setting lives in the Desktop Window Manager: when
+/// `dwm.exe` restarts (a GPU driver reset, a DWM crash) it is gone, and the pill
+/// sits in an opaque black box until the app restarts. Same call as tao's
+/// `on_create`, repeated on every show. See KNOWN_ISSUES.md.
+#[cfg(windows)]
+fn reapply_transparency(hwnd: windows_sys::Win32::Foundation::HWND) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow,
+    };
+    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject};
+    // SAFETY: the HWND belongs to a live window owned by this process. The
+    // region is created here, only borrowed by the call, and freed right after;
+    // a null region (GDI handles exhausted) never reaches the call.
+    let result = unsafe {
+        // An empty blur region: nothing is blurred, so all of it is see-through.
+        let region = CreateRectRgn(0, 0, -1, -1);
+        if region.is_null() {
+            // DWM reads a null region as "the whole window" and would blur the pill.
+            log::warn!("[overlay] could not create the blur region; transparency not re-applied");
+            return;
+        }
+        let blur = DWM_BLURBEHIND {
+            dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+            fEnable: 1,
+            hRgnBlur: region,
+            fTransitionOnMaximized: 0,
+        };
+        let result = DwmEnableBlurBehindWindow(hwnd, &blur);
+        DeleteObject(region);
+        result
+    };
+    if result < 0 {
+        log::warn!("[overlay] could not re-apply transparency: HRESULT {result:#010x}");
     }
 }
 
