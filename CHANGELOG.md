@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.3.3] - 2026-12-05
+<!-- discord: fixed the recording overlay showing in a black box on windows after a graphics driver reset -->
 
 ### Fixed
 - Windows: the recording overlay could show inside a black box after a graphics driver reset, until the app was restarted.
