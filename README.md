@@ -34,7 +34,7 @@ Free, open-source, GPU-accelerated speech-to-text for Windows and Mac. Nothing l
 - **Private by design.** Your voice is transcribed on your device and never leaves it. No account, no cloud, no telemetry. The only network traffic is model downloads and update checks.
 - **Fast.** Up to 2.5x faster than Handy on short dictations; the gap shrinks as dictations get longer and is about level by 30s. Measured from letting go of the hotkey to pasted text ([numbers](#speed)).
 - **Light.** Built with Tauri and Rust, not a bundled browser: a fraction of an Electron app's size and memory ([benchmarks](BENCHMARKS.md)).
-- **100% free.** FOSS: every feature, no tiers, no trials, no limits. Open source under [MPL-2.0](LICENSE).
+- **100% free.** FOSS: every feature, no tiers, no trials, no usage limits. Open source under [MPL-2.0](LICENSE).
 
 ## Install
 

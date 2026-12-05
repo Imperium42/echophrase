@@ -99,6 +99,11 @@ describe('demoService', () => {
   it('replaces a saved old default text with the current one', () => {
     const saved = { transcriptionText: 'Save your fingers and type faster - free and unlimited.' };
     expect(sanitizeDemoOptions(saved).transcriptionText).toBe(DEMO_TEXT);
+    const savedComma = {
+      transcriptionText: 'Save your fingers and type faster, free and unlimited.',
+    };
+    expect(sanitizeDemoOptions(savedComma).transcriptionText).toBe(DEMO_TEXT);
+    expect(DEMO_TEXT).not.toMatch(/unlimited/i);
     expect(sanitizeDemoOptions({ transcriptionText: 'My own line' }).transcriptionText).toBe(
       'My own line'
     );
