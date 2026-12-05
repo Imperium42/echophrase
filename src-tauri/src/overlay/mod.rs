@@ -168,10 +168,16 @@ fn reapply_transparency(hwnd: windows_sys::Win32::Foundation::HWND) {
     };
     use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject};
     // SAFETY: the HWND belongs to a live window owned by this process. The
-    // region is created here, only borrowed by the call, and freed right after.
+    // region is created here, only borrowed by the call, and freed right after;
+    // a null region (GDI handles exhausted) never reaches the call.
     let result = unsafe {
         // An empty blur region: nothing is blurred, so all of it is see-through.
         let region = CreateRectRgn(0, 0, -1, -1);
+        if region.is_null() {
+            // DWM reads a null region as "the whole window" and would blur the pill.
+            log::warn!("[overlay] could not create the blur region; transparency not re-applied");
+            return;
+        }
         let blur = DWM_BLURBEHIND {
             dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
             fEnable: 1,
