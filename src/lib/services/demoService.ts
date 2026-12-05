@@ -40,7 +40,7 @@ export interface DemoOptions {
 }
 
 /** Canned transcription (the real slogan from the marketing site). */
-export const DEMO_TEXT = 'Save your fingers and type faster, free and unlimited.';
+export const DEMO_TEXT = 'Save your fingers and type faster, free with no usage limits.';
 
 /** Defaults shown in the options modal. */
 export const DEFAULT_DEMO_OPTIONS: DemoOptions = {
@@ -54,6 +54,7 @@ export const DEFAULT_DEMO_OPTIONS: DemoOptions = {
 
 /** Earlier defaults that a saved options entry may still hold; they load as the current default. */
 const LEGACY_DEMO_TEXTS: readonly string[] = [
+  'Save your fingers and type faster, free and unlimited.',
   'Save your fingers and type faster - free and unlimited.',
   "Just speak. It's already typed.",
 ];
