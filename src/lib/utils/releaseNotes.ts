@@ -34,3 +34,35 @@ export function stripDevNotes(md: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+
+/**
+ * Minimal markdown -> HTML for release notes (headers, bullets, bold, code).
+ * Blank lines around headings and lists are dropped, so the spacing between
+ * blocks comes from CSS margins alone; blank lines inside plain text stay.
+ */
+export function renderReleaseNotes(md: string): string {
+  return (
+    md
+      // Escape HTML first
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      // Headers
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+      // Bold
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      // Inline code
+      .replace(/`(.+?)`/g, '<code>$1</code>')
+      // Bullet lists
+      .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
+      // Wrap consecutive <li> in <ul>
+      .replace(/(<li>[\s\S]*?<\/li>)(\n(?!<li>)|$)/g, (_m, list) => `<ul>${list}</ul>`)
+      // Newlines next to a block element add no space of their own
+      .replace(/\n+(?=<(?:h[1-3]|ul)>)/g, '')
+      .replace(/(<\/h[1-3]>|<\/ul>)\n+/g, '$1')
+      // Remaining newlines are line breaks in plain text
+      .replace(/\n(?!<li>)/g, '<br>')
+  );
+}

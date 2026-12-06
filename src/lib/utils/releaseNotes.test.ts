@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, expect, it } from 'vitest';
-import { hasDevNotes, stripDevNotes } from './releaseNotes';
+import { hasDevNotes, renderReleaseNotes, stripDevNotes } from './releaseNotes';
 
 const NOTES = `## [v1.2.0] - 2026-12-01
 
@@ -40,5 +40,37 @@ describe('releaseNotes', () => {
   it('leaves notes without a developer section unchanged', () => {
     const md = '### Added\n- x';
     expect(stripDevNotes(md)).toBe(md);
+  });
+});
+
+describe('renderReleaseNotes', () => {
+  const TWO_VERSIONS = `## [v1.3.3] - 2026-12-05
+
+### Fixed
+- One.
+- Two.
+
+## [v1.3.2] - 2026-12-04
+
+### Fixed
+- Three.`;
+
+  it('adds no line breaks around headings and lists', () => {
+    expect(renderReleaseNotes(TWO_VERSIONS)).toBe(
+      '<h2>[v1.3.3] - 2026-12-05</h2><h3>Fixed</h3><ul><li>One.</li>\n<li>Two.</li></ul>' +
+        '<h2>[v1.3.2] - 2026-12-04</h2><h3>Fixed</h3><ul><li>Three.</li></ul>'
+    );
+  });
+
+  it('keeps line breaks inside plain text', () => {
+    expect(renderReleaseNotes('First line.\n\nSecond line.\n- Item')).toBe(
+      'First line.<br><br>Second line.<ul><li>Item</li></ul>'
+    );
+  });
+
+  it('escapes HTML and renders bold and code', () => {
+    expect(renderReleaseNotes('- **Bold** `<b>`')).toBe(
+      '<ul><li><strong>Bold</strong> <code>&lt;b&gt;</code></li></ul>'
+    );
   });
 });
