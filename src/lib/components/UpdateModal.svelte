@@ -8,7 +8,7 @@ SPDX-License-Identifier: MPL-2.0
   import ModalWindow from './ModalWindow.svelte';
   import { ArrowUpCircle } from '@lucide/svelte';
   import { t } from '#lib/locales/index.ts';
-  import { hasDevNotes, stripDevNotes } from '#lib/utils/releaseNotes.ts';
+  import { hasDevNotes, renderReleaseNotes, stripDevNotes } from '#lib/utils/releaseNotes.ts';
 
   interface Props {
     isOpen?: boolean;
@@ -63,31 +63,6 @@ SPDX-License-Identifier: MPL-2.0
   }
   let hasDev = $derived(hasDevNotes(releaseNotes));
   let visibleNotes = $derived(showDev ? releaseNotes : stripDevNotes(releaseNotes));
-
-  /** Minimal markdown -> HTML for release notes (headers, bullets, bold, code) */
-  function renderMarkdown(md: string): string {
-    return (
-      md
-        // Escape HTML first
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        // Headers
-        .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-        .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-        .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-        // Bold
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-        // Inline code
-        .replace(/`(.+?)`/g, '<code>$1</code>')
-        // Bullet lists
-        .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
-        // Wrap consecutive <li> in <ul>
-        .replace(/(<li>[\s\S]*?<\/li>)(\n(?!<li>)|$)/g, (m, list) => `<ul>${list}</ul>`)
-        // Line breaks (non-block elements)
-        .replace(/\n(?!<[hul])/g, '<br>')
-    );
-  }
 </script>
 
 <ModalWindow {isOpen} onClose={onLater} maxWidth="max-w-lg">
@@ -103,7 +78,7 @@ SPDX-License-Identifier: MPL-2.0
     {#if releaseNotes}
       <div class="release-notes">
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-        {@html renderMarkdown(visibleNotes)}
+        {@html renderReleaseNotes(visibleNotes)}
       </div>
       {#if hasDev}
         <label class="filter-checkbox">
@@ -226,6 +201,12 @@ SPDX-License-Identifier: MPL-2.0
   }
   .release-notes :global(h3) {
     font-size: 0.875rem;
+  }
+
+  /* A new version stands twice as far from the text above it as a section inside one. */
+  .release-notes :global(h1),
+  .release-notes :global(h2) {
+    margin-top: 1.5rem;
   }
 
   .release-notes :global(h1:first-child),
