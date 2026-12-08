@@ -8,6 +8,9 @@ SPDX-License-Identifier: MPL-2.0
   import ModalWindow from './ModalWindow.svelte';
   import { ArrowUpCircle } from '@lucide/svelte';
   import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
+  import { WEBSITE_URLS } from '#lib/config/environment.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
   import { hasDevNotes, renderReleaseNotes, stripDevNotes } from '#lib/utils/releaseNotes.ts';
 
   interface Props {
@@ -26,6 +29,12 @@ SPDX-License-Identifier: MPL-2.0
     busyLabel?: string;
     /** Shown in place of the footnote when the update failed. */
     errorText?: string;
+    /**
+     * Package-manager install (brew/winget/Scoop): the app cannot update itself, so the
+     * modal shows this upgrade command (copyable) and a hint to use the official download
+     * instead of the Update Now button. The notes sit behind a text link.
+     */
+    managedUpgrade?: { command: string | null } | null;
   }
 
   let {
@@ -40,6 +49,7 @@ SPDX-License-Identifier: MPL-2.0
     footnote = '',
     busyLabel = '',
     errorText = '',
+    managedUpgrade = null,
   }: Props = $props();
 
   // "### Developers" changelog sections stay hidden unless the user opts in.
@@ -61,6 +71,22 @@ SPDX-License-Identifier: MPL-2.0
       // Not persisted; the choice still applies until the modal reloads.
     }
   }
+
+  let showNotes = $state(false);
+  let commandCopied = $state(false);
+  let copiedTimeout: ReturnType<typeof setTimeout> | null = null;
+  async function copyCommand() {
+    if (!managedUpgrade?.command) return;
+    try {
+      await navigator.clipboard.writeText(managedUpgrade.command);
+    } catch {
+      return;
+    }
+    commandCopied = true;
+    if (copiedTimeout) clearTimeout(copiedTimeout);
+    copiedTimeout = setTimeout(() => (commandCopied = false), 1500);
+  }
+  let notesVisible = $derived(!managedUpgrade || showNotes);
   let hasDev = $derived(hasDevNotes(releaseNotes));
   let visibleNotes = $derived(showDev ? releaseNotes : stripDevNotes(releaseNotes));
 </script>
@@ -75,7 +101,40 @@ SPDX-License-Identifier: MPL-2.0
       </div>
     </div>
 
-    {#if releaseNotes}
+    {#if managedUpgrade}
+      {#if managedUpgrade.command}
+        <p class="managed-lead">{t('update.managedLead')}</p>
+        <div class="cmd-row">
+          <code class="cmd">{managedUpgrade.command}</code>
+          <button
+            type="button"
+            class="cmd-copy"
+            onclick={copyCommand}
+            title={commandCopied ? t('about.copied') : t('about.copyCommand')}
+            aria-label={t('about.copyCommand')}
+          >
+            <Icon name={commandCopied ? 'check' : 'copy'} size={16} />
+          </button>
+        </div>
+      {/if}
+      <div class="managed-hint" role="note">
+        <span>{t('update.managedHint')}</span>
+        <button type="button" class="text-link" onclick={() => launchUrl(WEBSITE_URLS.download)}>
+          {t('update.managedHintLink')}
+        </button>
+      </div>
+      {#if releaseNotes}
+        <button
+          type="button"
+          class="text-link notes-toggle"
+          onclick={() => (showNotes = !showNotes)}
+        >
+          {showNotes ? t('update.hideReleaseNotes') : t('update.viewReleaseNotes')}
+        </button>
+      {/if}
+    {/if}
+
+    {#if releaseNotes && notesVisible}
       <div class="release-notes">
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         {@html renderReleaseNotes(visibleNotes)}
@@ -99,8 +158,12 @@ SPDX-License-Identifier: MPL-2.0
     {/if}
 
     <div class="update-actions">
-      <button class="later-btn" onclick={onLater}>{t('update.later')}</button>
-      {#if busyLabel}
+      <button class="later-btn" onclick={onLater}>
+        {managedUpgrade ? t('update.close') : t('update.later')}
+      </button>
+      {#if managedUpgrade}
+        <!-- Nothing to install here: the package manager does it. -->
+      {:else if busyLabel}
         <span class="update-busy" role="status">{busyLabel}</span>
       {:else}
         <button class="update-btn" onclick={onUpdate}>
@@ -239,6 +302,83 @@ SPDX-License-Identifier: MPL-2.0
     font-family: monospace;
     font-size: 0.875em;
     color: #7dd3fc;
+  }
+
+  .managed-lead {
+    font-size: 0.8125rem;
+    color: #a1a1aa;
+    margin: 0 0 -0.5rem;
+  }
+
+  .cmd-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(24, 24, 27, 0.6);
+    border: 1px solid rgba(63, 63, 70, 0.5);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  }
+
+  .cmd {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, monospace;
+    font-size: 0.8125rem;
+    color: #7dd3fc;
+    user-select: all;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .cmd-copy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(63, 63, 70, 0.5);
+    border: 1px solid rgba(82, 82, 91, 0.5);
+    border-radius: 0.375rem;
+    padding: 0.375rem;
+    color: #a1a1aa;
+    cursor: pointer;
+  }
+
+  .cmd-copy:hover {
+    background: rgba(82, 82, 91, 0.6);
+    color: #e4e4e7;
+  }
+
+  .managed-hint {
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 0.5rem;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: #a1a1aa;
+    text-wrap: pretty;
+  }
+
+  .text-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: inherit;
+    color: #38bdf8;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .text-link:hover {
+    color: #7dd3fc;
+  }
+
+  .notes-toggle {
+    align-self: flex-start;
+    font-size: 0.75rem;
+    margin-top: -0.5rem;
   }
 
   .update-footnote {

@@ -14,7 +14,7 @@ vi.mock('#lib/utils/managedInstall.ts', () => ({
 }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: () => check() }));
 
-import { checkForUpdates, managedUpgrade } from './updater';
+import { checkForUpdates, managedUpgrade, isUpdateAvailable } from './updater';
 
 const BREW = {
   managed: true,
@@ -55,10 +55,12 @@ describe('checkForUpdates on a package-manager install', () => {
     expect(await checkForUpdates(false)).toBeNull();
   });
 
-  it('stays quiet on the silent startup check', async () => {
+  it('does the same read-only lookup on the silent startup check and flags it available', async () => {
     getManagedInstall.mockResolvedValue(BREW);
+    check.mockResolvedValue({ available: true, version: '1.4.0', body: 'Notes' });
 
-    expect(await checkForUpdates(true)).toBe(false);
-    expect(check).not.toHaveBeenCalled();
+    expect(await checkForUpdates(true)).toBe(true);
+    expect(get(managedUpgrade)?.version).toBe('1.4.0');
+    expect(get(isUpdateAvailable)).toBe(true);
   });
 });

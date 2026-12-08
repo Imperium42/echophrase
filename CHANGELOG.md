@@ -4,6 +4,9 @@ All notable changes to Echophrase will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Homebrew, winget and Scoop installs now get update notices too: when a newer version is out, the update banner shows the exact command to run (with a copy button) and the release notes. The official download from echophrase.com/download updates itself.
+
 ### Fixed
 - Update notes: fixed uneven spacing between versions and their sections.
 

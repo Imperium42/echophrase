@@ -84,6 +84,7 @@ SPDX-License-Identifier: MPL-2.0
     updateVersion,
     updateReleaseNotes,
     resolveUpdatePrompt,
+    managedUpgrade,
     downloadAndInstall,
     updateStatus,
   } from '#lib/stores/updater.ts';
@@ -509,6 +510,7 @@ SPDX-License-Identifier: MPL-2.0
     isOpen={$showUpdateModal}
     version={$updateVersion ?? ''}
     releaseNotes={$updateReleaseNotes ?? ''}
+    managedUpgrade={$managedUpgrade}
     onUpdate={() => downloadAndInstall()}
     onLater={() => resolveUpdatePrompt(false)}
   />

@@ -140,15 +140,21 @@ export async function checkForUpdates(silent = false): Promise<boolean | null> {
   managedUpgrade.set(null);
   if (managed.managed) {
     state.update(s => ({ ...s, status: 'idle' }));
-    // Startup stays quiet. The manual button does a READ-ONLY lookup (nothing is
-    // downloaded or installed) so it never claims "Latest" while a newer build
-    // exists; the user is told the package-manager command instead.
-    if (silent) return false;
+    // READ-ONLY lookup (nothing is downloaded or installed), on startup and on the
+    // manual button alike: the user is told a newer build exists plus the
+    // package-manager command, and the banner/modal show it. It never claims
+    // "Latest" while a newer build exists.
     try {
       const { check } = await import('@tauri-apps/plugin-updater');
       const update = await check();
       if (!update?.available) return false;
       managedUpgrade.set({ version: update.version, command: managed.upgradeCommand });
+      state.update(s => ({
+        ...s,
+        status: 'available',
+        version: update.version,
+        releaseNotes: update.body || translate('update.defaultNotes'),
+      }));
       return true;
     } catch (error) {
       console.error('[Updater] Managed-install check failed:', error);

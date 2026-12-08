@@ -644,6 +644,10 @@
     }
   },
   "update": {
+    "managedLead": "请使用包管理器升级：",
+    "managedHint": "想要免命令、自动更新？请下载官方版本，即可享受无缝的应用内更新。",
+    "managedHintLink": "前往 echophrase.com/download",
+    "hideReleaseNotes": "隐藏版本说明",
     "update": "更新",
     "updateAvailable": "有可用更新",
     "versionLabel": "版本 {version}",

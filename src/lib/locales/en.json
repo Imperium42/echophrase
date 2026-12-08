@@ -644,6 +644,10 @@
     }
   },
   "update": {
+    "managedLead": "Upgrade with your package manager:",
+    "managedHint": "Want updates that just happen, with no commands? Download the official build for seamless in-app updates.",
+    "managedHintLink": "Get it at echophrase.com/download",
+    "hideReleaseNotes": "Hide release notes",
     "update": "Update",
     "updateAvailable": "Update Available",
     "versionLabel": "Version {version}",

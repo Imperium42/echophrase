@@ -382,28 +382,20 @@ export function useAppInit(): AppInit {
     // release shows a meaningless "update available" banner (installing it
     // would overwrite the dev build with the production installer). Manual
     // checks from Settings > About still work in dev.
-    // Also skipped for package-manager installs (Scoop/winget/brew): the
-    // manager owns the installed version, so self-updating would desync it.
+    // Package-manager installs (Scoop/winget/brew) still get the check, but
+    // read-only: checkForUpdates() only reports the new version and the manager's
+    // upgrade command, it never downloads or installs.
     if (!import.meta.env.DEV && typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-      import('#lib/utils/managedInstall.ts')
-        .then(({ isManagedInstall }) => isManagedInstall())
-        .catch(() => false)
-        .then(managed => {
-          if (managed) {
-            console.log('[Updater] Managed install detected; skipping background update check.');
-            return;
-          }
-          return import('#lib/stores/updater.ts')
-            .then(({ initUpdater, checkForUpdates }) => {
-              initUpdater().then(() => {
-                checkForUpdates(true).catch(err => {
-                  console.warn('[Updater] Background check failed:', err);
-                });
-              });
-            })
-            .catch(() => {
-              // Updater not available (e.g., web mode or missing plugin)
+      import('#lib/stores/updater.ts')
+        .then(({ initUpdater, checkForUpdates }) => {
+          initUpdater().then(() => {
+            checkForUpdates(true).catch(err => {
+              console.warn('[Updater] Background check failed:', err);
             });
+          });
+        })
+        .catch(() => {
+          // Updater not available (e.g., web mode or missing plugin)
         });
     }
 
