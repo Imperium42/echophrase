@@ -9,7 +9,7 @@
 Tap or hold a hotkey, speak, and the text lands wherever your cursor is.<br>
 Free, open-source, GPU-accelerated speech-to-text for Windows and Mac. Nothing leaves your machine.
 
-<p align="center"><img src="https://github.com/user-attachments/assets/f9facc89-4a51-4c6c-9ccb-39c0728241e4" width="598" alt="10-second demo: click record, speak, and the transcript appears"></p>
+https://github.com/user-attachments/assets/83d38f31-bd85-476e-9106-469763e6f3db
 
 [**Download**](https://echophrase.com/download) &nbsp;&middot;&nbsp;
 [**Quickstart**](https://docs.echophrase.com/quickstart) &nbsp;&middot;&nbsp;
