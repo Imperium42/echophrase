@@ -42,3 +42,16 @@ Planned work that isn't scheduled yet. Shipped items move to `CHANGELOG.md`.
     elevated window is blocked, so it would break the planned drop-a-file overlay. Say so in the hint.
   - Not viable: a `uiAccess` manifest (needs a signed exe under Program Files; we install
     per-user, and a uiAccess exe outside a secure location refuses to start).
+
+## Optional
+
+- **Publish the audio core to crates.io as `echophrase-audio`.** Not planned; only if someone
+  asks to reuse it. It is `crates/echo-audio` today (sample math, resampling, WAV I/O,
+  `AudioSource`, optional `cpal` capture) and its dependencies are all on crates.io.
+  - Rename the crate from `echo-audio` first (a published name cannot change): the package
+    name, the workspace dependency in the root `Cargo.toml`, `cli/`, `src-tauri/`, every
+    `echo_audio::` import, and the "single source of truth" notes in `CLAUDE.md`.
+  - Add `repository`, `readme`, `keywords` and `categories` to its `Cargo.toml`, plus a short
+    crate README, then run `cargo publish --dry-run`.
+  - Publishing is irreversible (a version can be yanked, never deleted) and adds semver and
+    issue upkeep for a crate built for our own use.
