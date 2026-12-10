@@ -36,6 +36,8 @@ https://github.com/user-attachments/assets/83d38f31-bd85-476e-9106-469763e6f3db
 - **Light.** Built with Tauri and Rust, not a bundled browser: a fraction of an Electron app's size and memory ([benchmarks](BENCHMARKS.md)).
 - **100% free.** FOSS: every feature, no tiers, no trials, no usage limits. Open source under [MPL-2.0](LICENSE).
 
+<p align="center"><img src="https://echophrase.com/images/og/home-open-source.png" width="598" alt="Echophrase: local, open source dictation for Windows and Mac"></p>
+
 ## Install
 
 **[Download the installer](https://echophrase.com/download)** for Windows 11 or macOS 13.3+ (Apple Silicon). The app updates itself.
