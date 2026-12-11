@@ -27,7 +27,7 @@ mic = ["echo-audio/capture"]
 
 [dependencies]
 # Shared audio core: sample math, WAV I/O, AudioSource, live capture.
-echo-audio = { workspace = true }
+echo-audio = { workspace = true, features = ["decode"] }
 clap = { version = "4.5", features = ["derive"] }
 ctrlc = "3.5"
 anyhow = { workspace = true }

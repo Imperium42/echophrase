@@ -111,3 +111,46 @@ fn peak(path: &Path) -> i32 {
         .max()
         .unwrap_or(0)
 }
+
+fn format_fixture(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tests/audio/formats")
+        .join(name)
+}
+
+#[test]
+fn transcodes_compressed_fixtures() {
+    for name in ["test-1-2.mp3", "test-1-2.m4a", "test-1-2.mp4"] {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("out.wav");
+        let input = format_fixture(name);
+        let out = run_transcode(&[
+            input.as_os_str(),
+            std::ffi::OsStr::new("-o"),
+            output.as_os_str(),
+        ]);
+        assert!(
+            out.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let reader = hound::WavReader::open(&output).unwrap();
+        assert_eq!(reader.spec().sample_rate, 16_000);
+        assert!(
+            (31_000..34_000).contains(&reader.len()),
+            "{name}: {} samples",
+            reader.len()
+        );
+    }
+}
+
+#[test]
+fn non_audio_input_gets_plain_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("notes.mp3");
+    std::fs::write(&input, "not audio at all ".repeat(300)).unwrap();
+    let out = run_transcode(&[input.as_os_str()]);
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("MP3 or WAV"), "stderr: {err}");
+}

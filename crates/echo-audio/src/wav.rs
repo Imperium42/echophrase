@@ -5,8 +5,9 @@
 //! WAV I/O via `hound`: read any PCM WAV into the canonical mono-f32 form,
 //! write 16-bit mono WAVs, and encode in-memory WAV bytes for network
 //! providers.
-// TODO: WAV-only today. Broaden to compressed inputs (mp3/m4a/flac/ogg) via
-// `symphonia` so users can transcode arbitrary voice files. See cli/TODO.md.
+//!
+//! Compressed formats (MP3, M4A, FLAC, OGG, MP4...) live in `decode`
+//! (feature `decode`); `AudioSource::File` picks between the two.
 
 use std::io::Cursor;
 use std::path::Path;

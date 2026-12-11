@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-//! `echophrase-cli transcode` - convert an existing WAV file to the canonical
-//! 16 kHz mono format the transcription pipeline expects.
+//! `echophrase-cli transcode` - convert an existing audio file (WAV, MP3, M4A, FLAC, OGG,
+//! MP4...) to the canonical 16 kHz mono format the transcription pipeline expects.
 //!
 //! This is the file-ingest counterpart to `record`: instead of capturing the
-//! microphone, it reads a WAV from disk, downmixes to mono, resamples to 16 kHz,
+//! microphone, it reads an audio file from disk, downmixes to mono, resamples to 16 kHz,
 //! and (by default) peak-normalizes - producing the same shape a live recording
 //! would, so the output drops straight into the desktop app or the MCP server.
 

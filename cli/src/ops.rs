@@ -234,24 +234,26 @@ pub struct TranscodeResult {
     pub normalized: bool,
 }
 
-/// Convert an existing WAV file to 16 kHz mono, optionally peak-normalized.
+/// Convert an existing audio file (WAV, MP3, M4A, FLAC, OGG, MP4...) to 16 kHz mono,
+/// optionally peak-normalized.
 pub fn transcode(
     input: &Path,
     output: Option<PathBuf>,
     normalize: bool,
 ) -> Result<TranscodeResult> {
-    use echo_audio::{NORMALIZE_TARGET_PEAK, sample, wav};
+    use echo_audio::{AudioSource, NORMALIZE_TARGET_PEAK, sample, source, wav};
 
     if !input.exists() {
         bail!("input file not found: {}", input.display());
     }
 
-    let buffer = wav::read_wav(input)?;
-    if buffer.samples.is_empty() {
+    let source_rate = source::file_sample_rate(input).unwrap_or(TARGET_RATE);
+    let resampled = AudioSource::from_path(input)
+        .samples_mono_16k()?
+        .into_owned();
+    if resampled.is_empty() {
         bail!("input file contains no audio samples: {}", input.display());
     }
-    let source_rate = buffer.sample_rate;
-    let resampled = buffer.into_mono_16k();
 
     let samples = if normalize {
         sample::normalize_peak(&resampled, NORMALIZE_TARGET_PEAK)

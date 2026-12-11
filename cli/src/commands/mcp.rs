@@ -64,7 +64,7 @@ struct StopInput {
 /// Input for the `transcode` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 struct TranscodeInput {
-    /// Source WAV file to convert.
+    /// Source audio file to convert (WAV, MP3, M4A, FLAC, OGG, MP4, ...).
     input: PathBuf,
     /// Where to write the 16 kHz mono WAV. Defaults to a sibling of `input`
     /// named `<input>.16k.wav`. An explicit path must end in `.wav` and must
@@ -132,9 +132,9 @@ impl McpServer {
         ops::status().map(Json).map_err(to_mcp_error)
     }
 
-    /// Convert an existing WAV file to the canonical 16 kHz mono format.
+    /// Convert an existing audio file to the canonical 16 kHz mono WAV format.
     #[tool(
-        description = "Convert an existing WAV file to 16 kHz mono (downmix + resample + optional peak-normalize)."
+        description = "Convert an existing audio file (WAV, MP3, M4A, FLAC, OGG, MP4 audio track; not Opus/WMA) to a 16 kHz mono WAV (downmix + resample + optional peak-normalize)."
     )]
     async fn transcode(
         &self,

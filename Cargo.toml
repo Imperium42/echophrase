@@ -21,6 +21,7 @@ hound = "3.5.1"
 cpal = "0.18.1"
 anyhow = "1"
 thiserror = "2.0"
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "alac", "flac", "mp3", "pcm", "adpcm", "vorbis", "isomp4", "mkv", "ogg", "wav", "aiff", "caf", "opt-simd"] }
 
 # Workspace-level release profile (member [profile.*] sections are ignored in a
 # workspace). These are the desktop app's shipping settings; they also serve the

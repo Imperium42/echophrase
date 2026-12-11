@@ -5,6 +5,7 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- The command-line `transcode` tool (and its MCP tool) now reads MP3, M4A, FLAC, OGG, MP4 and other common audio and video files, not just WAV.
 - Choose how many recent transcripts the history keeps (1-10), or turn it off: Settings > Customize > Transcript History.
 
 ### Fixed

@@ -6,6 +6,12 @@
 |------|------|---------|---------|
 | `test-1-2.wav` | 16 kHz, mono, 16-bit, ~2s, quiet (peak ~0.055) | A voice saying "Test one, two." | `test_transcribe_audio_file` (commands/transcription.rs), `transcription/tests.rs`, `minimal_test.rs` |
 | `mandarin-sample.wav` *(local-only, not committed)* | 16 kHz, mono, 16-bit, ~4s | Any Mandarin sentence (e.g. TTS: 我想要一杯咖啡，谢谢。) | `qwen3_asr` `e2e_mandarin_fixture_s2t` (skips when absent). Generate: `edge-tts --voice zh-CN-XiaoxiaoNeural --text ... --write-media out.mp3` then `ffmpeg -i out.mp3 -ar 16000 -ac 1 -sample_fmt s16 mandarin-sample.wav` |
+| `formats/test-1-2.{mp3,m4a,flac,ogg,mp4}` | ~2s each, derived from `test-1-2.wav` (FLAC is 8 kHz to stay small; MP4 has a black video track) | Same "Test one, two." in each container | `echo-audio` `decode::tests`, `cli/tests/transcode.rs` |
+| `formats/truncated.mp3` | First 40% of `test-1-2.mp3` | Must decode partially, not error | `decode::tests::truncated_file_keeps_what_decoded` |
+
+Regenerate the `formats/` files with `tests/audio/regen-formats.sh` (needs local
+ffmpeg; outputs are committed because CI has none). Keep each under ~20 KB. Stereo /
+44.1 kHz WAV coverage is built in-test with `hound`, not a fixture.
 
 `test-1-2.wav` is the maintainer's (Dylan Hunt's) own voice, recorded for this
 project and published with their consent under the repo license.
