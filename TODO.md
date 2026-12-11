@@ -13,14 +13,11 @@ Planned work that isn't scheduled yet. Shipped items move to `CHANGELOG.md`.
     normalization and spoken "question mark" / "exclamation mark" are English-only today).
   - Say which models support it in the UI and the docs.
 
-- **Always-on-top recording overlay.** A small indicator that floats above all apps
-  while recording, so you can see it's listening without switching windows.
-  - Research the permissions first, per platform: macOS (floating panel across Spaces and
-    over full-screen apps; does it need Accessibility or Screen Recording?), Windows
-    (topmost window over full-screen/exclusive apps and elevated windows), Linux/Wayland
-    (compositors may refuse always-on-top).
-  - Must not steal focus, or paste-at-cursor lands in the overlay instead of the target app.
-  - Click-through so it never blocks what's under it.
+- **Recording overlay: macOS and Linux polish.** The pill ships (`src-tauri/src/overlay/`),
+  verified on Windows and macOS (non-activating NSPanel there).
+  - macOS: consider the native HUD vibrancy material behind the pill.
+  - Linux/Wayland: compositors may ignore positioning and always-on-top; decide whether to
+    default it off there.
 
 - **Drop-a-file overlay (file to text).** A small floating drop zone plus a file picker: drop
   an audio file, get the transcript (copy / paste / save, same output modes as recording).
@@ -45,3 +42,16 @@ Planned work that isn't scheduled yet. Shipped items move to `CHANGELOG.md`.
     elevated window is blocked, so it would break the planned drop-a-file overlay. Say so in the hint.
   - Not viable: a `uiAccess` manifest (needs a signed exe under Program Files; we install
     per-user, and a uiAccess exe outside a secure location refuses to start).
+
+## Optional
+
+- **Publish the audio core to crates.io as `echophrase-audio`.** Not planned; only if someone
+  asks to reuse it. It is `crates/echo-audio` today (sample math, resampling, WAV I/O,
+  `AudioSource`, optional `cpal` capture) and its dependencies are all on crates.io.
+  - Rename the crate from `echo-audio` first (a published name cannot change): the package
+    name, the workspace dependency in the root `Cargo.toml`, `cli/`, `src-tauri/`, every
+    `echo_audio::` import, and the "single source of truth" notes in `CLAUDE.md`.
+  - Add `repository`, `readme`, `keywords` and `categories` to its `Cargo.toml`, plus a short
+    crate README, then run `cargo publish --dry-run`.
+  - Publishing is irreversible (a version can be yanked, never deleted) and adds semver and
+    issue upkeep for a crate built for our own use.

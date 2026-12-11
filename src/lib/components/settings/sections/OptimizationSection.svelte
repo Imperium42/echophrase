@@ -16,7 +16,7 @@ SPDX-License-Identifier: MPL-2.0
 
   import { SettingsSection, SettingToggle, SettingNumberInput } from '../primitives';
   import { getSettingsContext } from '../context';
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   const { settings, updateSetting } = getSettingsContext();
 

@@ -7,27 +7,29 @@ SPDX-License-Identifier: MPL-2.0
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
-  import { useHotkeys } from '$lib/composables/useHotkeys';
+  import { useHotkeys } from '#lib/composables/useHotkeys.ts';
   /**
    * Hotkeys Section
    *
    * Global hotkey configuration for toggle recording.
    */
 
-  import { SettingsSection } from '../primitives';
+  import { SettingsSection, SettingToggle } from '../primitives';
   import { getSettingsContext } from '../context';
-  import { hotkeyStore } from '$lib/stores/hotkeys';
-  import { lastError as hotkeyRegisterError } from '$lib/services/keyboardService';
-  import { hotkeyAliases, HOTKEY_ALIAS_MAX_LEN } from '$lib/stores/hotkeyAliases';
-  import { platformCache } from '$lib/stores/platformCache';
-  import { formatHotkey, formatKeyToken } from '$lib/utils/hotkeyFormatter';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { hotkeyStore } from '#lib/stores/hotkeys.ts';
+  import { lastError as hotkeyRegisterError } from '#lib/services/keyboardService.ts';
+  import { hotkeyAliases, HOTKEY_ALIAS_MAX_LEN } from '#lib/stores/hotkeyAliases.ts';
+  import { platformCache } from '#lib/stores/platformCache.ts';
+  import { formatHotkey, formatKeyToken } from '#lib/utils/hotkeyFormatter.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
-  const { settings } = getSettingsContext();
+  const { settings, updateSetting } = getSettingsContext();
 
   let isEditingAliases = $state(false);
   const isWSL = platformCache.isWsl;
+  // Global Esc cancel is not registered on Linux (dynamic shortcuts are unreliable there).
+  const supportsGlobalCancel = !platformCache.os.toLowerCase().includes('linux');
 
   /**
    * Aliasable tokens = the non-modifier keys of the current binding. Modifiers
@@ -166,6 +168,14 @@ SPDX-License-Identifier: MPL-2.0
         <Icon name="warning" size={14} class="inline align-text-bottom" />
         {t('hotkeys.registerFailed')}
       </p>
+    {/if}
+    {#if supportsGlobalCancel}
+      <SettingToggle
+        label={t('hotkeys.cancelEsc')}
+        hint={t('hotkeys.cancelEscHint')}
+        checked={$settings?.hotkey_cancel_enabled ?? true}
+        onchange={v => updateSetting('hotkey_cancel_enabled', v)}
+      />
     {/if}
     {#if isEditingAliases && !$isRecordingHotkey}
       <div class="alias-editor">

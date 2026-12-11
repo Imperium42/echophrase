@@ -9,14 +9,20 @@ SPDX-License-Identifier: MPL-2.0
    * Minimal options modal for the scripted marketing demo (DebugPanel > Demo).
    * Dev-only: only reachable from the dev-only DebugPanel.
    */
-  import { demoModalOpen } from '$lib/stores/demo';
+  import { getVersion } from '@tauri-apps/api/app';
+  import { demoModalOpen } from '#lib/stores/demo.ts';
   import {
     loadDemoOptions,
     startDemoWithReload,
     type DemoOptions,
-  } from '$lib/services/demoService';
+  } from '#lib/services/demoService.ts';
 
   let options: DemoOptions = $state(loadDemoOptions());
+  /** The app's real version, shown as the version field's placeholder. */
+  let currentVersion = $state('');
+  getVersion()
+    .then(v => (currentVersion = v.replace(/-.*$/, '')))
+    .catch(() => {});
 
   // Re-read the remembered options every time the modal opens.
   $effect(() => {
@@ -96,6 +102,21 @@ SPDX-License-Identifier: MPL-2.0
             type="text"
             maxlength="500"
             bind:value={options.transcriptionText}
+            class="w-full rounded border border-zinc-500 bg-zinc-800 px-2 py-1.5 text-sm text-white"
+          />
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm text-zinc-100">
+          <span>
+            Version label
+            <span class="block text-xs text-zinc-400"
+              >shown in the corner; leave empty for the current version</span
+            >
+          </span>
+          <input
+            type="text"
+            maxlength="40"
+            placeholder={currentVersion ? `${currentVersion} (current)` : 'current version'}
+            bind:value={options.versionLabel}
             class="w-full rounded border border-zinc-500 bg-zinc-800 px-2 py-1.5 text-sm text-white"
           />
         </label>

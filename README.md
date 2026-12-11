@@ -6,67 +6,46 @@
 
 ### Just speak. It's already typed.
 
-Free, open-source, GPU-accelerated speech-to-text for your desktop. Nothing leaves your machine.<br>
-Tap or hold a hotkey, speak, and the text lands wherever your cursor is.
+Tap or hold a hotkey, speak, and the text lands wherever your cursor is.<br>
+Free, open-source, GPU-accelerated speech-to-text for Windows and Mac. Nothing leaves your machine.
+
+https://github.com/user-attachments/assets/83d38f31-bd85-476e-9106-469763e6f3db
+
+[**Download**](https://echophrase.com/download) &nbsp;&middot;&nbsp;
+[**Quickstart**](https://docs.echophrase.com/quickstart) &nbsp;&middot;&nbsp;
+[**Docs**](https://docs.echophrase.com) &nbsp;&middot;&nbsp;
+[**Discord**](https://discord.com/invite/Er6NUcx)
 
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-brightgreen?style=for-the-badge)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/imperium42/echophrase-releases?include_prereleases&label=release&color=22d3ee&style=for-the-badge)](https://github.com/imperium42/echophrase-releases/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/imperium42/echophrase-releases/total?color=a855f7&style=for-the-badge)](https://github.com/imperium42/echophrase-releases/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/Imperium42/echophrase/ci.yml?branch=main&label=CI&style=for-the-badge)](https://github.com/Imperium42/echophrase/actions/workflows/ci.yml)
 
 [![Windows](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)](#install)
-[![macOS](https://img.shields.io/badge/macOS-13.3%2B%20Apple%20Silicon-000000?logo=apple&logoColor=white)](#install)
+[![macOS](https://img.shields.io/badge/macOS-13.3%2B%20Silicon-000000?logo=apple&logoColor=white)](#install)
 [![Linux](https://img.shields.io/badge/Linux-build%20from%20src-FCC624?logo=linux&logoColor=black)](#build-from-source)
-[![Built with Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://v2.tauri.app)
-[![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=black)](https://www.rust-lang.org)
-[![Svelte 5](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](https://svelte.dev)
-
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.com/invite/Er6NUcx)
-[![AlternativeTo](https://img.shields.io/badge/AlternativeTo-listed-0289D5?logo=alternativeto&logoColor=white)](https://alternativeto.net/software/echophrase/about/)
-
-[**Download**](https://echophrase.com/download) &nbsp;&middot;&nbsp;
-[**Docs**](https://docs.echophrase.com) &nbsp;&middot;&nbsp;
-[**Quickstart**](https://docs.echophrase.com/quickstart) &nbsp;&middot;&nbsp;
-[**Report a bug**](https://github.com/Imperium42/echophrase/issues/new/choose) &nbsp;&middot;&nbsp;
-[**Sponsor**](https://github.com/sponsors/imperium42)
-
-<a href="https://github.com/sponsors/imperium42"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-GitHub%20Sponsors-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Buy me a coffee via GitHub Sponsors"></a>
 
 </div>
 
 ---
 
-[echophrase-demo.webm](https://github.com/user-attachments/assets/0724dfa7-0117-4311-9645-059953de3d88)
-
 ## Why Echophrase
 
-| | |
-|---|---|
-| **It just works** | Install, press the hotkey, talk. No CUDA, no Python, no driver or toolkit installs, no model wrangling: the GPU runtime ships inside the app and models download themselves. No compatibility hell, unlike most local speech-to-text setups. |
-| **Private by design** | Audio is captured in memory and transcribed on your device. No account, no cloud, no upload. No telemetry and no analytics: the only network traffic is model downloads (Hugging Face) and update checks (CrabNebula). |
-| **Fast** | GPU inference via ONNX Runtime (DirectML on Windows, CoreML on Apple Silicon). Transcripts in well under real time. |
-| **Light** | Tauri + Rust, not a bundled browser. A fraction of an Electron app's size and memory. See [BENCHMARKS.md](BENCHMARKS.md). |
-| **Free, for real** | Every feature, no tiers, no trials, no limits. [MPL-2.0](LICENSE) licensed. |
+- **It just works.** Install, press the hotkey, talk. GPU-accelerated without the compatibility hell: the GPU runtime ships inside the app and models download themselves. No CUDA, no Python, no driver installs.
+- **Private by design.** Your voice is transcribed on your device and never leaves it. No account, no cloud, no telemetry. The only network traffic is model downloads and update checks.
+- **Fast.** Up to 2.5x faster than Handy on short dictations; the gap shrinks as dictations get longer and is about level by 30s. Measured from letting go of the hotkey to pasted text ([numbers](#speed)).
+- **Light.** Built with Tauri and Rust, not a bundled browser: a fraction of an Electron app's size and memory ([benchmarks](BENCHMARKS.md)).
+- **100% free.** FOSS: every feature, no tiers, no trials, no usage limits. Open source under [MPL-2.0](LICENSE).
 
-Speaking runs at ~150 words per minute; typing at ~40. Echophrase is built for long prompts to AI
-assistants, docs, messages and anything else you would rather say than type.
-
-## Features
-
-- **Global hotkeys** - push to talk (tap or hold) or toggle, from any app
-- **Paste at cursor** or copy to clipboard, with optional clipboard restore after pasting
-- **Open mic** - hands-free dictation with voice activity detection (Silero VAD)
-- **Local speech models** - auto-downloaded on first use, integrity-checked, [25+ languages](#models)
-- **Grammar cleanup** - optional on-device T5 pass after transcription
-- **Bring your own model** - load any compatible ONNX speech model ([docs](https://docs.echophrase.com/features/custom-models))
-- **CLI and MCP server** - script it, or let AI agents record and transcribe ([CLI](https://docs.echophrase.com/cli), [MCP](https://docs.echophrase.com/mcp-server))
-- **JSON output with timestamps** and compute-type selection
-- **Localized** in English and Chinese (Simplified and Traditional) for now; more languages welcome
+<p align="center"><img src="https://echophrase.com/images/og/home-open-source.png" width="598" alt="Echophrase: local, open source dictation for Windows and Mac"></p>
 
 ## Install
 
+**[Download the installer](https://echophrase.com/download)** for Windows 11 or macOS 13.3+ (Apple Silicon). The app updates itself.
+
+Prefer a package manager?
+
 ```bash
-# macOS (Apple Silicon)
+# macOS (Homebrew)
 brew install --cask imperium42/tap/echophrase
 
 # Windows (winget)
@@ -77,13 +56,11 @@ scoop bucket add echophrase https://github.com/imperium42/scoop-bucket
 scoop install echophrase
 ```
 
-Or grab the installer from [echophrase.com/download](https://echophrase.com/download). The app updates itself.
-
 | Platform | Status | GPU |
 |---|---|---|
-| **Windows 11** | Official, signed builds. Windows 10 should work but is not officially supported. | DirectML (any DirectX 12 GPU), bundled |
+| **Windows 11** | Official, signed builds. Windows 10 should work but is not tested or officially supported. | DirectML (any DirectX 12 GPU), bundled |
 | **macOS 13.3+ (Silicon)** | Official, signed and notarized builds. Intel Macs are not supported ([MAC.md](MAC.md)). | CoreML / Metal |
-| **Linux** | Community-supported: [build from src](#build-from-source). No official binaries; PRs welcome. | CPU only today |
+| **Linux** | Community-supported: [build from source](#build-from-source). No official binaries; PRs welcome. | CPU only today |
 
 <details>
 <summary><b>Why not the Mac App Store?</b></summary>
@@ -93,31 +70,65 @@ App Store apps must run in Apple's sandbox, and sandboxed apps can't send the sy
 Echophrase ships outside the store, signed with a Developer ID and notarized by Apple.
 </details>
 
+## Speed
+
+Speaking runs at ~150 words per minute; typing at ~40. Echophrase is at its fastest on quick
+dictations under 30s: prompts to AI assistants, messages, notes.
+
+Time from letting go of the hotkey to text appearing (median, Windows 11, RTX 5080):
+
+| Dictation length | Echophrase | Handy | Result |
+|---|---:|---:|---:|
+| 4.4s | 94-110ms | 210-238ms | 1.9x-2.5x faster |
+| 13.4s | 115-146ms | 206-213ms | 1.5x-1.8x faster |
+| 28.5s | 195-261ms | 203-215ms | about level |
+
+<details>
+<summary><b>How this was measured</b></summary>
+
+Early numbers: medians of two sessions, 3-4 runs per clip, each app on the model it was set to
+(Echophrase: Parakeet TDT 0.6B v3 on DirectML; Handy 0.10.2: Parakeet Unified English 0.6B Q8).
+Method, per-stage numbers and how to reproduce:
+[BENCHMARKS.md](BENCHMARKS.md#release-to-text-latency-2026-12-01).
+</details>
+
+## Features
+
+- **Global hotkey** - tap to start and stop, or hold while you talk, from any app
+- **Paste at cursor** or copy to clipboard, with optional clipboard restore after pasting
+- **Open mic** - hands-free dictation that detects when you speak
+- **Local speech models** - auto-downloaded on first use, integrity-checked, [25+ languages](#models)
+- **Grammar cleanup** - optional, on-device, after transcription
+- **Bring your own model** - load any compatible ONNX speech model ([docs](https://docs.echophrase.com/features/custom-models))
+- **CLI and MCP server** - script it, or let AI agents record and transcribe ([CLI](https://docs.echophrase.com/cli), [MCP](https://docs.echophrase.com/mcp-server))
+- **JSON output** with timestamps and custom metadata
+- **App interface** in English and Chinese (Simplified and Traditional); more translations welcome
+
 ## Models
 
-Models download from Hugging Face on first use into `~/.cache/huggingface/hub/`. They are not part
-of this repository, and each keeps its own license:
+Models download themselves from Hugging Face on first use (into `~/.cache/huggingface/hub/`).
+Each keeps its own license:
 
 | Model | Use | Size | Languages | License |
 |-------|-----|------|-----------|---------|
-| [NVIDIA Parakeet-TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) ([ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx)) | Speech-to-text (default) | 2.5 GB | 25 European | CC-BY-4.0 |
-| [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) ([ONNX](https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx)) | Speech-to-text | 2.0 GB | 52, incl. Chinese | Apache-2.0 |
-| [NVIDIA Parakeet Realtime EOU 120M](https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1) ([ONNX](https://huggingface.co/altunenes/parakeet-rs)) | Speech-to-text ("Parakeet Lite") | 0.5 GB | English | NVIDIA Open Model License |
-| [T5-efficient-mini grammar correction](https://huggingface.co/visheratin/t5-efficient-mini-grammar-correction) | Grammar cleanup | 60 MB | English | MIT |
-| [Silero VAD v5](https://github.com/snakers4/silero-vad) | Voice activity detection (bundled) | 2 MB | any | MIT |
+| [NVIDIA Parakeet-TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) ([ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx)) | Speech-to-text (default) | 2.6GB | 25 European | CC-BY-4.0 |
+| [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) ([ONNX](https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx)) | Speech-to-text | 2.0GB | 52, incl. Chinese | Apache-2.0 |
+| [NVIDIA Parakeet Realtime EOU 120M](https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1) ([ONNX](https://huggingface.co/altunenes/parakeet-rs)) | Speech-to-text (Parakeet Lite) | 0.5GB | English | NVIDIA Open Model License |
+| [T5-efficient-mini grammar correction](https://huggingface.co/visheratin/t5-efficient-mini-grammar-correction) | Grammar cleanup | 60MB | English | MIT |
+| [Silero VAD v5](https://github.com/snakers4/silero-vad) | Voice activity detection (bundled) | 2MB | any | MIT |
 
 **Bring your own model** ![Alpha](https://img.shields.io/badge/alpha-f59e0b?style=flat-square): you can also import your own ONNX speech-to-text model in
 Settings > Custom ONNX Models. See [Custom Models](https://docs.echophrase.com/features/custom-models).
 
 ## Privacy
 
-Your voice and your transcripts never leave your device. No telemetry and no analytics. The only
+Your voice and your transcripts never leave your device. No account, no telemetry, no analytics. The only
 network traffic is model downloads (Hugging Face) and update checks (CrabNebula). Details in
 [TELEMETRY.md](TELEMETRY.md).
 
 ## Build from source
 
-**Prerequisites:** [Rust](https://rustup.rs) (stable, 1.88+), [Bun](https://bun.sh), and the
+**Prerequisites:** [Rust](https://rustup.rs) (stable, 1.94+), [Bun](https://bun.sh), and the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
 [Node.js](https://nodejs.org) is also needed to run the frontend tests (vitest runs on Node).
 
@@ -127,6 +138,9 @@ cd echophrase
 bun install
 bun run tauri:dev        # auto-detects your platform
 ```
+
+<details>
+<summary><b>Platform setup, builds and checks</b></summary>
 
 The first `tauri:dev` (or `tauri:build`) downloads the pinned, hash-verified ONNX Runtime the
 releases ship. On Windows it lands in `src-tauri/resources/ort/directml/` (no config needed); on
@@ -185,10 +199,10 @@ cargo test --workspace --no-default-features
 taken, set `DEV_PORT` in your gitignored `env.yaml` instead of editing tracked files.
 </details>
 
-## Troubleshooting
+</details>
 
 <details>
-<summary><b>Common fixes</b></summary>
+<summary><b>Linux and dev troubleshooting</b></summary>
 
 - **System tray icon missing (Ubuntu/GNOME):** `sudo apt install gnome-shell-extension-appindicator && gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com`
 - **`gobject-2.0` / `pango` not found:** install the [Linux system packages](#build-from-source).
@@ -202,16 +216,16 @@ More in the [troubleshooting docs](https://docs.echophrase.com/troubleshooting/c
 
 Bugs and ideas go in [issues](https://github.com/Imperium42/echophrase/issues). Read
 [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR, and [SECURITY.md](SECURITY.md) to report a
-vulnerability privately. Architecture notes for contributors (and AI coding agents) are in
+vulnerability privately. Architecture notes (for contributors and AI coding agents) are in
 [CLAUDE.md](CLAUDE.md); workarounds for upstream bugs are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 Questions, ideas or just want to chat? Join us on [Discord](https://discord.com/invite/Er6NUcx).
 
 ## Support the project
 
-Echophrase is free, with no ads, no upsells, no telemetry and no paid tier.
+Echophrase is free: no ads, no upsells, no paid tier.
 
-If you found this app useful, consider [contracting me](https://imperium42.com) - or buy me a coffee:
+If Echophrase saves you time, a star helps others find it. You can also [hire me](https://imperium42.com) or buy me a coffee:
 
 <a href="https://github.com/sponsors/imperium42"><img src="https://img.shields.io/badge/Sponsor%20on%20GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 

@@ -15,13 +15,13 @@ SPDX-License-Identifier: MPL-2.0
    */
 
   import { SettingsSection, SettingToggle } from '../primitives';
-  import { Icon } from '$lib/icons';
+  import { Icon } from '#lib/icons/index.ts';
   import { getSettingsContext } from '../context';
-  import { setMcpServerEnabled } from '$lib/composables/useTauriSettings';
-  import { useCopyFeedback } from '$lib/composables/useCopyFeedback';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { docsUrl } from '$lib/utils/docsUrl';
-  import { t } from '$lib/locales';
+  import { setMcpServerEnabled } from '#lib/composables/useTauriSettings.ts';
+  import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { docsUrl } from '#lib/utils/docsUrl.ts';
+  import { t } from '#lib/locales/index.ts';
   import { MCP_SETUP_PROMPT } from './mcpSetupPrompt';
 
   const { settings } = getSettingsContext();

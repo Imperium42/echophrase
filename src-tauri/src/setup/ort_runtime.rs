@@ -150,6 +150,43 @@ pub fn select_ort_runtime() {
     // by CI or the dev's ensure-ort.mjs script. Nothing to select dynamically.
 }
 
+/// The one ONNX Runtime environment of the process (ort allows exactly one).
+/// Holds a strong handle for the life of the app: ort only keeps a weak one, so
+/// dropping the last clone would tear the environment down under live sessions.
+static ORT_ENVIRONMENT: std::sync::OnceLock<Result<ort::environment::Environment, String>> =
+    std::sync::OnceLock::new();
+
+/// The shared ONNX Runtime environment. Every session in the app is created in
+/// it: our own (`Session::builder(&env)`) and parakeet-rs's
+/// (`ExecutionConfig::with_environment(env)`). Never call `ort::init()` anywhere
+/// else; a second environment is an error.
+///
+/// Built on first use, after `select_ort_runtime` has set `ORT_DYLIB_PATH`. A
+/// failure (missing or incompatible runtime library) is cached and returned to
+/// every caller, and marks ONNX Runtime unavailable.
+pub fn ort_environment() -> anyhow::Result<ort::environment::Environment> {
+    ORT_ENVIRONMENT
+        .get_or_init(|| {
+            // ort panics (not errors) when the runtime library cannot be loaded.
+            match std::panic::catch_unwind(|| ort::init().with_name("echophrase").build()) {
+                Ok(Ok(environment)) => Ok(environment),
+                Ok(Err(e)) => Err(e.to_string()),
+                Err(panic) => {
+                    let message = panic
+                        .downcast_ref::<String>()
+                        .cloned()
+                        .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
+                        .unwrap_or_else(|| "unknown panic".to_string());
+                    crate::ONNX_RUNTIME_AVAILABLE
+                        .store(false, std::sync::atomic::Ordering::Relaxed);
+                    Err(message)
+                }
+            }
+        })
+        .clone()
+        .map_err(|e| anyhow::anyhow!("Failed to create the ONNX Runtime environment: {e}"))
+}
+
 /// Preload ORT execution provider DLLs from the same directory as onnxruntime.dll.
 pub fn preload_ort_providers() {
     // Use eprintln! because tauri_plugin_log isn't initialized yet this early in run().

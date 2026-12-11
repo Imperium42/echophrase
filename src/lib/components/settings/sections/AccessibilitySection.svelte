@@ -16,11 +16,11 @@ SPDX-License-Identifier: MPL-2.0
   import { SettingsSection, SettingToggle, SettingSlider } from '../primitives';
   import SettingRow from '../primitives/SettingRow.svelte';
   import { getSettingsContext } from '../context';
-  import { uiScaleEffective, UI_SCALE_MIN, UI_SCALE_MAX } from '$lib/composables/useUiScale';
-  import { resetWindowSize } from '$lib/utils/windowSize';
+  import { uiScaleEffective, UI_SCALE_MIN, UI_SCALE_MAX } from '#lib/composables/useUiScale.ts';
+  import { resetWindowSize } from '#lib/utils/windowSize.ts';
   import { get } from 'svelte/store';
   import { tick } from 'svelte';
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   const { settings, updateSetting } = getSettingsContext();
 

@@ -5,10 +5,10 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { useFadeOnIdle } from '$lib/composables/useFadeOnIdle';
+  import { useFadeOnIdle } from '#lib/composables/useFadeOnIdle.ts';
   import { onMount, onDestroy } from 'svelte';
-  import { Icon } from '$lib/icons';
-  import { t } from '$lib/locales';
+  import { Icon } from '#lib/icons/index.ts';
+  import { t } from '#lib/locales/index.ts';
 
   /**
    * Top-right settings gear. Fades after a few idle seconds, like the other

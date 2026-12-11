@@ -16,10 +16,10 @@
  */
 
 import { writable, type Readable, type Writable } from 'svelte/store';
-import { modelStore } from '$lib/stores/modelStore';
-import { transformModelStore } from '$lib/stores/transformModelStore';
-import { getModelById, type ModelCategory } from '$lib/types/models';
-import { translate } from '$lib/locales';
+import { modelStore } from '#lib/stores/modelStore.ts';
+import { transformModelStore } from '#lib/stores/transformModelStore.ts';
+import { getModelById, type ModelCategory } from '#lib/types/models.ts';
+import { translate } from '#lib/locales/index.ts';
 import type { listen as tauriListen } from '@tauri-apps/api/event';
 
 type TauriListen = typeof tauriListen;

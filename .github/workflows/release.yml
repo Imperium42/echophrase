@@ -4,9 +4,11 @@
 # Triggered on v* tag pushes (see `on:` below).
 #
 # Channel model (since 2026-08):
-#   - The tag suffix (-beta/-alpha vs none) controls the BUILD FLAVOR only:
-#     vite mode staging vs production, devtools features,
-#     winget --prerelease.
+#   - NO BETA TAGS (since 2026-12). The app is in production: every release is a
+#     plain vX.Y.Z tag and builds the production flavor. A -beta/-alpha tag (or a
+#     manual run asking for the beta flavor) is rejected in "Determine channel".
+#     The `channel == 'beta'` branches further down are unreachable leftovers of
+#     the old staging flavor (staging vite mode, devtools, winget --prerelease).
 #   - ALL releases publish to the CrabNebula DEFAULT channel (no --channel
 #     flag). The public releases page ONLY lists the default channel - named
 #     channels (including one literally called "stable") are invisible to it,
@@ -22,6 +24,9 @@
 #   - CN_API_KEY: CrabNebula Cloud API key
 #   - TAURI_SIGNING_PRIVATE_KEY: Tauri signing key (~/.tauri/echophrase.key contents)
 #   - TAURI_SIGNING_PRIVATE_KEY_PASSWORD: Signing key password
+#
+# Optional (one-line release announcement in the #echophrase Discord channel):
+#   - DISCORD_WEBHOOK_URL: channel webhook URL (unset = step skipped)
 #
 # Optional (Azure Trusted Signing for Windows code signing - eliminates SmartScreen):
 #   - AZURE_TENANT_ID: Imperium42 Entra tenant ID
@@ -63,7 +68,7 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'  # Triggers on version tags (v0.8.1, v0.8.1-beta.1, etc.)
+      - 'v*'  # Triggers on version tags (v1.3.0). Pre-release suffixes are rejected below.
   workflow_dispatch:
     inputs:
       channel:
@@ -72,7 +77,6 @@ on:
         type: choice
         options:
           - auto
-          - beta
           - stable
         default: auto
 
@@ -129,7 +133,7 @@ jobs:
             awk '
               /^## \[/ { found=1 }
               found { print }
-            ' CHANGELOG.md > notes.md
+            ' CHANGELOG.md | grep -v '^<!-- discord:' > notes.md || true
           fi
           if [ ! -s notes.md ]; then
             echo "- Bug fixes and improvements." > notes.md
@@ -153,17 +157,18 @@ jobs:
           INPUT_CHANNEL: ${{ github.event.inputs.channel }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          # `channel` = build flavor only (beta vs stable UX/config differences).
-          if [ "$INPUT_CHANNEL" != "auto" ] && [ -n "$INPUT_CHANNEL" ]; then
-            case "$INPUT_CHANNEL" in beta|stable) ;; *) echo "::error::channel must be beta, stable or auto"; exit 1 ;; esac
-            echo "channel=$INPUT_CHANNEL" >> "$GITHUB_OUTPUT"
-          elif [[ "$REF_NAME" == *"-beta"* ]] || [[ "$REF_NAME" == *"-alpha"* ]]; then
-            # Tags like v0.8.1-beta.1 build the beta flavor
-            echo "channel=beta" >> $GITHUB_OUTPUT
-          else
-            # Tags like v0.8.1 build the stable flavor
-            echo "channel=stable" >> $GITHUB_OUTPUT
+          # `channel` = build flavor. Only the production ("stable") flavor exists now:
+          # beta/alpha releases were retired (2026-12), so they fail here before
+          # anything is drafted or built.
+          if [[ "$REF_NAME" == *"-beta"* ]] || [[ "$REF_NAME" == *"-alpha"* ]] || [[ "$REF_NAME" == *"-rc"* ]]; then
+            echo "::error::Pre-release tags are not supported ($REF_NAME). Tag a plain vX.Y.Z release."
+            exit 1
           fi
+          if [ "$INPUT_CHANNEL" != "auto" ] && [ -n "$INPUT_CHANNEL" ] && [ "$INPUT_CHANNEL" != "stable" ]; then
+            echo "::error::channel must be stable or auto"
+            exit 1
+          fi
+          echo "channel=stable" >> "$GITHUB_OUTPUT"
 
       - name: Create draft release
         id: create_release
@@ -208,9 +213,8 @@ jobs:
           # there), exits 101, and aborts the whole job under `set -e`.
           cache-workspaces: "src-tauri -> target"
 
-      # Set up MSVC environment so native crates find cl.exe
-      - name: Setup MSVC
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      # No MSVC environment step: rustc and the cc crate locate cl.exe and link.exe
+      # themselves, as the Windows job in ci.yml has always relied on.
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -271,6 +275,8 @@ jobs:
         run: |
           bunx --bun vite build --mode ${{ needs.draft.outputs.channel == 'beta' && 'staging' || 'production' }}
           if ($LASTEXITCODE -ne 0) { throw "vite build failed" }
+          # vite can exit 0 without writing the site (seen with SvelteKit 3 on Bun 1.2).
+          if (-not (Test-Path static/_app/version.json)) { throw "vite build wrote no output (static/_app missing)" }
           $extra = @()
           if ('${{ needs.draft.outputs.channel }}' -eq 'beta') { $extra += @('--features', 'devtools') }
           if ('${{ steps.tsign_check.outputs.available }}' -eq 'true') { $extra += @('--config', "$env:RUNNER_TEMP\sign-config.json") }
@@ -392,6 +398,8 @@ jobs:
           fi
 
           REPO="imperium42/echophrase-releases"
+          # Real file, not <(...): process substitution breaks gh.exe on the Windows runner (v1.2.0).
+          bash scripts/changelog-section.sh > release-notes.md
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists on ${REPO}; uploading asset (clobber)."
             gh release upload "$TAG" "$ASSET_NAME" --repo "$REPO" --clobber
@@ -399,7 +407,7 @@ jobs:
             gh release create "$TAG" "$ASSET_NAME" \
               --repo "$REPO" \
               --title "Echophrase ${VERSION}" \
-              --notes "Echophrase ${VERSION} (Windows x64, signed NSIS installer). See https://echophrase.com for details." \
+              --notes-file release-notes.md \
               $LATEST_FLAG $PRERELEASE_FLAG
           fi
 
@@ -594,6 +602,7 @@ jobs:
       - name: Build Tauri app
         run: |
           bunx --bun vite build --mode ${{ needs.draft.outputs.channel == 'beta' && 'staging' || 'production' }}
+          test -f static/_app/version.json || { echo "::error::vite build wrote no output (static/_app missing)"; exit 1; }
           bunx tauri build --ci ${{ needs.draft.outputs.channel == 'beta' && '--features devtools' || '' }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -710,6 +719,7 @@ jobs:
       - name: Build Tauri app
         run: |
           bunx --bun vite build --mode ${{ needs.draft.outputs.channel == 'beta' && 'staging' || 'production' }}
+          test -f static/_app/version.json || { echo "::error::vite build wrote no output (static/_app missing)"; exit 1; }
           bunx tauri build --ci --target aarch64-apple-darwin ${{ needs.draft.outputs.channel == 'beta' && '--features devtools' || '' }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -793,6 +803,8 @@ jobs:
           fi
 
           REPO="imperium42/echophrase-releases"
+          # Real file, not <(...): process substitution breaks gh.exe on the Windows runner (v1.2.0).
+          bash scripts/changelog-section.sh > release-notes.md
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists on ${REPO}; uploading asset (clobber)."
             gh release upload "$TAG" "$ASSET_NAME" --repo "$REPO" --clobber
@@ -800,7 +812,7 @@ jobs:
             gh release create "$TAG" "$ASSET_NAME" \
               --repo "$REPO" \
               --title "Echophrase ${VERSION}" \
-              --notes "Echophrase ${VERSION} (macOS, Apple Silicon). See https://echophrase.com for details." \
+              --notes-file release-notes.md \
               $LATEST_FLAG $PRERELEASE_FLAG
           fi
 
@@ -908,16 +920,17 @@ jobs:
           git commit -m "echophrase ${VERSION}"
           git push
 
-  # Publish release to appropriate channel
-  # Windows is the primary beta target (Linux/macOS are "Coming Soon" per
-  # the marketing site). publish SUCCEEDS-GATES on Windows only so a Linux or
-  # macOS flake cannot block the Windows installer from shipping, but it WAITS
-  # for every build job to finish first (`!cancelled()` lets it run after a
-  # failed sibling). Publishing while macOS was still building/failing left it
-  # unable to upload ("The release was already published") on rerun (v0.9.6).
+  # Publish the release. Windows and macOS are both shipped platforms, so
+  # publish needs BOTH builds: CrabNebula refuses uploads to a published
+  # release ("The release was already published"), so publishing with one
+  # platform missing leaves that platform without the version for good and
+  # its `latest` download link 404 (v0.9.6; v1.3.1, when no macOS runner was
+  # ever assigned). If a build fails, nothing is published: re-run the failed
+  # jobs and publish follows. Linux is a compile check only and cannot block
+  # (`!cancelled()` lets publish run after a failed sibling).
   publish:
     needs: [draft, build-windows, build-linux, build-macos]
-    if: ${{ !cancelled() && needs.build-windows.result == 'success' }}
+    if: ${{ !cancelled() && needs.build-windows.result == 'success' && needs.build-macos.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -939,6 +952,52 @@ jobs:
         with:
           command: release publish ${{ env.CN_APPLICATION }} --framework tauri --channel stable
           api-key: ${{ secrets.CN_API_KEY }}
+
+      # Announce in the #echophrase Discord channel. Never fails the release:
+      # the release is already published by this point.
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          VERSION: ${{ needs.draft.outputs.version }}
+          CHANNEL: ${{ needs.draft.outputs.channel }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
+            echo "::warning::DISCORD_WEBHOOK_URL not configured; skipping Discord announcement."
+            exit 0
+          fi
+          # "v1.2.0 released - new X, fixed Y": one short headline per CHANGELOG
+          # bullet of this release (text before the first ":" or ".", max 60
+          # chars), skipping ### Developers. A `<!-- discord: ... -->` line in
+          # the release's CHANGELOG section overrides the auto summary. Masked link in <> = no embed.
+          SUMMARY=$(python3 - <<'PY'
+          import re
+          sec, items, kind = 0, [], None
+          verbs = {"added": "new", "fixed": "fixed", "improved": "improved", "changed": "changed"}
+          for line in open("CHANGELOG.md", encoding="utf-8"):
+              if line.startswith("## ["):
+                  sec += 1
+                  continue
+              if sec != 1:
+                  continue
+              m = re.match(r"<!--\s*discord:\s*(.+?)\s*-->", line.strip())
+              if m:  # hand-written one-liner wins over the auto summary
+                  items = [m.group(1)]
+                  break
+              if line.startswith("### "):
+                  kind = verbs.get(line[4:].strip().lower())
+              elif kind and line.startswith("- "):
+                  head = re.split(r"[:.](\s|$)", line[2:].strip(), maxsplit=1)[0]
+                  head = head if len(head) <= 60 else head[:57].rstrip() + "..."
+                  items.append(f"{kind} {head[0].lower()}{head[1:]}")
+          print(", ".join(items)[:1800] or "bug fixes and improvements")
+          PY
+          )
+          URL="https://github.com/Imperium42/echophrase-releases/releases/tag/v${VERSION}"
+          MSG="[v${VERSION}](<${URL}>) released - ${SUMMARY}"
+          jq -n --arg c "$MSG" '{content: $c}' > discord.json
+          curl -fsS -H "Content-Type: application/json" --data @discord.json "$DISCORD_WEBHOOK_URL"
 
       - name: Summary
         run: |

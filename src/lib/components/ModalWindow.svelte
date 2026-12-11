@@ -9,7 +9,7 @@ SPDX-License-Identifier: MPL-2.0
   import { cubicOut } from 'svelte/easing';
   import { onDestroy, tick } from 'svelte';
   import ModalCloseButton from './ModalCloseButton.svelte';
-  import { modalController } from '$lib/stores/modalController';
+  import { modalController } from '#lib/stores/modalController.ts';
 
   export let isOpen = false;
   export let maxWidth = 'max-w-2xl';
@@ -75,12 +75,16 @@ SPDX-License-Identifier: MPL-2.0
       const first = els[0];
       const last = els[els.length - 1];
       const active = document.activeElement as HTMLElement | null;
+      // Focus can be outside the dialog (on <body> after the window is
+      // re-activated, or on a page control): Tab must come back in, in both
+      // directions, or it walks the page behind the backdrop.
+      const outside = !containerEl?.contains(active);
       if (e.shiftKey) {
-        if (active === first || !containerEl?.contains(active)) {
+        if (active === first || outside) {
           e.preventDefault();
           last.focus();
         }
-      } else if (active === last) {
+      } else if (active === last || outside) {
         e.preventDefault();
         first.focus();
       }

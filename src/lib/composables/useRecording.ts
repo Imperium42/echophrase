@@ -3,26 +3,31 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { writable, get } from 'svelte/store';
-import { beginRun, publishRun, type LastRunAction, type LastRunSpeed } from '$lib/stores/lastRun';
-import { useOutputHandler, type OutputMode } from '$lib/composables/useOutputHandler';
-import { tauriSettings, type TauriSettings } from '$lib/composables/useTauriSettings';
-import { defaultSettings } from '$lib/types/settings';
+import {
+  beginRun,
+  publishRun,
+  type LastRunAction,
+  type LastRunSpeed,
+} from '#lib/stores/lastRun.ts';
+import { useOutputHandler, type OutputMode } from '#lib/composables/useOutputHandler.ts';
+import { tauriSettings, type TauriSettings } from '#lib/composables/useTauriSettings.ts';
+import { defaultSettings } from '#lib/types/settings.ts';
 import {
   removeFillerWords,
   convertNumberWordsToDigits,
   convertSpokenPunctuation,
   fixBrandName,
-  appendTrailingSpaceIfIncomplete,
+  appendTrailingSpace,
   useTranscriptFormatter,
-} from '$lib/composables/useTranscriptFormatter';
-import { platformCache } from '$lib/stores/platformCache';
-import { translate } from '$lib/locales';
-import { promiseWithTimeout, TimeoutError } from '$lib/utils/promiseWithTimeout';
-import { isSilenceResult } from '$lib/utils/silenceResult';
-import { transcriptionErrorKey } from '$lib/utils/transcriptionError';
-import { planOutputModes } from '$lib/utils/outputPlan';
-import { devLog } from '$lib/utils/devLog';
-import { addOutputToast } from '$lib/stores/outputToasts';
+} from '#lib/composables/useTranscriptFormatter.ts';
+import { platformCache } from '#lib/stores/platformCache.ts';
+import { translate } from '#lib/locales/index.ts';
+import { promiseWithTimeout, TimeoutError } from '#lib/utils/promiseWithTimeout.ts';
+import { isSilenceResult } from '#lib/utils/silenceResult.ts';
+import { transcriptionErrorKey } from '#lib/utils/transcriptionError.ts';
+import { planOutputModes } from '#lib/utils/outputPlan.ts';
+import { devLog } from '#lib/utils/devLog.ts';
+import { addOutputToast } from '#lib/stores/outputToasts.ts';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { InvokeArgs } from '@tauri-apps/api/core';
 
@@ -666,7 +671,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       };
 
       // Update the transcription store with the result
-      const { transcription } = await import('$lib/stores/transcription');
+      const { transcription } = await import('#lib/stores/transcription.ts');
       transcription.completeTranscription(transcriptionResult);
 
       // Handle output (clipboard copy, paste at cursor, save to file)
@@ -702,11 +707,12 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
             }
           }
 
-          // Append trailing space when the user paused mid-sentence (no
-          // sentence-ending punctuation) so the next dictation flows naturally.
-          if (settings?.append_space_incomplete !== false) {
-            cleanedText = appendTrailingSpaceIfIncomplete(cleanedText);
-          }
+          // Trailing space so the next dictation flows naturally (separate
+          // settings for mid-sentence pauses and complete sentences).
+          cleanedText = appendTrailingSpace(cleanedText, {
+            incomplete: settings?.append_space_incomplete !== false,
+            complete: settings?.append_space_complete !== false,
+          });
 
           // Update transcriptionResult with cleaned text
           const finalResult = {
@@ -1137,10 +1143,11 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
         cleanedText = convertNumberWordsToDigits(cleanedText);
       }
 
-      // Append trailing space for incomplete sentences (mid-sentence pause)
-      if (settings?.append_space_incomplete !== false) {
-        cleanedText = appendTrailingSpaceIfIncomplete(cleanedText);
-      }
+      // Trailing space for incomplete text and/or complete sentences
+      cleanedText = appendTrailingSpace(cleanedText, {
+        incomplete: settings?.append_space_incomplete !== false,
+        complete: settings?.append_space_complete !== false,
+      });
 
       // Format output
       const formatter = useTranscriptFormatter();
@@ -1182,7 +1189,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       });
 
       // Update transcription store
-      const { transcription } = await import('$lib/stores/transcription');
+      const { transcription } = await import('#lib/stores/transcription.ts');
       transcription.completeTranscription({
         id: Date.now().toString(),
         text: cleanedText,

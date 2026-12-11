@@ -59,7 +59,7 @@ cd src-tauri && cargo add <crate>  # Add Rust crate
 - **Audio**: `crates/echo-audio` (shared audio core: cpal capture, resampling, WAV I/O, AudioSource) + Voice Activity Detection (self-implemented Silero VAD V5). Live capture is fully in-memory on all platforms - no temp WAVs.
 - **GPU**: DirectML (Windows), CoreML (macOS); Linux/WSL is CPU-only. There is no CUDA. ORT is loaded dynamically via ort `load-dynamic`
 - **No server, no account**: since the v1.0.0 open-source move, the app is fully free and local. There is no login, tier, trial, payment, heartbeat, MOTD or server cloud sync. The only network calls are model downloads (huggingface.co) and the CrabNebula updater (cdn.crabnebula.app). There is no telemetry or analytics (removed 2026-11-23); see [TELEMETRY.md](TELEMETRY.md).
-- **Icons**: import `<Icon>` from `$lib/icons` only - never directly from `@lucide/svelte` or `simple-icons`. Add new icons to `src/lib/icons/registry.ts` (Lucide v1 for functional, Simple Icons for brand logos).
+- **Icons**: import `<Icon>` from `#lib/icons` only - never directly from `@lucide/svelte` or `simple-icons`. Add new icons to `src/lib/icons/registry.ts` (Lucide v1 for functional, Simple Icons for brand logos).
 - **Styling**: Tailwind CSS 4.x
 
 ### Frontend-Backend Communication
@@ -104,6 +104,16 @@ transcription/          # ML backends (trait-based, swappable)
 ├── onnx_backend.rs     # ONNX backend (generic ONNX models)
 └── parakeet.rs         # parakeet-rs backend (NVIDIA TDT with RNN-T decoding)
 
+cancel_hotkey.rs        # Global Esc cancel, registered only while Recording
+                        #   (driven by tray_status::set; no-op on Linux; pattern from Handy)
+
+hotkey_release.rs       # Windows: 1 ms key-release poll for hold-to-talk (the plugin's
+                        #   own Released event lags up to 50 ms; see KNOWN_ISSUES.md)
+
+overlay/                # Recording overlay pill (second window `recording_overlay`,
+├── mod.rs              #   route src/routes/overlay); driven by tray_status::set
+└── levels.rs           # FFT voice-band meter fed from the capture loops
+
 vad.rs                  # Voice Activity Detection
                         # VadBackend trait + SileroVad implementation (ort)
                         # Self-implemented to avoid dependency version conflicts
@@ -135,6 +145,10 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 
 **Parakeet TDT Gotcha**: Always use `TimestampMode::Words` when calling `transcribe_samples()`. Without it, the TDT decoder's beam search can collapse tokens, causing entire sentences to be dropped (eg "He saves the world with his brother, Luigi" → "Luigi"). See the comment above the `transcribe_samples()` call in `onnx_backend.rs`.
 
+**DirectML fixed-shape gotcha (Parakeet TDT)**: a DirectML session runs only the FIRST input shape it sees on its fast path; any other audio length costs ~200 ms more per call. So on DirectML `load_parakeet_tdt` calls `set_pad_frames` (zero-pads the encoder FEATURES to 40 s = `chunking::MAX_CHUNK_SECS`) BEFORE the warm-up, and `keep_padding_if_faster` turns it back off when it measures slower (CPU fallback, slow GPU). Never pad the audio instead (empty transcripts on real voice), never reorder the warm-up, and CPU/CoreML never pad. `set_pad_frames` is our patch: parakeet-rs is pinned to our fork (`Imperium42/parakeet-rs`, branch `echophrase-patches`, 0.4.4 + two commits) by git `rev` in `src-tauri/Cargo.toml` until upstream takes it. Details: KNOWN_ISSUES.md ("DirectML: only the first input shape is fast"), numbers: BENCHMARKS.md.
+
+**Model Updates + int8 decoder (Parakeet TDT)**: a Model Update is a file added to a model users already have (`src-tauri/src/models/updates.rs`). The file goes in the registry's `model_files` (new downloads get it) but NEVER in the model's checker, or every existing install reads as "not downloaded"; the loader must work without it. After the startup preload the frontend asks `get_model_update`, shows the "Model Update" prompt (`stores/modelUpdate.ts`, the shared `UpdateModal` with its own texts and notes from `modelUpdate.notes.<id>`), and on accept calls `apply_model_update` (downloads only the missing file, SHA256-pinned) then `modelStore.reloadModel()`. Never restart the app for one, and do not use the normal preload to pick the file up: it finds the model already loaded and does nothing. The first update is `decoder_joint-model.int8.onnx`: when present, `load_parakeet_tdt` runs the decoder from it on the CPU (2 threads) on DirectML and CPU providers, because the decoder runs once per token and the fp32 one costs a GPU round trip per call. CoreML is left alone (not measured), so the update is not offered on CoreML: `models::updates::int8_decoder_runs_on` is the one rule both the loader and `pending_update` use (an update's `used_on` decides where it is offered), and it reads the same saved provider preference the loader does. New Parakeet downloads on macOS still fetch the 18 MB file (it is in `model_files`); it sits unused there. Numbers: BENCHMARKS.md.
+
 **Memory guards (Parakeet TDT)**: encoder working memory grows much faster than clip length and ORT keeps the peak, so a single 300s call pushed a real Windows install to ~4.5 GB (2026-11-14). Two guards: `transcription/chunking.rs` splits audio over 40s into ~30s chunks cut at the quietest frame near each boundary (clips up to 40s are still one call, text untouched), and `transcription/idle.rs` can unload the model after N idle minutes (OPT-IN: Settings > Optimization, `idle_unload_enabled` default false, `idle_unload_minutes` default 10, clamped 1-120, local-only; never during Recording/Transcribing; the next recording start reloads it in the background, ~7s warm). Measured numbers and the repro method: `BENCHMARKS.md`. Qwen3-ASR and Candle are NOT chunked yet.
 
 **Model Preload Baselines** (`from_pretrained` wall time, for spotting regressions):
@@ -142,6 +156,8 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 | Model | Provider | GPU | Shader cache | Preload time |
 |-------|----------|-----|--------------|--------------|
 | parakeet-tdt-0.6b-v3 | DirectML | RTX 5080 | warm | ~7.1s |
+
+The load ends with a warm-up inference (`warm_up_parakeet_tdt`, ~1.1s on this machine) so the first dictation is not the one that pays first-run setup. On DirectML the warm-up runs at a fixed 40 s input shape and is followed by two short timed runs (~0.3s) that decide whether the fixed shape stays on; see the gotcha below.
 
 > **Warm vs cold matters more than the number.** DirectML JIT-compiles shaders on the *first* run for a given GPU architecture and caches them per machine. Warm-cache reloads (above) are fast. A cold first-run on a new GPU arch can take far longer. Two separate limits: a preload reports failure after 60s (`PRELOAD_CEILING_SECS`, `commands/transcription.rs`; the ORT#26858 DirectML workaround makes session creation return in seconds, so a real hang fails fast), while a transcription that races an in-flight load waits up to 300s for it (`LOAD_LOCK_TRY_TIMEOUT`, `onnx_backend.rs`). A fast dev reload does **not** prove the cold-JIT deadlock path is healthy. Treat ~7s as the warm regression baseline, not the worst case. See [model load baselines](https://docs.echophrase.com/developers/deep-dives/model-load-baselines).
 
@@ -170,7 +186,7 @@ pub trait VadBackend: Send {
 This allows:
 - Swapping ONNX, Candle, or future backends (safetensors, GGUF, etc.)
 - Platform-specific GPU providers (DirectML, CoreML, NPU)
-- Auto-device EP selection via ort 2.0.0-rc.12+ `with_auto_device(MaxPerformance)`
+- Auto-device EP selection via ort `with_auto_device(MaxPerformance)`
 
 ### Environment Configuration
 
@@ -236,8 +252,17 @@ Why there is no CUDA, and what was removed: [ADR 0001: no CUDA](https://docs.ech
 
 ### ONNX Runtime (load-dynamic, auto-installed for dev)
 
-ort 2.0.0-rc.12 uses `load-dynamic` to load `onnxruntime.dll`/`.so`/`.dylib` at runtime
-via the C API. This avoids MSVC STL ABI coupling from static linking (pykeio/ort#361).
+ort `=2.0.0-rc.15` (the exact version parakeet-rs pins) uses `load-dynamic` to load
+`onnxruntime.dll`/`.so`/`.dylib` at runtime via the C API. This avoids MSVC STL ABI coupling
+from static linking (pykeio/ort#361).
+
+- **One ort environment per process**: `setup/ort_runtime.rs::ort_environment()` is the only
+  place `ort::init()` is called. Every session uses it: ours via `Session::builder(&env)`,
+  parakeet-rs's via `ExecutionConfig::with_environment(env)`. A second environment is an error.
+- **`api-24`, not ort's defaults**: `src-tauri/Cargo.toml` sets `default-features = false` on
+  ort. ort's default is `api-31`, and ORT 1.24 hands back no API for that version, so every ORT
+  call would panic. Raise the `api-NN` feature only together with the ORT version in
+  `scripts/ensure-ort.mjs`.
 
 - **One stager, all platforms**: `scripts/ensure-ort.mjs` is the ONLY place ORT versions and
   NuGet SHA256s live (ORT 1.24.4, DirectML 1.15.4 = what the ORT DirectML nuspec depends on).
@@ -358,13 +383,13 @@ buttons). Add an entry whenever you work around a bug you do not own.
 - **Before pushing, ask: would a user notice this?** If yes, add a very brief entry to `CHANGELOG.md` under `## [Unreleased]` (`### Added` / `### Fixed` / `### Improved`) **in the same push** - not as a follow-up commit afterwards. `/deploy` turns `[Unreleased]` into the release notes, so anything missing at push time is missing from the release.
   - Write it for users, not for us: what they will notice, in plain language. No file names, function names, or internal mechanics.
   - **Match bullet length to impact.** Tiny cosmetic fixes get tiny bullets ("Fixed text alignments in the top banner." - not a sentence describing each nudged pixel). Save the longer bullets for features and behavior changes users actually care about. Fold multiple micro-fixes in the same area into one short bullet.
-  - Skip it for anything invisible to users: refactors, tests, CI, dev-only tooling (e.g. the Debug panel), dev docs.
+  - Contributor-facing changes worth noting (faster tests, build or tooling changes, new dev docs) go under `### Developers`, the last subsection of the version. The update dialog hides that section unless the user ticks "Show developer changes" (`src/lib/utils/releaseNotes.ts`). Pure internals with no effect on contributors (refactors, test-only changes) still get no entry.
   - **No fix/improvement bullets for unreleased features.** If a feature is still in `[Unreleased]`, fixes and polish to it are iteration users never saw a "before" of - fold them into (or just refine) the feature's own `### Added` bullet instead of adding separate `### Fixed`/`### Improved` entries. Fixed/Improved bullets are only for behavior that already shipped in a tagged release.
 - **Every breaking change needs an ADR (Architecture Decision Record) in the dev docs**, in the same PR. ADRs live on the docs site under [Developers > Decisions](https://docs.echophrase.com/developers/decisions) (template and numbering there): add `developers/decisions/NNNN-short-title.mdx` (next number, zero-padded) to the docs site and link it from the PR, covering Status, Context, Decision, Consequences (what breaks, who is affected, migration path), and Alternatives considered. Breaking means anything an existing user, script or contributor depends on stops working as before: settings file keys/format, CLI flags or output, MCP tools, the local IPC API, file/cache locations, dropped platforms/OS versions or models, and build requirements. A breaking change users notice also gets its `CHANGELOG.md` entry; the ADR is the "why", not a substitute.
 - When updating `env.yaml`, also update `env.yaml.template`
 - Safetensors only for Candle models (no GGUF, no PyTorch .bin)
 - All user-facing strings must be localized. When adding or changing any string, update all three of `src/lib/locales/en.json`, `src/lib/locales/zh-TW.json` and `src/lib/locales/zh-CN.json` (a vitest parity test fails on key drift). Use `t('key')` in templates and `translate('key')` in JS.
-- **When adding a new Rust dependency** (`cargo add`), check its license against `src-tauri/about.toml`'s `accepted` allowlist (the copyleft guard - `cargo about generate` fails the build if a shipped crate's license isn't listed). If the license is already accepted (MIT, Apache-2.0, BSD, MIT-0, CC0-1.0, etc.), no action needed - attribution text itself is auto-generated from `Cargo.lock` at release time (`bun run licenses:generate`), never hand-written. If it's a new license not yet in the list, confirm it's permissive/notice-only (never add GPL/AGPL/LGPL) before adding it to `accepted`. New frontend (`bun add`) dependencies are covered automatically by `rollup-license-plugin` in `vite.config.js` - no manual step there either.
+- **When adding a new Rust dependency** (`cargo add`), check its license against `src-tauri/about.toml`'s `accepted` allowlist (the copyleft guard - `cargo about generate` fails the build if a shipped crate's license isn't listed). If the license is already accepted (MIT, Apache-2.0, BSD, MIT-0, CC0-1.0, etc.), no action needed - attribution text itself is auto-generated from `Cargo.lock` (`bun run licenses:generate`), never hand-written. Any `Cargo.lock` change that alters a shipped crate's name, version or license (even a patch bump of a transitive crate) must commit the regenerated `ATTRIBUTION.md` / `src-tauri/licenses/THIRD-PARTY-NOTICES.txt` in the same PR, or the "Attribution is current" CI job fails. The pre-commit hook does this for you: `scripts/ensure-attribution.mjs` regenerates and stages both files whenever a commit stages `Cargo.lock`, `bun.lock`, `src-tauri/about.toml`, `src-tauri/about.hbs`, `vite.config.js` or the generator itself (about a minute; every other commit is unaffected). It needs `cargo-about` at the exact version `ci.yml` pins and refuses the commit otherwise - install it, do not skip the hook. Run by hand (`bun run licenses:generate`, the release flow), the generator also writes `licenses.generated.json` into a sibling `echophrase-www` checkout when one exists; the hook passes `--skip-www`, because the website lists what the last release ships. If it's a new license not yet in the list, confirm it's permissive/notice-only (never add GPL/AGPL/LGPL) before adding it to `accepted`. New frontend (`bun add`) dependencies are covered automatically by `rollup-license-plugin` in `vite.config.js` - no manual step there either.
 
 ### Backend Architecture Principles
 - **Traits for swappable systems**: VAD, transcription, GPU providers use trait interfaces
@@ -383,10 +408,21 @@ buttons). Add an entry whenever you work around a bug you do not own.
   diffs skip them. PRs check Linux + Windows; macOS clippy/tests run on pushes to `main` (its
   runners queue ~10 min), so a macOS-only failure shows up after merge. Runs on `main` are never
   cancelled by a newer push.
-- All tags release from `main`. A `-beta.N` suffix only changes the build flavor
-  (staging vite mode + devtools). Every release publishes to the CrabNebula
-  **default** channel. `# TRANSITION:` steps in `release.yml` also publish to the
-  legacy `beta`/`stable` channels until old installs migrate.
+- All tags release from `main`. **There are no beta tags: the app is in production.**
+  Every release is a plain `vX.Y.Z` tag; `release.yml` rejects `-beta`/`-alpha`/`-rc`
+  tags. Never suggest "test it on a beta first" - verify before merging instead.
+  Every release publishes to the CrabNebula **default** channel. `# TRANSITION:` steps
+  in `release.yml` also publish to the legacy `beta`/`stable` update CHANNELS (not tags)
+  so old installs with a channel baked into their updater URL still receive updates;
+  leave those until they migrate.
+- **Every release ships its full patch notes, everywhere.** CrabNebula (the in-app update
+  modal) gets every released CHANGELOG section, `### Developers` included: the modal hides
+  those sections itself until the user ticks "Show developer changes". The
+  `echophrase-releases` GitHub Release gets only the release's own section with
+  `### Developers` removed (`scripts/changelog-section.sh`). Never placeholder
+  notes like "See echophrase.com for details". A successful release also posts a one-line
+  summary to the #echophrase Discord (`DISCORD_WEBHOOK_URL` secret; text from the
+  `<!-- discord: ... -->` line in the CHANGELOG section).
 - **No forced updates.** Installs get the normal in-app update prompt.
 - Linux binaries are not published (Linux is community-supported; build from
   source). CI still compiles Linux as a check.
@@ -416,6 +452,7 @@ signing group is unset, that platform's signing steps are skipped with a
 | macOS signing + notarization | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` |
 | Tauri updater signing | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` |
 | Distribution | `CN_API_KEY` (CrabNebula), `RELEASES_REPO_TOKEN` (contents:write on echophrase-releases), `WINGET_PAT` |
+| Announcements | `DISCORD_WEBHOOK_URL` (#echophrase channel; unset = skipped with a warning) |
 
 **Verifying signatures** on a downloaded build:
 

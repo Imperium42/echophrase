@@ -5,19 +5,17 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { t } from '$lib/locales';
-  import { useCopyFeedback } from '$lib/composables/useCopyFeedback';
-  import { versionReady } from '$lib/composables/usePageLoadAnimation';
-  import { useTauriSettings } from '$lib/composables/useTauriSettings';
-  import { formatGpuDebug, type GpuInfo, type OsInfo } from '$lib/utils/GpuUtil';
-  import { APP_ENV } from '$lib/config/environment';
-  import { mustInvoke } from '$lib/ipc/invoke';
+  import { t } from '#lib/locales/index.ts';
+  import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
+  import { versionReady } from '#lib/composables/usePageLoadAnimation.ts';
+  import { useTauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { formatGpuDebug, type GpuInfo, type OsInfo } from '#lib/utils/GpuUtil.ts';
+  import { APP_ENV } from '#lib/config/environment.ts';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
   import { onDestroy } from 'svelte';
-  import { Icon } from '$lib/icons';
-  import { openReleaseNotes } from '$lib/stores/updater';
-  import { demoSession } from '$lib/stores/demo';
-  // The scripted marketing demo shows the launch version, not the dev build's.
-  const DEMO_VERSION = 'v1.0.0';
+  import { Icon } from '#lib/icons/index.ts';
+  import { openReleaseNotes } from '#lib/stores/updater.ts';
+  import { demoSession, demoVersionLabel } from '#lib/stores/demo.ts';
 
   /** App version string (e.g., "0.8.0") */
   export let appVersion: string;
@@ -39,8 +37,10 @@ SPDX-License-Identifier: MPL-2.0
 
   // Compact display: "v0.8.0-beta.37" -> "beta.37"; otherwise "v<version>".
   $: betaMatch = appVersion?.match(/-beta\.(\d+)/);
+  // The scripted marketing demo shows the version set in its options, else the
+  // plain release version (no beta suffix).
   $: displayVersion = $demoSession
-    ? DEMO_VERSION
+    ? `v${($demoVersionLabel || (appVersion ?? '').replace(/-.*$/, '')).replace(/^v/i, '')}`
     : betaMatch
       ? `beta.${betaMatch[1]}`
       : `v${appVersion ?? ''}`;

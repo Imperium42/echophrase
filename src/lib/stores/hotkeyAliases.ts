@@ -24,7 +24,7 @@
  */
 
 import { writable, get } from 'svelte/store';
-import { getSettings, updateSetting } from '$lib/ipc/settings';
+import { getSettings, updateSetting } from '#lib/ipc/settings.ts';
 
 /** Longest accepted alias. Mirrors HOTKEY_ALIAS_MAX_LEN in settings/mod.rs. */
 export const HOTKEY_ALIAS_MAX_LEN = 12;

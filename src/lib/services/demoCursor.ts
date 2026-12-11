@@ -26,10 +26,14 @@ const MAC_CURSOR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="17" heigh
   fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 
 /** macOS pointing hand (black fill, white outline); margin puts the index fingertip on the origin. */
-const MAC_HAND_SVG = HAND_SVG.replace('fill="#fff" stroke="#000" stroke-width="0.9"', 'fill="#000" stroke="#fff" stroke-width="1.2"');
+const MAC_HAND_SVG = HAND_SVG.replace(
+  'fill="#fff" stroke="#000" stroke-width="0.9"',
+  'fill="#000" stroke="#fff" stroke-width="1.2"'
+);
 
 /** Match the OS the demo is recorded on, so the cursor looks like the real one. */
-const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
+const IS_MAC =
+  typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 const ARROW = IS_MAC ? MAC_CURSOR_SVG : CURSOR_SVG;
 const HAND = IS_MAC ? MAC_HAND_SVG : HAND_SVG;
 

@@ -5,10 +5,10 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  import { openUpdateModal } from '$lib/stores/updater';
-  import { bannersReady } from '$lib/composables/usePageLoadAnimation';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { openUpdateModal } from '#lib/stores/updater.ts';
+  import { bannersReady } from '#lib/composables/usePageLoadAnimation.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
   import BannerShell from './BannerShell.svelte';
 </script>
 

@@ -39,6 +39,72 @@ pub async fn download_model_with_progress(
 }
 
 // ---------------------------------------------------------------------------
+// Model Update (files added to an installed model, see models/updates.rs)
+// ---------------------------------------------------------------------------
+
+/// Download the files of `model_id`'s update into the installed model's
+/// directory. Files already on disk are skipped; fresh ones are checked against
+/// their pinned SHA256.
+///
+/// Unlike a full model download this emits no `model-download-start` or
+/// `model-download-complete` (those drive the model download dialog); only the
+/// `model-download-progress` events of the file transfer, which the Model
+/// Update prompt shows. The caller reloads the model afterwards.
+pub async fn download_model_update(
+    app_handle: AppHandle,
+    model_id: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let _guard = crate::commands::transcription::acquire_download_lock().await?;
+
+    let entry = crate::models::get_model_info(model_id)
+        .ok_or_else(|| format!("Unknown model: {model_id}"))?;
+    let update = crate::models::updates::MODEL_UPDATES
+        .iter()
+        .find(|update| update.model_id == model_id)
+        .ok_or_else(|| format!("No update for model: {model_id}"))?;
+    let model_dir = entry
+        .resolve_model_dir()
+        .ok_or_else(|| format!("Model {model_id} is not installed"))?;
+
+    let client = reqwest::Client::new();
+    let total_expected_bytes = update.size_mb * 1_000_000;
+    let mut cumulative_downloaded: u64 = 0;
+
+    for (i, file_path) in update.files.iter().enumerate() {
+        let url = format!(
+            "https://huggingface.co/{}/resolve/main/{}",
+            entry.repo_id, file_path
+        );
+        let final_path = model_dir.join(file_path);
+        let freshly_downloaded = download_single_file(
+            &client,
+            &url,
+            &final_path,
+            &app_handle,
+            i,
+            update.files.len(),
+            &mut cumulative_downloaded,
+            total_expected_bytes,
+        )
+        .await?;
+        if freshly_downloaded {
+            crate::model_download::manifest::verify_pinned_file(
+                entry.repo_id,
+                file_path,
+                &final_path,
+            )
+            .await?;
+        }
+    }
+
+    log_debug(format!(
+        "🎉 Model update {} applied to {}",
+        update.id, entry.name
+    ));
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
 // Registry-based download (new models)
 // ---------------------------------------------------------------------------
 

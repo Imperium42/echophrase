@@ -11,7 +11,7 @@ SPDX-License-Identifier: MPL-2.0
    * Minimal footer with text-style Reset and subtle Done button.
    */
 
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     /** Reset to defaults handler */

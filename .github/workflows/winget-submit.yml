@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'App version, e.g. 0.9.4 or 0.9.4-beta.1 (no leading v)'
+        description: 'App version, e.g. 1.3.0 (no leading v)'
         required: true
         type: string
 

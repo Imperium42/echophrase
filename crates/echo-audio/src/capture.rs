@@ -18,7 +18,8 @@
 //! `chunk_samples` long except one possible shorter tail flushed on [`stop`].
 //!
 //! `cpal::Stream` is not `Send` on every host, so the stream is created and
-//! parked on a dedicated capture thread that idles until the stop flag flips.
+//! parked on a dedicated capture thread that sleeps until [`CaptureHandle::stop`]
+//! unparks it.
 //!
 //! **WSL exception:** cpal's Linux host is ALSA-only, but WSLg exposes the mic
 //! as a PulseAudio source. When [`wsl::wslg_pulse_available`] is true the
@@ -37,6 +38,10 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use crate::resample::StreamingResampler;
 use crate::{AudioError, Result, TARGET_SAMPLE_RATE};
+
+/// Upper bound on how long the idle capture thread sleeps between stop-flag
+/// checks. Stop normally wakes it at once via `unpark`.
+const STOP_PARK_TIMEOUT: Duration = Duration::from_millis(50);
 
 /// How a capture session should be opened.
 pub struct CaptureConfig {
@@ -77,6 +82,9 @@ impl CaptureHandle {
     fn stop_and_join(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(t) = self.thread.take() {
+            // Wake the parked capture thread now instead of waiting out its
+            // park timeout (stopping used to cost up to 50 ms of polling).
+            t.thread().unpark();
             let _ = t.join();
         }
     }
@@ -157,12 +165,20 @@ fn run_capture_thread(
     }
 
     // Idle until asked to stop; the audio callback does all the work.
-    while !stop.load(Ordering::SeqCst) {
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    park_until_stopped(&stop, STOP_PARK_TIMEOUT);
 
     drop(stream); // no more callbacks after this
     chunker.lock().unwrap().flush_tail();
+}
+
+/// Sleep the current thread until `stop` is set. `stop_and_join` unparks the
+/// thread right after setting the flag, so this returns at once on stop. The
+/// loop covers spurious wakeups, and `safety_timeout` only bounds the wait if
+/// an unpark is ever missed.
+fn park_until_stopped(stop: &AtomicBool, safety_timeout: Duration) {
+    while !stop.load(Ordering::SeqCst) {
+        std::thread::park_timeout(safety_timeout);
+    }
 }
 
 /// WSL capture path: stream the mic from `parec` (PulseAudio) into the shared
@@ -431,6 +447,30 @@ impl Chunker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stopping must wake the capture thread through `unpark`, not by waiting
+    /// out the park timeout (that wait used to add up to 50 ms to every stop).
+    #[test]
+    fn stop_wakes_the_parked_thread_without_waiting_for_the_timeout() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
+        // A timeout far longer than the test allows: only an unpark can end it.
+        let parked = std::thread::spawn(move || {
+            park_until_stopped(&thread_stop, Duration::from_secs(30));
+        });
+        std::thread::sleep(Duration::from_millis(20)); // let it park
+
+        let stopped_at = std::time::Instant::now();
+        stop.store(true, Ordering::SeqCst);
+        parked.thread().unpark();
+        parked.join().unwrap();
+
+        assert!(
+            stopped_at.elapsed() < Duration::from_secs(2),
+            "stop took {:?}",
+            stopped_at.elapsed()
+        );
+    }
 
     /// Chunker unit test: no device needed - drive it directly.
     #[test]

@@ -91,6 +91,11 @@ pub fn set(app: &AppHandle, status: TrayStatus) {
             return;
         }
         *current = Some(status);
+        // Inside the lock so the overlay sees transitions in the same order as
+        // `current` (two racing setters can't leave it shown while idle).
+        crate::overlay::on_status(app, status);
+        // Global Esc cancel follows the same ordering; its (un)registration is spawned.
+        crate::cancel_hotkey::sync(app, status);
     }
 
     let (icon, tooltip, menu_label) = match status {
@@ -103,18 +108,17 @@ pub fn set(app: &AppHandle, status: TrayStatus) {
         ),
     };
 
-    if let Err(e) = state.tray.set_icon(Some(icon.clone())) {
-        log::warn!("tray set_icon failed: {e}");
-    }
     // Only the monochrome idle icon is a macOS template image. The colored
     // recording/transcribing icons must NOT be templates or macOS flattens
-    // their dots to monochrome.
-    #[cfg(target_os = "macos")]
-    if let Err(e) = state
-        .tray
-        .set_icon_as_template(matches!(status, TrayStatus::Idle))
-    {
-        log::warn!("tray set_icon_as_template failed: {e}");
+    // their dots to monochrome. `set_icon` always clears the template flag;
+    // `set_icon_templated` is plain `set_icon` off macOS.
+    let set_icon_result = if matches!(status, TrayStatus::Idle) {
+        state.tray.set_icon_templated(Some(icon.clone()))
+    } else {
+        state.tray.set_icon(Some(icon.clone()))
+    };
+    if let Err(e) = set_icon_result {
+        log::warn!("tray set_icon failed: {e}");
     }
     if let Err(e) = state.tray.set_tooltip(Some(tooltip)) {
         log::warn!("tray set_tooltip failed: {e}");

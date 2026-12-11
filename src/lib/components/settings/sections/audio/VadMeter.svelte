@@ -12,7 +12,7 @@ SPDX-License-Identifier: MPL-2.0
    * and renders the bar, peak marker, and threshold marker. Lifecycle
    * (Tauri listener, timers, IPC) is owned by useVadTest().
    */
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     level: number;

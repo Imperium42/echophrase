@@ -20,12 +20,12 @@ SPDX-License-Identifier: MPL-2.0
   import ConfirmModal from './ConfirmModal.svelte';
   import CustomModelCard from './CustomModelCard.svelte';
   import { HintTooltip } from './settings/primitives';
-  import { Icon } from '$lib/icons';
-  import { t, translate } from '$lib/locales';
+  import { Icon } from '#lib/icons/index.ts';
+  import { t, translate } from '#lib/locales/index.ts';
   import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
-  import { mustInvoke } from '$lib/ipc/invoke';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { modelDownloadEvents } from '$lib/composables/useModelDownloadEvents';
+  import { mustInvoke } from '#lib/ipc/invoke.ts';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { modelDownloadEvents } from '#lib/composables/useModelDownloadEvents.ts';
   import {
     importCustomModelFromFile,
     importCustomModelFromUrl,
@@ -34,13 +34,13 @@ SPDX-License-Identifier: MPL-2.0
     parseCustomModelError,
     removeCustomModel,
     selectCustomModel,
-  } from '$lib/services/customModelService';
-  import { useCustomModelValidator } from '$lib/composables/useCustomModelValidator';
-  import { launchUrl } from '$lib/utils/launchUrl';
-  import { docsUrl } from '$lib/utils/docsUrl';
-  import { describeOnnxVariant } from '$lib/utils/onnxVariantHints';
-  import { platformCache } from '$lib/stores/platformCache';
-  import type { CustomModelEntry, CustomModelInfo, HfOnnxCandidate } from '$lib/types/models';
+  } from '#lib/services/customModelService.ts';
+  import { useCustomModelValidator } from '#lib/composables/useCustomModelValidator.ts';
+  import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { docsUrl } from '#lib/utils/docsUrl.ts';
+  import { describeOnnxVariant } from '#lib/utils/onnxVariantHints.ts';
+  import { platformCache } from '#lib/stores/platformCache.ts';
+  import type { CustomModelEntry, CustomModelInfo, HfOnnxCandidate } from '#lib/types/models.ts';
 
   interface Props {
     isOpen: boolean;

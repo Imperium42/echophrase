@@ -3,18 +3,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { get } from 'svelte/store';
-import { createDemoCursor, type DemoCursor } from '$lib/services/demoCursor';
+import { createDemoCursor, type DemoCursor } from '#lib/services/demoCursor.ts';
 import {
   demoRecording,
   demoRecordingTime,
   demoChipsPinned,
+  demoVersionLabel,
   demoActive,
   demoSession,
   demoCountdown,
   demoChromeHidden,
   demoModalOpen,
-} from '$lib/stores/demo';
-import { publishRun, restoreLatestRun } from '$lib/stores/lastRun';
+} from '#lib/stores/demo.ts';
+import { publishRun, restoreLatestRun } from '#lib/stores/lastRun.ts';
 
 /**
  * Scripted, self-running marketing demo: fake cursor clicks Record, then Stop,
@@ -34,10 +35,12 @@ export interface DemoOptions {
   resetGraceSec: number;
   /** Canned transcription text shown as the result. */
   transcriptionText: string;
+  /** Version shown in the corner (eg "1.4.0" before it is tagged); empty = the current version. */
+  versionLabel: string;
 }
 
 /** Canned transcription (the real slogan from the marketing site). */
-export const DEMO_TEXT = 'Save your fingers and type faster - free and unlimited.';
+export const DEMO_TEXT = 'Save your fingers and type faster, free with no usage limits.';
 
 /** Defaults shown in the options modal. */
 export const DEFAULT_DEMO_OPTIONS: DemoOptions = {
@@ -46,10 +49,19 @@ export const DEFAULT_DEMO_OPTIONS: DemoOptions = {
   recordSec: 2,
   resetGraceSec: 10,
   transcriptionText: DEMO_TEXT,
+  versionLabel: '',
 };
+
+/** Earlier defaults that a saved options entry may still hold; they load as the current default. */
+const LEGACY_DEMO_TEXTS: readonly string[] = [
+  'Save your fingers and type faster, free and unlimited.',
+  'Save your fingers and type faster - free and unlimited.',
+  "Just speak. It's already typed.",
+];
 
 const MAX_OPTION_SEC = 600;
 const MAX_TEXT_LEN = 500;
+const MAX_VERSION_LEN = 40;
 /** localStorage key remembering the last-used options as the next defaults. */
 const OPTIONS_KEY = 'echophrase-demo-options';
 
@@ -65,7 +77,7 @@ export function sanitizeDemoOptions(raw: unknown): DemoOptions {
   };
   const text: unknown = src.transcriptionText;
   const transcriptionText: string =
-    typeof text === 'string' && text.trim().length > 0
+    typeof text === 'string' && text.trim().length > 0 && !LEGACY_DEMO_TEXTS.includes(text)
       ? text.slice(0, MAX_TEXT_LEN)
       : DEFAULT_DEMO_OPTIONS.transcriptionText;
   return {
@@ -74,6 +86,8 @@ export function sanitizeDemoOptions(raw: unknown): DemoOptions {
     recordSec: pick('recordSec'),
     resetGraceSec: pick('resetGraceSec'),
     transcriptionText,
+    versionLabel:
+      typeof src.versionLabel === 'string' ? src.versionLabel.trim().slice(0, MAX_VERSION_LEN) : '',
   };
 }
 
@@ -144,6 +158,7 @@ function cleanup(): void {
   demoCountdown.set(null);
   demoChromeHidden.set(false);
   demoSession.set(false);
+  demoVersionLabel.set('');
   controller = null;
 }
 
@@ -236,6 +251,7 @@ export async function runDemo(options: DemoOptions = DEFAULT_DEMO_OPTIONS): Prom
   const { signal } = ctrl;
 
   demoSession.set(true);
+  demoVersionLabel.set(options.versionLabel);
 
   try {
     await countdown(options.startDelaySec, signal);

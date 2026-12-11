@@ -13,11 +13,11 @@ SPDX-License-Identifier: MPL-2.0
    * Shows name, format/size badges, Active state, and Use/Replace/Remove.
    */
 
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
-  import { cmdOpenDirectory } from '$lib/ipc/commands';
-  import { platformCache } from '$lib/stores/platformCache';
-  import type { CustomModelInfo } from '$lib/types/models';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
+  import { cmdOpenDirectory } from '#lib/ipc/commands.ts';
+  import { platformCache } from '#lib/stores/platformCache.ts';
+  import type { CustomModelInfo } from '#lib/types/models.ts';
 
   interface Props {
     info: CustomModelInfo;

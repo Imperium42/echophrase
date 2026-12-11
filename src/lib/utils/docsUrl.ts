@@ -8,12 +8,12 @@
  * Builds a URL into docs.echophrase.com, prefixed with the current (or
  * given) locale's docs mirror path. The docs site mirrors every page under
  * a per-language prefix, so a blanket prefix is correct for any path -
- * adding a language later is a single LOCALES entry (see $lib/locales/types).
+ * adding a language later is a single LOCALES entry (see #lib/locales/types).
  */
 
-import { WEBSITE_URLS } from '$lib/config/environment';
-import { getLocaleInfo, type SupportedLocale } from '$lib/locales';
-import { getCurrentLocale } from '$lib/stores/locale.svelte';
+import { WEBSITE_URLS } from '#lib/config/environment.ts';
+import { getLocaleInfo, type SupportedLocale } from '#lib/locales/index.ts';
+import { getCurrentLocale } from '#lib/stores/locale.svelte.ts';
 
 /**
  * Build a docs.echophrase.com URL localized for the given (or current) locale.

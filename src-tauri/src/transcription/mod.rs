@@ -60,6 +60,7 @@ pub async fn transcribe_source(
             return Ok(SILENCE_RESULT.to_string());
         }
     }
+    crate::stop_timing::mark("silence_check");
 
     let text = if model_id.starts_with("qwen3-asr") {
         transcribe_via_qwen3(source, model_id).await

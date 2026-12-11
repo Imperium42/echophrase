@@ -46,8 +46,10 @@ export interface Settings {
   show_model_switcher?: boolean; // Show model switcher in main UI (default true)
   show_transcription_speed?: boolean; // Show transcription speed toast (default false)
   append_space_incomplete?: boolean; // Append trailing space when output lacks sentence-ending punctuation (default true)
+  append_space_complete?: boolean; // Append trailing space after complete sentences (. ! ?) (default true)
   convert_spoken_punctuation?: boolean; // Turn spoken "question mark" / "exclamation mark" into ? / !
   hotkey_mode?: 'hybrid' | 'toggle' | 'hold'; // Push to Talk hotkey behavior (default hybrid: tap toggles, hold+release stops)
+  hotkey_cancel_enabled?: boolean; // Esc cancels a recording from any app (default true; ignored on Linux)
   restore_clipboard_after_paste?: boolean; // Put the previous clipboard text back after paste at cursor (default false)
   execution_provider?: string; // Preferred execution provider: directml, coreml, cpu
   // Transform model settings
@@ -74,7 +76,21 @@ export interface Settings {
   // Remember recent transcripts in memory for the history pager (never written to disk)
   history_enabled?: boolean; // default true
   history_limit?: number; // How many to remember, 1-10 (default 10)
+  // Floating recording pill (waveform + cancel) while recording
+  recording_overlay_enabled?: boolean; // default true
+  recording_overlay_position?: OverlayPosition; // default 'bottom-center'
 }
+
+/** Recording overlay anchor. Kept in sync with `OVERLAY_POSITIONS` in settings/mod.rs. */
+export const OVERLAY_POSITIONS = [
+  'top-left',
+  'top-center',
+  'top-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
+] as const;
+export type OverlayPosition = (typeof OVERLAY_POSITIONS)[number];
 
 /** Dropdown option item structure */
 export interface OptionItem {
@@ -109,8 +125,10 @@ export const defaultSettings: Settings = {
   show_model_switcher: true, // Show model switcher by default
   show_transcription_speed: false, // Don't show speed by default
   append_space_incomplete: true, // Append trailing space for incomplete sentences by default
+  append_space_complete: true, // Space after complete sentences too, so dictations don't glue together
   convert_spoken_punctuation: true, // "question mark" -> ?
   hotkey_mode: 'hybrid', // Tap toggles, hold+release stops
+  hotkey_cancel_enabled: true, // Global Esc cancels while recording (not on Linux)
   restore_clipboard_after_paste: false, // Keep the transcript on the clipboard
   // Transform model defaults
   transform_enabled: false, // Disabled by default
@@ -125,6 +143,8 @@ export const defaultSettings: Settings = {
   idle_unload_minutes: 10,
   history_enabled: true,
   history_limit: 10,
+  recording_overlay_enabled: true,
+  recording_overlay_position: 'bottom-center',
 };
 
 /** Available language options for transcription */

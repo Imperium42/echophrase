@@ -23,38 +23,38 @@ import { writable } from 'svelte/store';
  * before the module graph is first loaded.
  */
 
-vi.mock('$lib/stores/pageStore', () => ({
+vi.mock('#lib/stores/pageStore.ts', () => ({
   pageStore: {
     openImportCustomModelModal: vi.fn(),
   },
   showImportCustomModelModal: writable(false),
 }));
 
-vi.mock('$lib/services/customModelService', () => ({
+vi.mock('#lib/services/customModelService.ts', () => ({
   customModelChanged: writable(0),
   listCustomModels: vi.fn(async () => []),
   removeCustomModel: vi.fn(async () => {}),
 }));
 
-vi.mock('$lib/stores/modelStore', () => ({
+vi.mock('#lib/stores/modelStore.ts', () => ({
   modelStore: writable({ selectedModel: null }),
 }));
 
-vi.mock('$lib/ipc/invoke', () => ({
+vi.mock('#lib/ipc/invoke.ts', () => ({
   mustInvoke: vi.fn(async () => ({ custom_model_path: null })),
 }));
 
-vi.mock('$lib/utils/launchUrl', () => ({
+vi.mock('#lib/utils/launchUrl.ts', () => ({
   launchUrl: vi.fn(),
 }));
 
 // The real icon registry imports the full @lucide/svelte barrel (~1,600
 // components), which took ~50s to compile cold and blew the test timeout.
-vi.mock('$lib/icons', async () => ({
+vi.mock('#lib/icons/index.ts', async () => ({
   Icon: (await import('./CustomModelSectionIconStub.svelte')).default,
 }));
 
-vi.mock('$lib/utils/docsUrl', () => ({
+vi.mock('#lib/utils/docsUrl.ts', () => ({
   docsUrl: (path: string) => `https://docs.echophrase.com${path}`,
 }));
 

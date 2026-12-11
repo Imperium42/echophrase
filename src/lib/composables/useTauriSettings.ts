@@ -4,9 +4,9 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core';
 import { writable, get } from 'svelte/store';
-import { updateSettings } from '$lib/ipc/settings';
-import { mustInvoke } from '$lib/ipc/invoke';
-import { defaultSettings, type Settings } from '$lib/types/settings';
+import { updateSettings } from '#lib/ipc/settings.ts';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { defaultSettings, type Settings } from '#lib/types/settings.ts';
 
 export interface TauriSettings {
   model: string;
@@ -33,8 +33,10 @@ export interface TauriSettings {
   remove_filler_words: boolean; // Remove um, uh, etc. from transcription output
   use_numeric_digits: boolean; // Display numbers as digits (1, 2) instead of text (one, two)
   append_space_incomplete?: boolean; // Append trailing space when output lacks sentence-ending punctuation (default true)
+  append_space_complete?: boolean; // Append trailing space after complete sentences (. ! ?) (default true)
   convert_spoken_punctuation?: boolean; // Turn spoken "question mark" / "exclamation mark" into ? / !
   hotkey_mode?: 'hybrid' | 'toggle' | 'hold'; // Push to Talk hotkey behavior (default hybrid: tap toggles, hold+release stops)
+  hotkey_cancel_enabled?: boolean; // Esc cancels a recording from any app (default true; ignored on Linux)
   restore_clipboard_after_paste?: boolean; // Put the previous clipboard text back after paste at cursor (default false)
   json_metadata_template?: string | null; // Custom JSON template for metadata output
   // Audio input settings (available to all users)
@@ -65,6 +67,9 @@ export interface TauriSettings {
   // Remember recent transcripts in memory for the history pager (never on disk)
   history_enabled?: boolean; // default true
   history_limit?: number; // 1-10, default 10
+  // Floating recording pill while recording
+  recording_overlay_enabled?: boolean; // default true
+  recording_overlay_position?: string; // one of OVERLAY_POSITIONS, default 'bottom-center'
 }
 
 // Single source of truth for the default; mirrors the Rust default in
@@ -270,8 +275,10 @@ async function resetToDefaults(): Promise<void> {
     remove_filler_words: true,
     use_numeric_digits: false, // Convert "one, two" to "1, 2"
     append_space_incomplete: true, // Append trailing space for incomplete sentences by default
+    append_space_complete: true, // Space after complete sentences too, so dictations don't glue together
     convert_spoken_punctuation: true, // "question mark" -> ?
     hotkey_mode: 'hybrid', // Tap toggles, hold+release stops
+    hotkey_cancel_enabled: true, // Global Esc cancels while recording (not on Linux)
     restore_clipboard_after_paste: false, // Keep the transcript on the clipboard
     json_metadata_template: null,
     input_device: 'default', // System default audio input

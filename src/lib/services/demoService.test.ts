@@ -14,8 +14,8 @@ import {
   sanitizeDemoOptions,
   DEMO_TEXT,
 } from './demoService';
-import { demoRecording, demoChipsPinned, demoSession, demoCountdown } from '$lib/stores/demo';
-import { lastRun } from '$lib/stores/lastRun';
+import { demoRecording, demoChipsPinned, demoSession, demoCountdown } from '#lib/stores/demo.ts';
+import { lastRun } from '#lib/stores/lastRun.ts';
 
 const CURSOR_SELECTOR = 'div[aria-hidden="true"]';
 
@@ -87,7 +87,26 @@ describe('demoService', () => {
       recordSec: DEFAULT_DEMO_OPTIONS.recordSec,
       resetGraceSec: DEFAULT_DEMO_OPTIONS.resetGraceSec,
       transcriptionText: DEFAULT_DEMO_OPTIONS.transcriptionText,
+      versionLabel: '',
     });
+  });
+
+  it('keeps a trimmed version label', () => {
+    expect(sanitizeDemoOptions({ versionLabel: ' 1.4.0 ' }).versionLabel).toBe('1.4.0');
+    expect(sanitizeDemoOptions({ versionLabel: 7 }).versionLabel).toBe('');
+  });
+
+  it('replaces a saved old default text with the current one', () => {
+    const saved = { transcriptionText: 'Save your fingers and type faster - free and unlimited.' };
+    expect(sanitizeDemoOptions(saved).transcriptionText).toBe(DEMO_TEXT);
+    const savedComma = {
+      transcriptionText: 'Save your fingers and type faster, free and unlimited.',
+    };
+    expect(sanitizeDemoOptions(savedComma).transcriptionText).toBe(DEMO_TEXT);
+    expect(DEMO_TEXT).not.toMatch(/unlimited/i);
+    expect(sanitizeDemoOptions({ transcriptionText: 'My own line' }).transcriptionText).toBe(
+      'My own line'
+    );
   });
 
   it('ignores a second start while running', async () => {

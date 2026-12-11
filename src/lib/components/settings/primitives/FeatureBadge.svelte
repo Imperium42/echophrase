@@ -12,7 +12,7 @@ SPDX-License-Identifier: MPL-2.0
    * Variants: 'dev' (blue), 'coming-soon' (gray), 'alpha' and 'beta' (amber - not final).
    */
 
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     variant: 'dev' | 'coming-soon' | 'alpha' | 'beta';

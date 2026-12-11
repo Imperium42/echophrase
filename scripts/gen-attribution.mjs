@@ -22,9 +22,11 @@
  *   - ./ATTRIBUTION.md                                        (repo-root artifact)
  *
  * Usage:
- *   node scripts/gen-attribution.mjs [--skip-npm-build]
+ *   node scripts/gen-attribution.mjs [--skip-npm-build] [--skip-www]
  *   (--skip-npm-build reuses an existing static/oss-licenses.json for fast dev
- *    iteration; the release path always rebuilds for freshness.)
+ *    iteration; the release path always rebuilds for freshness.
+ *    --skip-www leaves the website checkout alone: the pre-commit hook passes it,
+ *    because the site should list what the last RELEASE ships, not every commit.)
  */
 
 import { execFileSync } from "node:child_process";
@@ -46,6 +48,7 @@ const noticesTxt = resolve(srcTauri, "licenses/THIRD-PARTY-NOTICES.txt");
 const npmManifest = resolve(clientRoot, "static/oss-licenses.json");
 
 const skipNpmBuild = process.argv.includes("--skip-npm-build");
+const skipWww = process.argv.includes("--skip-www");
 
 // Copyleft licenses that must never ship. The Rust side is already guarded by
 // about.toml's `accepted` allowlist; this is the second gate for npm packages.
@@ -310,7 +313,9 @@ function main() {
   console.log(`[attribution] wrote ${attributionMd}`);
   // The website repo is a maintainer-only sibling checkout; public clones
   // don't have it, so only ATTRIBUTION.md is required.
-  if (existsSync(dirname(wwwDataFile))) {
+  if (skipWww) {
+    console.log(`[attribution] skipped ${wwwDataFile} (--skip-www)`);
+  } else if (existsSync(dirname(wwwDataFile))) {
     writeFileSync(wwwDataFile, JSON.stringify(out, null, 2) + "\n");
     console.log(`[attribution] wrote ${wwwDataFile}`);
   } else {

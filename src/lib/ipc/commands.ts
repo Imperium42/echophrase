@@ -13,7 +13,7 @@
  */
 
 import { mustInvoke } from './invoke';
-import type { Settings } from '$lib/types/settings';
+import type { Settings } from '#lib/types/settings.ts';
 
 // ---------------------------------------------------------------------------
 // Settings

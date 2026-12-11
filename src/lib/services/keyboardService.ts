@@ -20,10 +20,10 @@
  */
 
 import { writable, get } from 'svelte/store';
-import { mustInvoke } from '$lib/ipc/invoke';
-import { debugHidden } from '$lib/stores/debugVisibility';
-import { bannersHidden } from '$lib/stores/bannerVisibility';
-import { APP_ENV } from '$lib/config/environment';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
+import { debugHidden } from '#lib/stores/debugVisibility.ts';
+import { bannersHidden } from '#lib/stores/bannerVisibility.ts';
+import { APP_ENV } from '#lib/config/environment.ts';
 
 // ===========================================================================
 // Section 1 - OS-level global shortcut registration (Tauri plugin)
@@ -53,6 +53,30 @@ let currentShortcut: string | null = null;
 let currentCallback: (() => void) | null = null;
 let currentShouldDisable: (() => boolean) | null = null;
 let currentOnRelease: (() => void) | null = null;
+/** Plugin id of the shortcut whose press we last saw; matches the fast release event to it. */
+let currentShortcutId: number | null = null;
+
+/**
+ * Rust reports the key release itself on Windows (`hotkey_release.rs`): the
+ * plugin's own `Released` event can be up to 50 ms late there. Both call the
+ * same handler; the hold logic ignores the second one.
+ */
+const FAST_RELEASE_EVENT = 'hotkey-released';
+let fastReleaseListening = false;
+
+async function listenForFastRelease(): Promise<void> {
+  if (fastReleaseListening) return;
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    await listen<number>(FAST_RELEASE_EVENT, event => {
+      if (event.payload === currentShortcutId) currentOnRelease?.();
+    });
+    fastReleaseListening = true;
+  } catch (error) {
+    // Not fatal: the plugin's Released event still stops the recording.
+    console.warn('[Keyboard] Fast key-release listener unavailable:', error);
+  }
+}
 
 /**
  * Convert hotkeys-js format to Tauri accelerator format.
@@ -130,6 +154,8 @@ export async function init(): Promise<boolean> {
       console.log('[Keyboard] No orphaned shortcuts to clear');
     }
 
+    await listenForFastRelease();
+
     isInitialized.set(true);
     lastError.set(null);
     console.log('[Keyboard] Global shortcut service initialized');
@@ -201,6 +227,7 @@ export async function registerShortcut(
           return;
         }
         if (event.state !== 'Pressed') return;
+        currentShortcutId = event.id;
         if (currentShouldDisable?.()) {
           console.log('[Keyboard] Callback disabled');
           return;
@@ -228,8 +255,10 @@ export async function registerShortcut(
         console.warn(
           `[Keyboard] Register attempt ${attempt}/${MAX_ATTEMPTS} failed (${message}) - retrying in ${RETRY_DELAY_MS}ms`
         );
+        // Only this accelerator: unregisterAll would also drop shortcuts Rust
+        // owns (the global Esc cancel, dev F5 reload).
         try {
-          await unregisterAll?.();
+          await unregister(accelerator);
         } catch {
           /* ignore */
         }
@@ -297,6 +326,7 @@ export async function unregisterCurrent(): Promise<void> {
     currentCallback = null;
     currentShouldDisable = null;
     currentOnRelease = null;
+    currentShortcutId = null;
   } catch (error) {
     console.error('[Keyboard] Failed to unregister:', error);
   }
@@ -314,6 +344,7 @@ export async function cleanup(): Promise<void> {
     currentCallback = null;
     currentShouldDisable = null;
     currentOnRelease = null;
+    currentShortcutId = null;
     console.log('[Keyboard] Cleaned up all global shortcuts');
   } catch (error) {
     console.error('[Keyboard] Failed to cleanup:', error);
@@ -326,7 +357,7 @@ export async function cleanup(): Promise<void> {
 
 /** Context object passed to setupGlobalKeyboard from the page component. */
 export interface KeyboardContext {
-  /** @deprecated - use mustInvoke from $lib/ipc/invoke directly */
+  /** @deprecated - use mustInvoke from #lib/ipc/invoke directly */
   invoke?: unknown;
   /** Check if any modal is open (includes modalController registrations) */
   isAnyModalOpen: () => boolean;

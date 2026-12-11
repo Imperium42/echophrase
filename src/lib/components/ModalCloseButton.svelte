@@ -6,7 +6,7 @@ SPDX-License-Identifier: MPL-2.0
 
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { t } from '$lib/locales';
+  import { t } from '#lib/locales/index.ts';
 
   export let onClose: () => void;
 

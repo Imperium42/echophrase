@@ -6,9 +6,9 @@ SPDX-License-Identifier: MPL-2.0
 
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { classifyRecordingError } from '$lib/types/errors';
-  import { t } from '$lib/locales';
-  import { Icon } from '$lib/icons';
+  import { classifyRecordingError } from '#lib/types/errors.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
   interface Props {
     isRecording?: boolean;

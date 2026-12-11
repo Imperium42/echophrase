@@ -7,7 +7,7 @@ SPDX-License-Identifier: MPL-2.0
 <script lang="ts">
   /**
    * Internal renderer for Simple Icons brand glyphs. Use `<Icon name="brand-..." />`
-   * from `$lib/icons` instead of importing this directly.
+   * from `#lib/icons/index.ts` instead of importing this directly.
    */
   export let title: string;
   export let path: string;

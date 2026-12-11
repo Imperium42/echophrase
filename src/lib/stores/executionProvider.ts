@@ -4,7 +4,7 @@
 
 import { writable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { mustInvoke } from '$lib/ipc/invoke';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
 
 const EP_DETECT_TIMEOUT_MS = 8_000;
 

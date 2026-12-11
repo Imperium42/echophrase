@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { writable } from 'svelte/store';
-import type { TranscriptionState } from '$lib/types/transcription';
-import { defaultState } from '$lib/types/transcription';
+import type { TranscriptionState } from '#lib/types/transcription.ts';
+import { defaultState } from '#lib/types/transcription.ts';
 import { createTranscriptionActions } from './transcriptionActions';
 
 // Create transcription store

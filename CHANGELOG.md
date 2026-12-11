@@ -6,11 +6,90 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Added
 - The command-line `transcode` tool (and its MCP tool) now reads MP3, M4A, FLAC, OGG, MP4 and other common audio and video files, not just WAV.
+- Homebrew, winget and Scoop installs now get update notices too: when a newer version is out, the update banner shows the exact command to run (with a copy button) and the release notes. The official download from echophrase.com/download updates itself.
+
+### Fixed
+- Update notes: fixed uneven spacing between versions and their sections.
+
+## [v1.3.3] - 2026-12-05
+<!-- discord: fixed the recording overlay showing in a black box on windows after a graphics driver reset -->
+
+### Fixed
+- Windows: the recording overlay could show inside a black box after a graphics driver reset, until the app was restarted.
+
+## [v1.3.2] - 2026-12-04
+<!-- discord: macos gets the v1.3.1 security updates and safer updates -->
+
+### Fixed
+- macOS: v1.3.1 was only published for Windows, which also broke the Mac download link. This release brings its changes to the Mac.
+
+### Developers
+- The release workflow no longer publishes when the macOS build did not finish. A published release cannot take more uploads, so a missing platform could not be added afterwards.
+
+## [v1.3.1] - 2026-12-03
+<!-- discord: security updates for bundled libraries and the updater, safer macos updates, fixed tray hover text on windows -->
+
+### Improved
+- Security updates for bundled libraries, including the in-app updater.
+- macOS: a failed update can no longer leave you without the app installed.
+
+### Fixed
+- Windows: hovering the tray icon now shows whether Echophrase is idle, recording or transcribing.
+
+### Developers
+- Updated to Tauri 2.13 and tauri-plugin-updater 2.14.1. Building now needs Rust 1.94 or newer (`rustup update stable`). The tray-icon fork is rebased on 0.27. See [ADR 0008](https://docs.echophrase.com/developers/decisions/0008-tauri-2-13-rust-1-94).
+- Committing a dependency change (`Cargo.lock`, `bun.lock`) now regenerates the third-party notices in the same commit, so the "Attribution is current" check no longer fails afterwards. It needs `cargo-about` at the version `ci.yml` pins.
+- `static/index.html` is no longer tracked. It is build output, so it showed up as modified after every build.
+- Beta releases are retired: the release workflow rejects `-beta`/`-alpha`/`-rc` tags and the `release:beta` script is gone.
+
+## [v1.3.0] - 2026-12-02
+<!-- discord: new seamless model updates, up to 1.9x faster than handy on short dictations on windows, hold-to-talk stops the instant you let go -->
+
+### Added
+- Model Updates: when a model you already have gets an improvement, Echophrase offers it with its own notes. Model updates are seamless: only the new part is downloaded and the app does not restart. The first one is for Parakeet-TDT 0.6B: longer dictations transcribe up to 15% faster.
+
+### Improved
+- Windows: text is pasted about a tenth of a second sooner after you stop recording.
+- Windows: hold-to-talk now stops the instant you let go of the key (it could lag by up to 50 ms).
+- The first dictation after the app starts is about a second faster on GPU (the model is warmed up while it loads).
+- Windows: transcription on a GPU is about twice as fast, most noticeable on short dictations.
+
+### Fixed
+- Pressing Tab in an open dialog no longer reaches the buttons behind it.
+
+### Developers
+- `bun run tauri:build` (and `tauri:build:mac`) now build the frontend first. Before, a stale `static/` could produce an app that never left the splash screen.
+- Updated to parakeet-rs 0.4.4 (our fork, two small patches) and ort 2.0.0-rc.15. ONNX Runtime stays on 1.24.4. All ONNX sessions now share one environment: `setup/ort_runtime.rs::ort_environment()`.
+- Model updates are declared in `src-tauri/src/models/updates.rs`: list the new file there and in the model's `model_files` (never in its checker), say where it is used (`used_on`: an update is not offered on a provider that would ignore it), pin its SHA256 in `manifest.rs`, and add notes under `modelUpdate.notes.<id>` in the three locale files.
+- New `scripts/bench/e2e_latency.py`: measures hotkey release to pasted text for any push-to-talk app on Windows. The app logs `[stop timing]` lines with the time spent in each stage.
+
+## [v1.2.1] - 2026-11-30
+<!-- discord: new recording overlay with live waveform, new Esc to cancel a recording, new space after complete sentences, new transcript history size setting, fixed settings search in Chinese -->
+
+### Added
+- New setting, on by default: Append Space After Complete Sentences (Settings > Recording). Back-to-back dictations no longer run together after a period, question mark or exclamation mark.
+
+### Improved
+- Settings search now finds the space options when you search "space".
+
+## [v1.2.0] - 2026-11-30
+<!-- discord: new recording overlay with live waveform, new Esc to cancel a recording, new transcript history size setting, fixed settings search in Chinese -->
+
+### Added
+- Recording Overlay: a small floating pill with a live waveform shows while you record, in any app, including full-screen apps and other Spaces on macOS, and never takes focus from the app you are typing in. Cancel with its X or by pressing Esc (Windows and macOS; turn Esc off in Settings > Hotkeys). Pick its screen corner or turn it off in Settings > Customize.
 - Choose how many recent transcripts the history keeps (1-10), or turn it off: Settings > Customize > Transcript History.
 
 ### Fixed
 - Settings search now works with Chinese keywords (eg 歷史, 隱私, 显卡), and English keywords still work in a Chinese UI.
 - The MCP Server docs link in Settings now opens the right page.
+
+### Improved
+- Refreshed the startup loading animation.
+- The "mic settings" link shown when no sound is detected now opens Settings searched to your input options.
+
+### Developers
+- Rust test runs are about 5x faster (no more duplicate library build for doctests and the app binary).
+- Release notes: a `### Developers` section like this one is hidden in the update dialog unless "Show developer changes" is ticked.
 
 ## [v1.1.0] - 2026-11-26
 

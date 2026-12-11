@@ -10,29 +10,32 @@ in the version we actually ship.
 Add an entry when you work around a bug you do not own. Include the symptom, the
 real cause, where the workaround lives, and what would let us drop it.
 
-| Issue | Area | Status |
-|-------|------|--------|
-| [data: URL truncated at `#`](#tauri-data-url-truncated-at-the-first-) | Splash | Open upstream |
-| [Titlebar buttons dead after show()](#tao-titlebar-buttons-unresponsive-on-linuxwayland) | Windowing | Open upstream |
-| [WSLg render tearing](#wslg-dma-buf-renderer-tearing) | Linux/WSL | Environment workaround |
-| [ORT static linking ABI](#ort-msvc-stl-abi-coupling-when-statically-linked) | Transcription | Resolved by load-dynamic |
-| [Parakeet TDT drops sentences](#parakeet-tdt-collapses-tokens-without-timestampmodewords) | Transcription | Workaround required |
-| [cpal pulls a conflicting windows-core](#cpal-can-resolve-a-conflicting-windows-core) | Windows build | Held by Cargo.lock only |
-| [Tauri: new resource files not copied to dev exe](#tauri-new-resource-files-are-not-copied-next-to-the-dev-exe) | Windows dev | Workaround required |
-| [DirectML: System32 copy too old](#directml-the-copy-in-system32-is-too-old-for-ort-124) | Windows runtime | Workaround required |
-| [tao panics after Windows ends the session](#tao-cannot-move-state-from-destroyed-after-wm_endsession) | Windows shutdown | Workaround required |
-| [Linux: F13-F24 hotkeys don't register](#linux-f13-f24-hotkeys-dont-register-on-a-stock-keymap) | Linux hotkeys | User keymap fix |
-| [WSLg: Ctrl+Shift+Space is reserved](#wslg-ctrlshiftspace-is-reserved-by-the-compositor) | WSL hotkeys | Upstream, no fix |
-| [Windows: admin windows block paste](#windows-admin-elevated-windows-block-paste-and-injected-hotkeys) | Windows input | OS design, no fix |
-| [Windows: tray pin reset once on 1.0](#windows-tray-always-show-pin-reset-once-on-the-update-to-10) | Windows tray | One-time, by design |
-| [rollup-license-plugin: license file pick is random](#rollup-license-plugin-picks-a-license-file-in-readdir-order) | Attribution CI | Workaround required |
+| Issue                                                                                                              | Area             | Status                   |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------- | ------------------------ |
+| [data: URL truncated at `#`](#tauri-data-url-truncated-at-the-first-)                                              | Splash           | Open upstream            |
+| [Titlebar buttons dead after show()](#tao-titlebar-buttons-unresponsive-on-linuxwayland)                           | Windowing        | Open upstream            |
+| [WSLg render tearing](#wslg-dma-buf-renderer-tearing)                                                              | Linux/WSL        | Environment workaround   |
+| [ORT static linking ABI](#ort-msvc-stl-abi-coupling-when-statically-linked)                                        | Transcription    | Resolved by load-dynamic |
+| [Parakeet TDT drops sentences](#parakeet-tdt-collapses-tokens-without-timestampmodewords)                          | Transcription    | Workaround required      |
+| [cpal pulls a conflicting windows-core](#cpal-can-resolve-a-conflicting-windows-core)                              | Windows build    | Held by Cargo.lock only  |
+| [Tauri: new resource files not copied to dev exe](#tauri-new-resource-files-are-not-copied-next-to-the-dev-exe)    | Windows dev      | Workaround required      |
+| [DirectML: System32 copy too old](#directml-the-copy-in-system32-is-too-old-for-ort-124)                           | Windows runtime  | Workaround required      |
+| [DirectML: only the first input shape is fast](#directml-only-the-first-input-shape-is-fast)                       | Transcription    | Workaround required      |
+| [tao panics after Windows ends the session](#tao-cannot-move-state-from-destroyed-after-wm_endsession)             | Windows shutdown | Workaround required      |
+| [Linux: F13-F24 hotkeys don't register](#linux-f13-f24-hotkeys-dont-register-on-a-stock-keymap)                    | Linux hotkeys    | User keymap fix          |
+| [WSLg: Ctrl+Shift+Space is reserved](#wslg-ctrlshiftspace-is-reserved-by-the-compositor)                           | WSL hotkeys      | Upstream, no fix         |
+| [Windows: key release arrives up to 50 ms late](#windows-key-release-arrives-up-to-50-ms-late)                     | Windows hotkeys  | Workaround required      |
+| [Windows: admin windows block paste](#windows-admin-elevated-windows-block-paste-and-injected-hotkeys)             | Windows input    | OS design, no fix        |
+| [Windows: tray pin reset once on 1.0](#windows-tray-always-show-pin-reset-once-on-the-update-to-10)                | Windows tray     | One-time, by design      |
+| [rollup-license-plugin: license file pick is random](#rollup-license-plugin-picks-a-license-file-in-readdir-order) | Attribution CI   | Workaround required      |
 
 ---
 
 ## Tauri: data: URL truncated at the first `#`
 
 **Upstream:** [tauri-apps/tauri#15966](https://github.com/tauri-apps/tauri/issues/15966) (filed 2026-09-03, open)
-**Affects:** tauri 2.11.5. Any `data:` URL webview in an app that declares a CSP.
+**Affects:** tauri 2.11.5 through 2.13.0 (re-checked on the 2.13 bump: the issue is closed upstream
+but `manager/webview.rs` still re-serializes unencoded). Any `data:` URL webview in an app that declares a CSP.
 
 **Symptom.** The splash window opens as a blank white rectangle. No error, no
 warning, nothing in the log.
@@ -41,7 +44,7 @@ warning, nothing in the log.
 `manager/webview.rs` (~L484-497): it decodes the base64, injects the CSP, then
 re-serializes with `url.set_path(&format!("{},{}", mime::TEXT_HTML, document.html()))`.
 The HTML goes back in raw, so the first `#` in the markup starts the URL
-*fragment* and the webview receives a document truncated at that byte. A hex
+_fragment_ and the webview receives a document truncated at that byte. A hex
 color at byte 86 cut our splash off mid-`<style>`.
 
 **Workaround.** No `#` anywhere in `SPLASH_HTML`: `rgb()` colors, and CSS
@@ -111,14 +114,14 @@ behind the version ORT's DirectML build is made against. If `DirectML.dll` is no
 `onnxruntime.dll`, ORT loads the inbox copy and ops fail (next-plaid#204: Win11 22H2/23H2
 loaded inbox 1.8.0 and `MatMulIntegerToFloat` failed with `0x80070057`).
 
-| Windows build | Inbox DirectML |
-|---|---|
-| Win10 1903 (18362) | 1.0.0 |
-| Win10 2004 (19041) | 1.1.0 |
-| Win11 21H2 (22000) | 1.6.0 |
-| Win11 22H2 / 23H2 (22621 / 22631) | 1.8.0 |
-| Win11 24H2 (26100) | 1.13.1 |
-| 1.15.1-1.15.4 | Redistributable (NuGet) only, never inbox |
+| Windows build                     | Inbox DirectML                            |
+| --------------------------------- | ----------------------------------------- |
+| Win10 1903 (18362)                | 1.0.0                                     |
+| Win10 2004 (19041)                | 1.1.0                                     |
+| Win11 21H2 (22000)                | 1.6.0                                     |
+| Win11 22H2 / 23H2 (22621 / 22631) | 1.8.0                                     |
+| Win11 24H2 (26100)                | 1.13.1                                    |
+| 1.15.1-1.15.4                     | Redistributable (NuGet) only, never inbox |
 
 Per Microsoft's version history, 1.15.4 is "Redistributable only | Microsoft.AI.DirectML.1.15.4".
 The `Microsoft.ML.OnnxRuntime.DirectML` 1.24.4 nuspec depends on `Microsoft.AI.DirectML` 1.15.4.
@@ -135,6 +138,53 @@ bundle Microsoft's (closed-source, Microsoft-signed) `DirectML.dll`. We asked Si
 whether that counts under their "System Libraries" exception for free OSS signing:
 [SignPath/fdn-website#29](https://github.com/SignPath/fdn-website/issues/29) (open, 2026-11-24).
 DirectML stays bundled either way.
+
+---
+
+## DirectML: only the first input shape is fast
+
+**Upstream:** ONNX Runtime DirectML execution provider (behavior measured, not documented).
+Patch carried in our parakeet-rs fork, see "Enforced by".
+
+**Symptom.** Nothing fails. Every transcription on a Windows GPU is just about 200 ms slower
+than it has to be. Standalone, RTX 5080, DirectML 1.15.4, ORT 1.24.4, Parakeet TDT 0.6B v3,
+4.4 s clip:
+
+| Test                                            |            Inference |
+| ----------------------------------------------- | -------------------: |
+| Same length as the first inference after load   |               ~45 ms |
+| Any other length, first time or repeated        |          ~200-270 ms |
+| Two lengths alternating                         |     ~220-240 ms each |
+| Same as the first length, 8 s idle between runs | ~40-45 ms (not idle) |
+
+**Cause.** A DirectML session runs only the first input shape it sees on its fast path. Any
+other audio length takes a slow path with a flat ~200 ms floor (3 s to 20 s clips all landed
+at 200-265 ms). Dictations never repeat a length, so in practice every call was slow.
+`ep.dml.disable_graph_fusion=1` and `ep.dml.disable_memory_arena=1` changed nothing.
+
+**Workaround.** Give the encoder one shape, always: zero-pad the encoder FEATURES to 40 s
+(4000 frames, the longest chunk `transcription/chunking.rs` produces), pass the real length so
+the encoder masks the padding, stop decoding at `encoded_lengths`, and make the warm-up at
+model load the first inference so that shape is the fast one. Result: ~62 ms at 4.4 s, ~90 ms
+at 13.4 s, ~133 ms at 28.5 s, text identical to the unpadded path (numbers in `BENCHMARKS.md`).
+
+**Do not pad the audio instead.** It is the obvious simpler fix and it is wrong: zero-padding
+and noise-floor padding the samples to 40 s both returned EMPTY text on a real voice recording
+and on a noisy clip (the per-utterance feature normalization gets skewed). Clean text-to-speech
+clips passed and hid it.
+
+**Padding is not always a win.** DirectML is the Windows default and falls back to the CPU
+without an error when there is no usable GPU; on the CPU a 40 s input costs far more than it
+saves. So the load path times one short clip both ways and keeps the padding only if it was
+not slower (`keep_padding_if_faster`). CPU and CoreML never pad.
+
+**Enforced by:** `src-tauri/src/transcription/onnx_backend.rs` (`FIXED_SHAPE_SECS`,
+`load_parakeet_tdt`: `set_pad_frames` BEFORE `warm_up_parakeet_tdt`, then
+`keep_padding_if_faster`) and the `set_pad_frames` patch in the parakeet-rs fork pinned in
+`src-tauri/Cargo.toml` (`Imperium42/parakeet-rs`, branch `echophrase-patches`; the padding
+commit is also alone on `fixed-shape-padding`. Drop the fork once upstream ships `set_pad_frames`
+and `from_pretrained_with_decoder_joint`). Nothing fails if you remove any of it or reorder the warm-up; you only
+lose the speed, so check the `[ONNX timing] fixed-shape padding on` log line after touching it.
 
 ---
 
@@ -201,7 +251,8 @@ back to `CARGO_MANIFEST_DIR/resources/ort/directml/onnxruntime.dll`. Release bui
 
 **Upstream:** [tauri-apps/tao#1310](https://github.com/tauri-apps/tao/issues/1310) (open),
 fixed in tao 0.37.0 by [tauri-apps/tao#1157](https://github.com/tauri-apps/tao/pull/1157)
-**Affects:** tao 0.35.x (tauri 2.11.x, what we ship). Windows only.
+**Affects:** tao 0.35.x (tauri 2.11.x). We now ship tao 0.38 (tauri 2.13), which has the upstream
+fix; the workaround stays, see "Drop it when". Windows only.
 
 **Symptom.** The app crashes with `panicked at ... tao-0.35.3\src\platform_impl\windows\event_loop\runner.rs:371:
 cannot move state from Destroyed` while Windows signs out, shuts down or restarts, or when an
@@ -221,8 +272,10 @@ and force-exiting there would kill every relaunch. Decision logic and tests:
 
 **Drop it when:** probably never outright. tao 0.37's fix calls `std::process::exit(0)`, which on
 Windows still runs DLL detach for ORT/DirectML and can hang (see `shutdown.rs`), so our
-`TerminateProcess` path stays the better exit. Re-check on the tauri 2.12 bump (blocked on the
-tray-icon GUID fork, see the `[patch.crates-io]` note in the root `Cargo.toml`).
+`TerminateProcess` path stays the better exit. Re-checked on the tauri 2.13 bump (tao 0.38): on
+`WM_ENDSESSION` tao calls `loop_destroyed()`, which dispatches `LoopDestroyed` (our `RunEvent::Exit`)
+synchronously BEFORE its own `std::process::exit(0)`, so our force-exit still ends the process first.
+Read from the tao source, not exercised with a real sign-out.
 
 ## Linux: F13-F24 hotkeys don't register on a stock keymap
 
@@ -266,6 +319,34 @@ happens: Ctrl+Shift held and released with no third key during a pick (the swall
 exactly like that), or when Ctrl+Shift+Space is the saved hotkey (it is the default).
 
 **Drop it when:** WSLg makes the debug binding optional or removes it.
+
+## Windows: key release arrives up to 50 ms late
+
+**Upstream:** `global-hotkey` 0.8.0 (under `tauri-plugin-global-shortcut`), by design since
+[global-hotkey#176](https://github.com/tauri-apps/global-hotkey/issues/176).
+
+**Symptom.** Nothing fails. With a hold-to-talk hotkey, the recording stops 0-50 ms after the
+key is let go (25 ms on average), and so does the pasted text.
+
+**Cause.** Windows' `RegisterHotKey` reports presses only. `global-hotkey` finds the release by
+polling `GetAsyncKeyState` in a thread that sleeps 50 ms between checks (before 0.8.0 it did not
+sleep and held a CPU core for the whole key hold).
+
+**Workaround.** `src-tauri/src/hotkey_release.rs` runs on every shortcut press, finds the held
+key and polls it every millisecond, then emits `hotkey-released` with the shortcut id.
+`keyboardService.ts` passes it to the same release handler as the plugin's `Released` event. The
+hold logic ignores whichever of the two arrives second, so the plugin's event stays as the
+fallback (it is the only one when no single held key can be identified).
+
+**Enforced by:** nothing fails if you remove it; hold-to-talk just gets slower again.
+`e2e_latency.py stages` shows it as "Hotkey release to stop command" (numbers: BENCHMARKS.md).
+Unit tests: `hotkey_release::tests`, and "fast key release from Rust" in
+`keyboardService.test.ts`.
+
+**Drop it when:** `global-hotkey` reports the release without a coarse poll (eg a low-level
+keyboard hook, or a short interval).
+
+---
 
 ## Windows: admin (elevated) windows block paste and injected hotkeys
 
@@ -324,3 +405,69 @@ file) through the plugin's typed `__mocks__.getLicenseFileName` hook, the only o
 exposes. Gated to the attribution build (`GEN_ATTRIBUTION=1`).
 
 **Drop it when:** the plugin sorts its candidates or offers a real option for this.
+
+---
+
+## WebView2: Windows "Text size" zooms fixed-size windows
+
+**Upstream:** WebView2 behavior, not a bug we can file against our code.
+**Affects:** Windows, any small fixed-size window. Seen on the recording overlay.
+
+**Symptom.** With Settings > Accessibility > Text size above 100%, the recording
+overlay pill renders larger than its window and the right side (the X) is cut off.
+
+**Cause.** WebView2 applies the OS text scale as a page zoom, but the window's
+size is set in logical pixels that only follow the display DPI.
+
+**Workaround.** `overlay::logical_size()` (`src-tauri/src/overlay/mod.rs`) reads
+`HKCU\Software\Microsoft\Accessibility\TextScaleFactor` on every show and grows
+the window by that factor. Handy's overlay does the same.
+
+**Drop it when:** WebView2 exposes the text scale in a way the window size follows
+automatically, or the overlay sizes itself from the page.
+
+---
+
+## tao: a transparent window turns opaque black after DWM restarts
+
+**Upstream:** tao `event_loop.rs` carries the FIXME itself ("detect WM_DWMCOMPOSITIONCHANGED and
+call DwmEnableBlurBehindWindow if necessary"). No upstream issue found (searched 2026-12-05).
+**Affects:** tao 0.35 through 0.38 on Windows (Tauri 2.11.5 through 2.13.0), any `transparent(true)`
+window. Our only one is the recording overlay.
+
+**Symptom.** The recording overlay pill sits in an opaque black rectangle the size of its window.
+It stays that way until the app restarts. Seen 2026-12-05 on a v1.3.0 install: the event log showed
+`dwm.exe` crashing with NVIDIA driver errors (nvlddmkm 153) the evening before.
+
+**Cause.** tao makes a window see-through with one `DwmEnableBlurBehindWindow` call (an empty blur
+region) when the window is created. The setting is held by the Desktop Window Manager, so a new
+`dwm.exe` (GPU driver reset, DWM crash) no longer has it. Measured on a healthy overlay: turning
+the setting off from outside gives the same black box, turning it back on fixes it. A WebView2 GPU
+process restart alone does NOT cause it. The DWM restart itself was not reproduced (it needs an
+elevated kill of `dwm.exe`); it is inferred from the event log and the timing.
+
+**Workaround.** `overlay::reapply_transparency()` (`src-tauri/src/overlay/mod.rs`) repeats tao's
+call on every show, before `ShowWindow`. A DWM restart while the pill is on screen still leaves it
+black until the next recording.
+
+**Drop it when:** tao re-applies the blur region itself after DWM restarts.
+
+---
+
+## tao: `focused(false)` only applies to the first show
+
+**Upstream:** tao `window_state.rs` (`MARKER_DONT_FOCUS` is cleared on first show).
+**Affects:** tao 0.35 through 0.38 on Windows (Tauri 2.11.5 through 2.13.0; 0.38 still removes the
+marker right after creating an unfocused window).
+
+**Symptom.** None visible yet; found in review. The second and later `show()` of a
+non-focusable window use `SW_SHOW`, which can activate it and pull focus away from
+the app the user is dictating into, so paste-at-cursor lands in the wrong place.
+
+**Workaround.** On Windows the recording overlay shows with
+`ShowWindow(SW_SHOWNOACTIVATE)` and hides with `ShowWindow(SW_HIDE)` directly
+(`platform_show` / `platform_hide` in `src-tauri/src/overlay/mod.rs`). Both
+directions go through Win32 so tao's cached visible flag is never consulted.
+
+**Drop it when:** tao keeps `SW_SHOWNOACTIVATE` for windows built with
+`focused(false)` / `focusable(false)` on every show.

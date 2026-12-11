@@ -129,6 +129,8 @@
   "hotkeys": {
     "title": "Hotkeys",
     "toggleRecording": "Toggle Recording",
+    "cancelEsc": "Esc cancels recording",
+    "cancelEscHint": "Press Esc in any app to cancel a hotkey recording and discard it. While you record, Esc goes to Echophrase only; at other times (and in open mic) it works as usual.",
     "registerFailed": "Could not register this hotkey - another app or Echophrase instance may be using it.",
     "globalHint": "Works globally when app is running",
     "focusHint": "Tip: ESC or Spacebar also work when focused",
@@ -262,8 +264,20 @@
     "historyPrefix": "Keep last",
     "historyHint": "Lets you page back through your recent transcripts. Kept in memory only: never saved to disk and cleared when you quit. When off, only your latest transcript is shown.",
     "historyCountAria": "How many recent transcripts to keep",
+    "overlayLabel": "Recording Overlay",
+    "overlayHint": "Shows a small floating pill with a live waveform while you record, so you can see Echophrase is listening from any app. Its X cancels the recording. Pick where it sits below.",
+    "overlayPositionAria": "Recording overlay position",
+    "overlayPositionTopLeft": "Top left",
+    "overlayPositionTopCenter": "Top center",
+    "overlayPositionTopRight": "Top right",
+    "overlayPositionBottomLeft": "Bottom left",
+    "overlayPositionBottomCenter": "Bottom center",
+    "overlayPositionBottomRight": "Bottom right",
     "minimizeToTrayOnClose": "Minimize to Tray on Close",
     "minimizeToTrayOnCloseHint": "Clicking X hides the app to the system tray instead of quitting"
+  },
+  "overlay": {
+    "cancel": "Cancel recording"
   },
   "accessibilityPermission": {
     "title": "Why we need Accessibility",
@@ -303,7 +317,9 @@
     "convertSpokenPunctuation": "Convert Exclamation/Question Marks",
     "convertSpokenPunctuationHint": "Say \"question mark\" or \"exclamation mark\" and it becomes a literal \"?\" or \"!\".",
     "appendSpaceIncomplete": "Append Space to Incomplete Sentences",
-    "appendSpaceIncompleteHint": "Lets you pause mid-sentence and keep dictating without adding a space each time. When a transcription doesn't end with . ! or ?, a trailing space is added automatically."
+    "appendSpaceIncompleteHint": "Lets you pause mid-sentence and keep dictating without adding a space each time. When a transcription doesn't end with . ! or ?, a trailing space is added automatically.",
+    "appendSpaceComplete": "Append Space After Complete Sentences",
+    "appendSpaceCompleteHint": "Adds a trailing space when a transcription ends with . ! or ?, so your next dictation doesn't run into the previous sentence."
   },
   "data": {
     "title": "Legal",
@@ -615,19 +631,35 @@
     "metalUnavailable": "Using CPU (Metal unavailable on this macOS version)",
     "unableToDetect": "Unable to detect GPU configuration"
   },
+  "modelUpdate": {
+    "title": "Model Update",
+    "subtitle": "{model} - {size} MB",
+    "updateNow": "Update Model",
+    "noRestart": "Model updates are seamless and won't require an app restart.",
+    "downloading": "Downloading... {progress}%",
+    "reloading": "Reloading the model...",
+    "failed": "The model update failed. It will be offered again the next time you start the app.",
+    "notes": {
+      "parakeet-tdt-fast-decoder": "### Faster transcription\n- Longer dictations (around 30 seconds) transcribe up to 15% faster. Short ones stay as fast as they were.\n- Adds one small file (18 MB) to the model you already have. Nothing else is downloaded again."
+    }
+  },
   "update": {
+    "managedLead": "Upgrade with your package manager:",
+    "managedHint": "Want updates that just happen, with no commands? Download the official build for seamless in-app updates.",
+    "managedHintLink": "Get it at echophrase.com/download",
+    "hideReleaseNotes": "Hide release notes",
     "update": "Update",
     "updateAvailable": "Update Available",
     "versionLabel": "Version {version}",
     "updateNow": "Update Now",
     "later": "Later",
     "defaultNotes": "Bug fixes and improvements.",
-    "versionAvailable": "Version {version} is available!\n\n{notes}",
     "title": "Version {version} is available",
     "currentVersion": "You have {version}",
     "releaseNotes": "Release notes",
     "viewReleaseNotes": "Release notes",
-    "releaseNotesTitle": "Latest Release Notes",
+    "showDevChanges": "Show developer changes",
+    "notesNotBundled": "Release notes for v{version} are not included in this build.",
     "downloading": "Downloading...",
     "installing": "Installing update...",
     "installingSub": "The app will restart automatically",
@@ -738,9 +770,9 @@
     "transform": "transform, grammar, ai, rewrite, rules, post-processing",
     "output": "output, clipboard, paste, copy, file, save, post-record",
     "audio": "audio, microphone, mic, input, device, recording device",
-    "recording": "recording, vad, voice activity, silence, filler words, numbers",
-    "hotkeys": "hotkeys, keyboard, shortcut, keybinding, press to talk",
-    "customize": "customize, theme, appearance, ui, preview, speed, toast, history, transcript, privacy, copy last, hover, tray",
+    "recording": "recording, vad, voice activity, silence, filler words, numbers, space, spacing, trailing space, punctuation",
+    "hotkeys": "hotkeys, keyboard, shortcut, keybinding, press to talk, esc, escape, cancel, discard, abort",
+    "customize": "customize, theme, appearance, ui, preview, speed, toast, history, transcript, privacy, copy last, hover, tray, overlay, recording overlay, waveform, floating, position, corner",
     "mcpServer": "mcp, cli, claude, agent, transcribe",
     "accessibility": "accessibility, zoom, scale, scaling, text size, a11y",
     "data": "data, privacy, delete, cache, storage, reset, clear",

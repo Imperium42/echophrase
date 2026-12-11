@@ -12,8 +12,8 @@ SPDX-License-Identifier: MPL-2.0
    * Modern flat design - no boxed icon.
    */
 
-  import { Icon } from '$lib/icons';
-  import { t } from '$lib/locales';
+  import { Icon } from '#lib/icons/index.ts';
+  import { t } from '#lib/locales/index.ts';
 
   interface Props {
     /** Header title */

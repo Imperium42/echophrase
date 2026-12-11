@@ -30,6 +30,8 @@ jobs:
       - run: bun run test:run
       # Production build also runs the license guard in vite.config.js.
       - run: bunx --bun vite build --mode production
+      # vite can exit 0 without writing the site (seen with SvelteKit 3 on Bun 1.2).
+      - run: test -f static/_app/version.json || { echo "::error::vite build wrote no output"; exit 1; }
 
   # Decides whether the Rust matrix needs to run: only when something Rust can see
   # changed (the crates, Cargo files, toolchain, files compiled or bundled into the
@@ -84,6 +86,10 @@ jobs:
         # after merge, not on the PR.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04","windows-latest"]' || '["ubuntu-24.04","windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
+    env:
+      # No debug info for CI builds (test inherits dev): much less to codegen and
+      # link on a cold cache. Local builds keep full debug info.
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -141,7 +147,7 @@ jobs:
       - name: Install cargo-about
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2
         with:
-          tool: cargo-about@0.9.1
+          tool: cargo-about@0.9.3  # keep in sync with the maintainer install (CLAUDE.md); versions dedupe notices differently
       - run: cargo about --version
       # Regenerates ATTRIBUTION.md + THIRD-PARTY-NOTICES.txt (the www sibling write is
       # skipped when ../echophrase-www is absent). Fails if the committed copies are stale.

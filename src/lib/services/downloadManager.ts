@@ -8,8 +8,8 @@
  */
 
 import { writable, derived, get } from 'svelte/store';
-import { DownloadStatus } from '$lib/types/models';
-import type { ModelDownloadProgress } from '$lib/types/models';
+import { DownloadStatus } from '#lib/types/models.ts';
+import type { ModelDownloadProgress } from '#lib/types/models.ts';
 
 export interface DownloadTask {
   id: string;

@@ -12,8 +12,8 @@
  * Zero Svelte / store / IPC dependencies - pass current state in by argument.
  */
 
-import type { ModelDefinition, ModelCategory } from '$lib/types/models';
-import type { GpuInfo } from '$lib/utils/GpuUtil';
+import type { ModelDefinition, ModelCategory } from '#lib/types/models.ts';
+import type { GpuInfo } from '#lib/utils/GpuUtil.ts';
 
 /**
  * Parse the `minVram` string on a `ModelDefinition` (e.g. `"4GB"`, `"512MB"`)

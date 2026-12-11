@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { writable } from 'svelte/store';
-import { isMac } from '$lib/utils/platform';
+import { isMac } from '#lib/utils/platform.ts';
 
 /**
  * State for the scripted marketing demo (DebugPanel > Demo).
@@ -20,6 +20,9 @@ import { isMac } from '$lib/utils/platform';
  * Parakeet 0.6B on GPU, and the empty-state hint shows the default hotkey.
  */
 export const demoSession = writable<boolean>(false);
+
+/** Version label the demo shows in the corner; empty = the app's real version. */
+export const demoVersionLabel = writable<string>('');
 
 /** Whether the demo options modal is open. */
 export const demoModalOpen = writable<boolean>(false);

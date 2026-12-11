@@ -42,8 +42,11 @@ strip = false
 # the user's "always show" pin survives updates that move the exe (Scoop
 # installs every version into its own directory). Upstream PR:
 # https://github.com/tauri-apps/tray-icon/pull/366 - drop this patch once it
-# is released and tauri exposes `with_guid`. Branch is 0.24.2 + the PR + a
-# process-wide `set_default_guid` (tauri's builder does not pass attributes
-# through yet).
+# is released and tauri exposes `with_guid`. The PR shipped in tray-icon 0.27;
+# the branch (`echophrase/0.27.0-guid`) is 0.27.0 + a process-wide
+# `set_default_guid`, still needed because tauri 2.13's builder does not pass
+# the attribute through, + a fix so `set_tooltip` passes the GUID (upstream
+# omits it, so every tooltip update fails for a GUID icon). When bumping tauri
+# to a tray-icon it does not match, redo those two commits on the new tag.
 [patch.crates-io]
-tray-icon = { git = "https://github.com/dylanh724/tray-icon", rev = "f0d1338a15f79b014180009f3dd55a81544ed244" }
+tray-icon = { git = "https://github.com/dylanh724/tray-icon", rev = "daef69ecc8ca3ded55491325f0f99ac2724b726d" }

@@ -17,8 +17,8 @@ SPDX-License-Identifier: MPL-2.0
    * or IPC directly.
    */
 
-  import { DEFAULT_JSON_TEMPLATE } from '$lib/composables/useTranscriptFormatter';
-  import { t } from '$lib/locales';
+  import { DEFAULT_JSON_TEMPLATE } from '#lib/composables/useTranscriptFormatter.ts';
+  import { t } from '#lib/locales/index.ts';
   import {
     prettifyJSONTemplate,
     validateJSONTemplate,

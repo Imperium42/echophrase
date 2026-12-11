@@ -23,7 +23,10 @@ export function mainKeyFromEvent(event: Pick<KeyboardEvent, 'key' | 'code'>): st
   // Some keys come through unidentified (eg Tab in some webviews); the code
   // still names the physical key: KeyA -> a, Digit7 -> 7, Tab -> tab.
   if (key === 'unidentified' && code) {
-    return code.replace(/^Key/, '').replace(/^Digit/, '').toLowerCase();
+    return code
+      .replace(/^Key/, '')
+      .replace(/^Digit/, '')
+      .toLowerCase();
   }
   return key;
 }

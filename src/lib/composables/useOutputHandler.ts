@@ -6,7 +6,7 @@ import type { InvokeArgs } from '@tauri-apps/api/core';
 import { useClipboard } from './useClipboard';
 import { tauriSettings } from './useTauriSettings';
 import { get } from 'svelte/store';
-import { isWSLAsync } from '$lib/utils/platform';
+import { isWSLAsync } from '#lib/utils/platform.ts';
 import {
   isAccessibilityError,
   refreshAccessibilityPermission,
@@ -19,7 +19,7 @@ import {
 export type OutputMode = 'paste_at_cursor' | 'copy_to_clipboard' | 'save_as_file';
 
 // Localized output modes are in settings.ts - use getAvailableOutputModes(t)
-export { getAvailableOutputModes } from '$lib/types/settings';
+export { getAvailableOutputModes } from '#lib/types/settings.ts';
 
 // Dynamic Tauri invoke reference
 let invoke: typeof import('@tauri-apps/api/core').invoke | null = null;

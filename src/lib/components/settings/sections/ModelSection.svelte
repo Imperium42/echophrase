@@ -14,17 +14,17 @@ SPDX-License-Identifier: MPL-2.0
 
   import { onMount } from 'svelte';
   import { SettingsSection } from '../primitives';
-  import { Icon } from '$lib/icons';
-  import { cmdGetModelsDir, cmdOpenDirectory } from '$lib/ipc/commands';
-  import { isWindows, isMac } from '$lib/utils/platform';
+  import { Icon } from '#lib/icons/index.ts';
+  import { cmdGetModelsDir, cmdOpenDirectory } from '#lib/ipc/commands.ts';
+  import { isWindows, isMac } from '#lib/utils/platform.ts';
   import { getSettingsContext } from '../context';
-  import { modelStore } from '$lib/stores/modelStore';
-  import { loadGpuInfo, type GpuInfo } from '$lib/utils/GpuUtil';
-  import { formatSize, getModelById } from '$lib/types/models';
-  import type { ChineseScript } from '$lib/types/settings';
-  import { availableLanguages } from '$lib/types/settings';
-  import { t } from '$lib/locales';
-  import { customModelChanged, getCustomModelInfo } from '$lib/services/customModelService';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { loadGpuInfo, type GpuInfo } from '#lib/utils/GpuUtil.ts';
+  import { formatSize, getModelById } from '#lib/types/models.ts';
+  import type { ChineseScript } from '#lib/types/settings.ts';
+  import { availableLanguages } from '#lib/types/settings.ts';
+  import { t } from '#lib/locales/index.ts';
+  import { customModelChanged, getCustomModelInfo } from '#lib/services/customModelService.ts';
 
   // Module-level cache: GPU hardware and execution-provider status are
   // effectively static for the lifetime of the process. Re-querying on every

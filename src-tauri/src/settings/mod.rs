@@ -22,6 +22,20 @@ pub const CONFIG_DIR_ENV: &str = "ECHOPHRASE_CONFIG_DIR";
 
 static SETTINGS_CACHE: RwLock<Option<AppSettings>> = RwLock::new(None);
 
+/// Parse settings.yaml. The single YAML entry point (see `to_yaml`).
+fn from_yaml(contents: &str) -> Result<AppSettings> {
+    Ok(serde_saphyr::from_str(contents)?)
+}
+
+/// Serialize settings.yaml. Block scalars are off so long strings stay on one
+/// plain line, matching byte for byte what the old `serde_yml` crate wrote.
+fn to_yaml(settings: &AppSettings) -> Result<String> {
+    // SerializerOptions is #[non_exhaustive], so no struct-update syntax.
+    let mut options = serde_saphyr::SerializerOptions::default();
+    options.prefer_block_scalars = false;
+    Ok(serde_saphyr::to_string_with_options(settings, options)?)
+}
+
 /// Default model ID - matches frontend MODEL_REGISTRY default
 pub const DEFAULT_MODEL_ID: &str = "parakeet-tdt-0.6b-v3";
 
@@ -71,6 +85,30 @@ fn clamp_idle_unload_minutes(minutes: u32) -> u32 {
 /// `HISTORY_LIMIT` in `src/lib/stores/lastRun.ts`.
 pub const MAX_HISTORY_LIMIT: u32 = 10;
 const MIN_HISTORY_LIMIT: u32 = 1;
+
+/// Where the recording overlay sits on screen. Kept in sync with
+/// `OVERLAY_POSITIONS` in `src/lib/types/settings.ts`.
+pub const OVERLAY_POSITIONS: [&str; 6] = [
+    "top-left",
+    "top-center",
+    "top-right",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+];
+
+fn default_overlay_position() -> String {
+    "bottom-center".to_string()
+}
+
+/// Unknown values fall back to the default instead of failing the patch.
+fn normalize_overlay_position(position: &str) -> String {
+    if OVERLAY_POSITIONS.contains(&position) {
+        position.to_string()
+    } else {
+        default_overlay_position()
+    }
+}
 
 fn default_history_limit() -> u32 {
     MAX_HISTORY_LIMIT
@@ -312,9 +350,13 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub append_space_incomplete: Option<bool>,
     #[serde(default)]
+    pub append_space_complete: Option<bool>,
+    #[serde(default)]
     pub convert_spoken_punctuation: Option<bool>,
     #[serde(default)]
     pub hotkey_mode: Option<String>,
+    #[serde(default)]
+    pub hotkey_cancel_enabled: Option<bool>,
     #[serde(default)]
     pub restore_clipboard_after_paste: Option<bool>,
     #[serde(default, deserialize_with = "double_option")]
@@ -359,6 +401,10 @@ pub struct SettingsPatch {
     pub history_enabled: Option<bool>,
     #[serde(default)]
     pub history_limit: Option<u32>,
+    #[serde(default)]
+    pub recording_overlay_enabled: Option<bool>,
+    #[serde(default)]
+    pub recording_overlay_position: Option<String>,
     #[serde(default)]
     pub voice_threshold: Option<u8>,
     /// Legacy keys from the removed cloud-sync and hosted-transcription features.
@@ -413,6 +459,7 @@ impl SettingsPatch {
             remove_filler_words,
             use_numeric_digits,
             append_space_incomplete,
+            append_space_complete,
             convert_spoken_punctuation,
             restore_clipboard_after_paste,
             auto_detected_model,
@@ -425,7 +472,9 @@ impl SettingsPatch {
             ui_scale_with_window,
             idle_unload_enabled,
             history_enabled,
+            recording_overlay_enabled,
             mcp_server_enabled,
+            hotkey_cancel_enabled,
         );
 
         // Nullable fields: outer Some means "mentioned", inner value is the
@@ -462,6 +511,9 @@ impl SettingsPatch {
         }
         if let Some(minutes) = self.idle_unload_minutes {
             s.idle_unload_minutes = clamp_idle_unload_minutes(minutes);
+        }
+        if let Some(position) = self.recording_overlay_position {
+            s.recording_overlay_position = normalize_overlay_position(&position);
         }
         if let Some(limit) = self.history_limit {
             s.history_limit = clamp_history_limit(limit);
@@ -529,11 +581,17 @@ pub struct AppSettings {
     #[serde(default = "default_true")]
     pub append_space_incomplete: bool, // Append trailing space when output lacks sentence-ending punctuation
     #[serde(default = "default_true")]
+    pub append_space_complete: bool, // Append trailing space after complete sentences (. ! ?)
+    #[serde(default = "default_true")]
     pub convert_spoken_punctuation: bool, // Turn spoken "question mark" / "exclamation mark" into ? / !
     /// Push to Talk hotkey behavior: "hybrid" (tap toggles, hold+release stops),
     /// "toggle", or "hold". Unknown values behave as hybrid on the frontend.
     #[serde(default = "default_hotkey_mode")]
     pub hotkey_mode: String,
+    /// Esc cancels an in-progress recording from any app (a global shortcut
+    /// held only while recording/transcribing; ignored on Linux).
+    #[serde(default = "default_true")]
+    pub hotkey_cancel_enabled: bool,
     /// Put the previous clipboard text back after paste at cursor (opt-in;
     /// reading the clipboard may need extra permission on macOS).
     #[serde(default)]
@@ -620,6 +678,13 @@ pub struct AppSettings {
     /// `history_enabled` is true.
     #[serde(default = "default_history_limit")]
     pub history_limit: u32,
+    /// Show the floating recording pill (waveform + cancel) while recording.
+    /// See `overlay`.
+    #[serde(default = "default_true")]
+    pub recording_overlay_enabled: bool,
+    /// One of `OVERLAY_POSITIONS`; only used when the overlay is enabled.
+    #[serde(default = "default_overlay_position")]
+    pub recording_overlay_position: String,
     /// VAD sensitivity as a percentage (0-100): the minimum voice level that
     /// triggers recording. Deliberately NOT cloud-synced - it is tuned to a
     /// specific microphone and room.
@@ -681,30 +746,34 @@ impl Default for AppSettings {
             remove_filler_words: true,            // Remove filler words by default
             use_numeric_digits: false,            // Don't convert numbers to digits by default
             append_space_incomplete: true, // Append trailing space for incomplete sentences by default
+            append_space_complete: true, // ...and after complete sentences, so dictations don't glue together
             convert_spoken_punctuation: true, // Spoken "question mark" -> ?
             hotkey_mode: default_hotkey_mode(), // Tap toggles, hold+release stops
+            hotkey_cancel_enabled: true, // Global Esc cancels while recording
             restore_clipboard_after_paste: false, // Keep the transcript on the clipboard
-            json_metadata_template: None,  // Use default JSON template
-            auto_detected_model: false,    // Not auto-detected until first launch detection runs
-            execution_provider: None,      // Auto-detect by default
-            transform_enabled: false,      // Transform disabled by default
+            json_metadata_template: None, // Use default JSON template
+            auto_detected_model: false,  // Not auto-detected until first launch detection runs
+            execution_provider: None,    // Auto-detect by default
+            transform_enabled: false,    // Transform disabled by default
             transform_model: Some(DEFAULT_TRANSFORM_MODEL_ID.to_string()), // Bundled tiny tier
             transform_rules: DEFAULT_TRANSFORM_RULES.to_string(), // Default transform rules
-            save_directory: None,          // No auto-save directory configured
-            ui_locale: "en".to_string(),   // Default to English UI
-            recording_mode: None,          // Defaults to push_to_talk
-            silence_timeout: None,         // Defaults to 5 seconds in frontend
+            save_directory: None,        // No auto-save directory configured
+            ui_locale: "en".to_string(), // Default to English UI
+            recording_mode: None,        // Defaults to push_to_talk
+            silence_timeout: None,       // Defaults to 5 seconds in frontend
             minimize_to_tray_on_close: true, // Hide to tray on X click by default
             tray_close_notice_shown: false, // Show first-close notification once
-            input_device: None,            // Use the system default input
+            input_device: None,          // Use the system default input
             chinese_script: default_chinese_script(), // Traditional output by default
             ui_scale_mode: "auto".to_string(), // System default size (no extra zoom) by default
-            ui_scale_manual: 1.0,          // 100% when switched to manual
-            ui_scale_with_window: false,   // Opt-in window-size scaling
-            idle_unload_enabled: false,    // Opt-in; keeps the model hot by default
+            ui_scale_manual: 1.0,        // 100% when switched to manual
+            ui_scale_with_window: false, // Opt-in window-size scaling
+            idle_unload_enabled: false,  // Opt-in; keeps the model hot by default
             idle_unload_minutes: default_idle_unload_minutes(),
             history_enabled: true, // Remember recent transcripts (in memory only)
             history_limit: default_history_limit(),
+            recording_overlay_enabled: true, // Floating recording pill on by default
+            recording_overlay_position: default_overlay_position(),
             voice_threshold: default_voice_threshold(), // 50% VAD sensitivity
             mcp_server_enabled: false,                  // Off by default
         }
@@ -723,7 +792,7 @@ impl AppSettings {
         let config_path = Self::config_path()?;
         let settings = if config_path.exists() {
             let contents = fs::read_to_string(&config_path)?;
-            let mut settings = serde_yml::from_str::<AppSettings>(&contents)?;
+            let mut settings = from_yaml(&contents)?;
             settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
             // One-time migration: "en" was the hardcoded default before any UI
             // existed to change it, so it was never a deliberate user choice.
@@ -768,7 +837,7 @@ impl AppSettings {
             fs::create_dir_all(parent)?;
         }
 
-        let yaml = serde_yml::to_string(self)?;
+        let yaml = to_yaml(self)?;
         fs::write(&config_path, yaml)?;
         Ok(())
     }
@@ -1057,10 +1126,21 @@ mod tests {
     fn legacy_telemetry_enabled_key_is_ignored_on_load() {
         // Pre-removal settings.yaml files still carry `telemetry_enabled`.
         let settings: AppSettings =
-            serde_yml::from_str("model: parakeet-tdt-0.6b-v3\ntelemetry_enabled: true\n").unwrap();
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\ntelemetry_enabled: true\n")
+                .unwrap();
         assert_eq!(settings.model, "parakeet-tdt-0.6b-v3");
-        let yaml = serde_yml::to_string(&settings).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
         assert!(!yaml.contains("telemetry"), "key is dropped on next save");
+    }
+
+    #[test]
+    fn hotkey_cancel_defaults_on_and_patch_toggles() {
+        let mut settings = AppSettings::default();
+        assert!(settings.hotkey_cancel_enabled, "defaults on");
+        let patch: SettingsPatch =
+            serde_json::from_str(r#"{"hotkey_cancel_enabled":false}"#).unwrap();
+        patch.apply_to(&mut settings);
+        assert!(!settings.hotkey_cancel_enabled);
     }
 
     #[test]
@@ -1098,7 +1178,7 @@ mod tests {
     fn convert_spoken_punctuation_defaults_on_and_patches() {
         // Pre-upgrade settings.yaml without the key must default ON
         let mut settings: AppSettings =
-            serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert!(settings.convert_spoken_punctuation);
         assert!(AppSettings::default().convert_spoken_punctuation);
 
@@ -1107,15 +1187,16 @@ mod tests {
         patch.apply_to(&mut settings);
         assert!(!settings.convert_spoken_punctuation);
 
-        let yaml = serde_yml::to_string(&settings).unwrap();
-        let reloaded: AppSettings = serde_yml::from_str(&yaml).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
+        let reloaded: AppSettings = serde_saphyr::from_str(&yaml).unwrap();
         assert!(!reloaded.convert_spoken_punctuation);
     }
 
     #[test]
     fn ui_scale_fields_default_when_missing() {
         // Simulates a pre-upgrade settings.yaml with no ui_scale_* keys
-        let settings: AppSettings = serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+        let settings: AppSettings =
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert_eq!(settings.ui_scale_mode, "auto");
         assert_eq!(settings.ui_scale_manual, 1.0);
         assert!(!settings.ui_scale_with_window);
@@ -1134,7 +1215,8 @@ mod tests {
             "qwen3-asr-0.6b",
             "custom",
         ] {
-            let settings: AppSettings = serde_yml::from_str(&format!("model: {}\n", id)).unwrap();
+            let settings: AppSettings =
+                serde_saphyr::from_str(&format!("model: {}\n", id)).unwrap();
             assert_eq!(settings.model, id, "model id '{}' was not preserved", id);
         }
     }
@@ -1143,7 +1225,7 @@ mod tests {
     /// leaving the app pointed at a model that cannot load.
     #[test]
     fn unknown_model_id_falls_back_to_default() {
-        let settings: AppSettings = serde_yml::from_str("model: not-a-real-model\n").unwrap();
+        let settings: AppSettings = serde_saphyr::from_str("model: not-a-real-model\n").unwrap();
         assert_eq!(settings.model, DEFAULT_MODEL_ID);
     }
 
@@ -1152,7 +1234,7 @@ mod tests {
     #[test]
     fn legacy_hosted_model_id_falls_back_to_default() {
         let settings: AppSettings =
-            serde_yml::from_str("model: hosted-whisper\nhosted_api_key: sk-old\n").unwrap();
+            serde_saphyr::from_str("model: hosted-whisper\nhosted_api_key: sk-old\n").unwrap();
         assert_eq!(settings.model, DEFAULT_MODEL_ID);
     }
 
@@ -1163,7 +1245,8 @@ mod tests {
         assert_eq!(defaults.idle_unload_minutes, 10);
 
         // Pre-upgrade settings.yaml with neither key
-        let settings: AppSettings = serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+        let settings: AppSettings =
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert!(!settings.idle_unload_enabled);
         assert_eq!(settings.idle_unload_minutes, 10);
     }
@@ -1175,8 +1258,8 @@ mod tests {
             idle_unload_minutes: 25,
             ..Default::default()
         };
-        let yaml = serde_yml::to_string(&settings).unwrap();
-        let parsed: AppSettings = serde_yml::from_str(&yaml).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
+        let parsed: AppSettings = serde_saphyr::from_str(&yaml).unwrap();
         assert!(parsed.idle_unload_enabled);
         assert_eq!(parsed.idle_unload_minutes, 25);
     }
@@ -1203,7 +1286,8 @@ mod tests {
         assert_eq!(defaults.history_limit, 10);
 
         // Pre-upgrade settings.yaml with neither key
-        let settings: AppSettings = serde_yml::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+        let settings: AppSettings =
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
         assert!(settings.history_enabled);
         assert_eq!(settings.history_limit, 10);
     }
@@ -1223,6 +1307,33 @@ mod tests {
     }
 
     #[test]
+    fn recording_overlay_defaults_on_and_patches() {
+        let settings: AppSettings = serde_saphyr::from_str(
+            "model: parakeet-tdt-0.6b-v3
+",
+        )
+        .unwrap();
+        assert!(settings.recording_overlay_enabled);
+
+        let mut settings = AppSettings::default();
+        let patch: SettingsPatch =
+            serde_json::from_str(r#"{"recording_overlay_enabled": false}"#).unwrap();
+        patch.apply_to(&mut settings);
+        assert!(!settings.recording_overlay_enabled);
+        assert_eq!(settings.recording_overlay_position, "bottom-center");
+
+        let patch: SettingsPatch =
+            serde_json::from_str(r#"{"recording_overlay_position": "top-left"}"#).unwrap();
+        patch.apply_to(&mut settings);
+        assert_eq!(settings.recording_overlay_position, "top-left");
+
+        let patch: SettingsPatch =
+            serde_json::from_str(r#"{"recording_overlay_position": "middle"}"#).unwrap();
+        patch.apply_to(&mut settings);
+        assert_eq!(settings.recording_overlay_position, "bottom-center");
+    }
+
+    #[test]
     fn ui_scale_fields_round_trip() {
         let settings = AppSettings {
             ui_scale_mode: "manual".to_string(),
@@ -1231,8 +1342,8 @@ mod tests {
             ..Default::default()
         };
 
-        let yaml = serde_yml::to_string(&settings).unwrap();
-        let parsed: AppSettings = serde_yml::from_str(&yaml).unwrap();
+        let yaml = to_yaml(&settings).unwrap();
+        let parsed: AppSettings = serde_saphyr::from_str(&yaml).unwrap();
         assert_eq!(parsed.ui_scale_mode, "manual");
         assert_eq!(parsed.ui_scale_manual, 1.5);
         assert!(parsed.ui_scale_with_window);
@@ -1323,5 +1434,63 @@ mod patch_tests {
         )
         .expect("legacy cloud-sync keys must not fail a patch");
         assert_eq!(Some("dark".to_string()), patch.theme);
+    }
+}
+
+/// settings.yaml compatibility with files written by the old `serde_yml` crate.
+#[cfg(test)]
+mod yaml_compat_tests {
+    use super::*;
+
+    /// Default settings exactly as `serde_yml` 0.0.12 wrote them (v1.1.0).
+    const SERDE_YML_DEFAULT: &str = include_str!("fixtures/settings_serde_yml_default.yaml");
+
+    #[test]
+    fn writer_output_matches_serde_yml_byte_for_byte() {
+        // The fixture was captured off macOS; the default hotkey is per-platform
+        // (macOS = f13), so swap in this platform's default before comparing.
+        let defaults = AppSettings::default();
+        let expected = SERDE_YML_DEFAULT.replacen(
+            "hotkey: ctrl+shift+space\n",
+            &format!("hotkey: {}\n", defaults.hotkey),
+            1,
+        );
+        assert_eq!(to_yaml(&defaults).unwrap(), expected);
+    }
+
+    #[test]
+    fn serde_yml_default_file_parses_and_round_trips() {
+        let settings = from_yaml(SERDE_YML_DEFAULT).unwrap();
+        assert_eq!(settings.model, "parakeet-tdt-0.6b-v3");
+        assert_eq!(settings.output_to, vec!["paste_at_cursor".to_string()]);
+        assert_eq!(settings.ui_scale_manual, 1.0);
+        assert_eq!(to_yaml(&settings).unwrap(), SERDE_YML_DEFAULT);
+    }
+
+    #[test]
+    fn serde_yml_styles_parse() {
+        // Shapes serde_yml emitted for non-default values: block literal for
+        // multi-line strings, quoted ambiguous scalars, populated maps.
+        let yaml = "model: parakeet-tdt-0.6b-v3\n\
+            hotkey_aliases:\n  ctrl+alt+a: ctrl+alt+b\n\
+            transform_rules: |-\n  line one\n  line two\n\
+            custom_model_name: 'yes'\n\
+            save_directory: C:\\Users\\me\\Documents\n\
+            history_limit: 25\n\
+            telemetry_enabled: true\n";
+        let settings = from_yaml(yaml).unwrap();
+        assert_eq!(settings.transform_rules, "line one\nline two");
+        assert_eq!(settings.custom_model_name.as_deref(), Some("yes"));
+        assert_eq!(
+            settings.save_directory.as_deref(),
+            Some("C:\\Users\\me\\Documents")
+        );
+        assert_eq!(settings.history_limit, 25);
+        assert_eq!(settings.hotkey_aliases.len(), 1);
+        let reloaded = from_yaml(&to_yaml(&settings).unwrap()).unwrap();
+        assert_eq!(reloaded.transform_rules, settings.transform_rules);
+        assert_eq!(reloaded.custom_model_name, settings.custom_model_name);
+        assert_eq!(reloaded.save_directory, settings.save_directory);
+        assert_eq!(reloaded.hotkey_aliases, settings.hotkey_aliases);
     }
 }

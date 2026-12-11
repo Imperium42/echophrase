@@ -8,14 +8,14 @@
  */
 
 import { writable, type Readable, get } from 'svelte/store';
-import { modelStore, preloadPhase } from '$lib/stores/modelStore';
-import { appLog, appWarn } from '$lib/utils/appLog';
-import { loadGpuContext, type GpuInfo, type OsInfo } from '$lib/utils/GpuUtil';
-import { initPlatformCache, platformCache } from '$lib/stores/platformCache';
-import { maybeAutoDetectModel } from '$lib/utils/modelAutoDetect';
-import { getModelById } from '$lib/types/models';
-import { devError } from '$lib/utils/devLog';
-import { executionProviderStore } from '$lib/stores/executionProvider';
+import { modelStore, preloadPhase } from '#lib/stores/modelStore.ts';
+import { appLog, appWarn } from '#lib/utils/appLog.ts';
+import { loadGpuContext, type GpuInfo, type OsInfo } from '#lib/utils/GpuUtil.ts';
+import { initPlatformCache, platformCache } from '#lib/stores/platformCache.ts';
+import { maybeAutoDetectModel } from '#lib/utils/modelAutoDetect.ts';
+import { getModelById } from '#lib/types/models.ts';
+import { devError } from '#lib/utils/devLog.ts';
+import { executionProviderStore } from '#lib/stores/executionProvider.ts';
 import type { HotkeyModeOptions } from './useHotkeys';
 
 let tauriWarningsPatched = false;
@@ -74,6 +74,8 @@ export interface InitCallbacks {
   ) => void;
   /** Called when hotkeys should toggle recording */
   onHotkeyToggle: () => void;
+  /** Called when the recording overlay's X is clicked (discard, no transcription) */
+  onOverlayCancel?: () => void;
   /** Called to get processing state for hotkey disable */
   isHotkeyDisabled: () => boolean;
   /** Hotkey press/release mode (hybrid/toggle/hold); omitted = toggle only */
@@ -164,7 +166,7 @@ export function useAppInit(): AppInit {
             .then(() => console.log('Settings loaded from YAML'))
             .catch(err => console.warn('Failed to load settings:', err)),
           // Initialize locale
-          import('$lib/stores/locale.svelte')
+          import('#lib/stores/locale.svelte.ts')
             .then(({ initLocale }) => initLocale())
             .then(locale => console.log('[AppInit] Locale initialized:', locale))
             .catch(err => console.warn('[AppInit] Failed to initialize locale:', err)),
@@ -201,6 +203,7 @@ export function useAppInit(): AppInit {
           unlistenTranscriptionSegment,
           unlistenSettingsChanged,
           unlistenTrayToggle,
+          unlistenOverlayCancel,
           hotkeyResult,
         ] = await Promise.all([
           // Download event listeners
@@ -214,7 +217,7 @@ export function useAppInit(): AppInit {
           // tray). The backend is authoritative - resync so the UI can never
           // display a model the backend is not actually dispatching to.
           tauriListen('settings-changed', () => {
-            import('$lib/composables/useTauriSettings')
+            import('#lib/composables/useTauriSettings.ts')
               .then(({ refreshSettingsFromBackend }) => refreshSettingsFromBackend())
               .catch(err => console.warn('[AppInit] settings resync failed:', err));
           }),
@@ -226,6 +229,8 @@ export function useAppInit(): AppInit {
               callbacks.onHotkeyToggle();
             }
           }),
+          // Recording overlay X (src-tauri/src/overlay): same discard path as Escape.
+          tauriListen('overlay-cancel', () => callbacks.onOverlayCancel?.()),
           // Hotkeys
           import('./useHotkeys').then(async ({ useHotkeys }) => {
             const hotkeys = useHotkeys();
@@ -243,7 +248,8 @@ export function useAppInit(): AppInit {
           cleanupDownloadListeners,
           unlistenTranscriptionSegment,
           unlistenSettingsChanged,
-          unlistenTrayToggle
+          unlistenTrayToggle,
+          unlistenOverlayCancel
         );
         if (typeof hotkeyResult.unsub === 'function') cleanupFns.push(hotkeyResult.unsub);
         cleanupFns.push(hotkeyResult.cleanup);
@@ -348,6 +354,8 @@ export function useAppInit(): AppInit {
                 // double-preload race stayed hidden.
                 if (get(preloadPhase) === 'done') {
                   appLog('[AppInit] Model preloaded - transcriptions will be instant');
+                  // The model is up: offer a Model Update if this install lacks a newer file.
+                  void import('#lib/stores/modelUpdate.ts').then(m => m.checkForModelUpdate());
                 } else {
                   appWarn(
                     `[AppInit] Preload did not complete (phase=${get(preloadPhase)}) - ` +
@@ -374,28 +382,20 @@ export function useAppInit(): AppInit {
     // release shows a meaningless "update available" banner (installing it
     // would overwrite the dev build with the production installer). Manual
     // checks from Settings > About still work in dev.
-    // Also skipped for package-manager installs (Scoop/winget/brew): the
-    // manager owns the installed version, so self-updating would desync it.
+    // Package-manager installs (Scoop/winget/brew) still get the check, but
+    // read-only: checkForUpdates() only reports the new version and the manager's
+    // upgrade command, it never downloads or installs.
     if (!import.meta.env.DEV && typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-      import('$lib/utils/managedInstall')
-        .then(({ isManagedInstall }) => isManagedInstall())
-        .catch(() => false)
-        .then(managed => {
-          if (managed) {
-            console.log('[Updater] Managed install detected; skipping background update check.');
-            return;
-          }
-          return import('$lib/stores/updater')
-            .then(({ initUpdater, checkForUpdates }) => {
-              initUpdater().then(() => {
-                checkForUpdates(true).catch(err => {
-                  console.warn('[Updater] Background check failed:', err);
-                });
-              });
-            })
-            .catch(() => {
-              // Updater not available (e.g., web mode or missing plugin)
+      import('#lib/stores/updater.ts')
+        .then(({ initUpdater, checkForUpdates }) => {
+          initUpdater().then(() => {
+            checkForUpdates(true).catch(err => {
+              console.warn('[Updater] Background check failed:', err);
             });
+          });
+        })
+        .catch(() => {
+          // Updater not available (e.g., web mode or missing plugin)
         });
     }
 
