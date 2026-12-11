@@ -264,6 +264,51 @@ mod resolve_tests {
         );
     }
 
+    /// Real E2E through `transcribe_source` with the user's selected model: every
+    /// supported container must say "test one two". AIFF and CAF fixtures are 4 kHz
+    /// (to stay tiny), too band-limited to assert words on, so those only must not error.
+    /// Ignored by default (needs the model and ORT):
+    /// `ORT_DYLIB_PATH=<libonnxruntime.so> cargo test -p echophrase --lib resolve_tests::e2e -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn e2e_every_fixture_format_transcribes() {
+        let formats = [
+            ("test-1-2.mp3", true),
+            ("test-1-2.m4a", true),
+            ("test-1-2.flac", true),
+            ("test-1-2.ogg", true),
+            ("test-1-2.mp4", true),
+            ("test-1-2.mkv", true),
+            ("test-1-2.aac", true),
+            ("test-1-2-adpcm.wav", true),
+            ("test-1-2.aiff", false),
+            ("test-1-2.caf", false),
+        ];
+        let mut failures = Vec::new();
+        for (name, assert_words) in formats {
+            let result = transcribe_source(&AudioSource::from_path(fixture(name)), None).await;
+            match result {
+                Ok(text) => {
+                    let norm: String = text
+                        .to_lowercase()
+                        .chars()
+                        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+                        .collect();
+                    let words: Vec<&str> = norm.split_whitespace().collect();
+                    let ok = words.contains(&"test")
+                        && (words.contains(&"one") || words.contains(&"1"))
+                        && (words.contains(&"two") || words.contains(&"2"));
+                    println!("{name}: {text:?} -> {}", if ok { "ok" } else { "no match" });
+                    if assert_words && !ok {
+                        failures.push(format!("{name}: unexpected transcript {text:?}"));
+                    }
+                }
+                Err(e) => failures.push(format!("{name}: error {e:#}")),
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
     #[test]
     fn cap_is_two_hours_of_16k_audio() {
         assert_eq!(MAX_FILE_SAMPLES, 115_200_000);
