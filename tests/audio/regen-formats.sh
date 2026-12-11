@@ -18,3 +18,10 @@ ff -f lavfi -i color=c=black:s=64x64:r=5:d=2.04 -map 1:v -map 0:a -c:v mpeg4 -q:
   || ffmpeg -v error -y -f lavfi -i color=c=black:s=64x64:r=5:d=2.04 -i "$src" -c:v mpeg4 -q:v 31 -c:a aac -b:a 32k -shortest formats/test-1-2.mp4
 # Truncated MP3 (first ~40% of the bytes): decodes partially, must not error.
 head -c "$(( $(wc -c < formats/test-1-2.mp3) * 4 / 10 ))" formats/test-1-2.mp3 > formats/truncated.mp3
+# Less common containers/codecs the decoder claims to support. Tiny sample rates
+# keep each file small; these tests check decoding, not intelligibility.
+ff -c:a pcm_s16be -ar 4000 -ac 1 formats/test-1-2.aiff
+ff -c:a pcm_s16le -ar 4000 -ac 1 formats/test-1-2.caf
+ff -c:a aac -b:a 32k formats/test-1-2.mkv
+ff -c:a aac -b:a 32k -f adts formats/test-1-2.aac
+ff -c:a adpcm_ms -ar 8000 -ac 1 formats/test-1-2-adpcm.wav

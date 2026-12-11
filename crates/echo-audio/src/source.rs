@@ -80,19 +80,37 @@ pub fn file_sample_rate(path: &std::path::Path) -> Option<u32> {
 /// so plain WAV output stays bit-identical; anything hound rejects (ADPCM,
 /// non-WAV) falls back to Symphonia when the `decode` feature is on.
 fn read_file_mono_16k(path: &std::path::Path) -> Result<Vec<f32>> {
+    read_file_mono_16k_limited(path, usize::MAX)
+}
+
+/// [`AudioSource::File`] resolution with a memory guard: fails with
+/// [`crate::AudioError::TooLong`] when the 16 kHz mono result would pass
+/// `max_samples`. WAV is checked from its header before reading; compressed
+/// formats are cut off mid-decode, so a huge file is never fully buffered.
+pub fn read_file_mono_16k_limited(path: &std::path::Path, max_samples: usize) -> Result<Vec<f32>> {
     if is_riff_wave(path) {
+        if let Ok(r) = hound::WavReader::open(path) {
+            let rate = u64::from(r.spec().sample_rate.max(1));
+            let out_samples = u64::from(r.duration()) * u64::from(TARGET_SAMPLE_RATE) / rate;
+            if out_samples > max_samples as u64 {
+                return Err(crate::AudioError::too_long(max_samples));
+            }
+        }
         match wav::read_wav_mono_16k(path) {
             Ok(samples) => return Ok(samples),
-            // Only codecs hound cannot read (ADPCM etc.) fall through to Symphonia;
-            // a corrupt WAV keeps hound's own, more accurate error.
+            // Hound format errors (ADPCM and other non-PCM codecs report
+            // `FormatError`/`Unsupported`) fall through to Symphonia, which then
+            // decodes or reports a corrupt file. I/O errors surface unchanged.
             #[cfg(feature = "decode")]
-            Err(crate::AudioError::Wav(hound::Error::Unsupported)) => {}
+            Err(crate::AudioError::Wav(
+                hound::Error::Unsupported | hound::Error::FormatError(_),
+            )) => {}
             Err(e) => return Err(e),
         }
     }
     #[cfg(feature = "decode")]
     {
-        Ok(crate::decode::decode_file(path)?.samples)
+        Ok(crate::decode::decode_file_limited(path, max_samples)?.samples)
     }
     #[cfg(not(feature = "decode"))]
     {
@@ -223,5 +241,29 @@ mod tests {
     fn missing_file_is_an_error() {
         let src = AudioSource::from_path("/definitely/not/here.wav");
         assert!(src.samples_mono_16k().is_err());
+    }
+    #[cfg(feature = "decode")]
+    #[test]
+    fn adpcm_wav_falls_back_to_symphonia() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/audio/formats/test-1-2-adpcm.wav");
+        let samples = read_file_mono_16k(&path).expect("ADPCM WAV should decode via Symphonia");
+        let secs = samples.len() as f32 / TARGET_SAMPLE_RATE as f32;
+        assert!((1.5..2.6).contains(&secs), "got {secs}s");
+    }
+
+    #[test]
+    fn wav_over_the_cap_is_rejected_from_the_header() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("long.wav");
+        wav::write_wav_i16_mono(&path, 16_000, &vec![0.1; 16_000 * 3]).unwrap();
+        assert!(matches!(
+            read_file_mono_16k_limited(&path, 16_000 * 2),
+            Err(crate::AudioError::TooLong { .. })
+        ));
+        assert_eq!(
+            read_file_mono_16k_limited(&path, 16_000 * 4).unwrap().len(),
+            16_000 * 3
+        );
     }
 }

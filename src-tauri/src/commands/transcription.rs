@@ -450,8 +450,8 @@ pub async fn get_audio_input_devices() -> Result<Vec<serde_json::Value>, String>
 
 #[tauri::command]
 pub async fn transcribe_audio(app_handle: AppHandle, file_path: String) -> Result<String, String> {
-    // Transcribes an audio FILE (WAV only today: decoding goes through
-    // echo_audio::read_wav / hound). Live recording never comes through here;
+    // Transcribes an audio FILE (any format echo_audio decodes: WAV, MP3, M4A, FLAC,
+    // OGG, MP4... - transcribe_source decodes it once, capped at 2 h). Live recording never comes through here;
     // capture is in memory on every platform. Flip the tray to Transcribing for the duration and back to Idle on every
     // exit (Ok, Err, panic-unwind) so the indicator matches the WSL buffer path.
     let _tray_guard = crate::tray_status::StatusGuard::new(

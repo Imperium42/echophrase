@@ -82,7 +82,7 @@ fn default_true() -> bool {
 /// Input for the `transcribe` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 struct TranscribeInput {
-    /// WAV file to transcribe.
+    /// Audio or video file to transcribe (WAV, MP3, M4A, FLAC, OGG, MP4, ...).
     input: PathBuf,
 }
 
@@ -148,14 +148,14 @@ impl McpServer {
             .map_err(to_mcp_error)
     }
 
-    /// Transcribe a WAV file using the running desktop app's loaded model.
+    /// Transcribe an audio or video file using the running desktop app's loaded model.
     /// Requires the Echophrase desktop app to be running and the app's
     /// "MCP Server" setting to be on. On failure the
     /// error text (from `ops::transcribe`) already distinguishes these
     /// causes - surface it to the user as-is rather than a generic
     /// "start the app" instruction.
     #[tool(
-        description = "Transcribe a WAV file using the Echophrase desktop app's loaded transcription model. Requires: (1) the Echophrase desktop app running, (2) the app's Settings > MCP Server toggle is on. If the tool call fails, the error message already says which of these is the actual problem - relay it to the user verbatim rather than assuming it's just 'app not running'."
+        description = "Transcribe an audio or video file (WAV, MP3, M4A, FLAC, OGG, MP4 and other common formats, up to 2 hours) using the Echophrase desktop app's loaded transcription model. Requires: (1) the Echophrase desktop app running, (2) the app's Settings > MCP Server toggle is on. If the tool call fails, the error message already says which of these is the actual problem - relay it to the user verbatim rather than assuming it's just 'app not running'."
     )]
     async fn transcribe(
         &self,

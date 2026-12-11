@@ -55,7 +55,8 @@ pub enum Command {
     /// shape the live recorder produces.
     Transcode(TranscodeArgs),
 
-    /// Transcribe a WAV file using the running desktop app's loaded model.
+    /// Transcribe an audio or video file (WAV, MP3, M4A, FLAC, OGG, MP4, ...) using the
+    /// running desktop app's loaded model.
     ///
     /// Requires the Echophrase desktop app to be running - it owns the
     /// loaded transcription model and this command talks to it over a
@@ -131,7 +132,7 @@ pub struct TranscodeArgs {
 
 #[derive(Args, Debug)]
 pub struct TranscribeArgs {
-    /// WAV file to transcribe.
+    /// Audio or video file to transcribe (WAV, MP3, M4A, FLAC, OGG, MP4, ...).
     pub input: PathBuf,
 }
 

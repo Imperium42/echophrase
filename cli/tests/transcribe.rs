@@ -139,13 +139,14 @@ fn write_state_file(home: &Path, state: &str) {
 /// Accept exactly one HTTP/1.1 request on an OS-assigned port and reply with
 /// a canned `{"text": "..."}` JSON body, regardless of the request contents.
 /// Returns the port (pass it as `ECHOPHRASE_IPC_PORT`) and a handle to join
-/// once the CLI/MCP call under test has completed.
-fn serve_one_transcribe_response(text: &'static str) -> (u16, std::thread::JoinHandle<()>) {
+/// once the CLI/MCP call under test has completed; joining yields the request
+/// body the app received.
+fn serve_one_transcribe_response(text: &'static str) -> (u16, std::thread::JoinHandle<String>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind a free port for the fake app");
     let port = listener.local_addr().unwrap().port();
     let handle = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("accept fake IPC connection");
-        read_request(&mut stream);
+        let request_body = read_request(&mut stream);
         let body = json!({ "text": text }).to_string();
         let response = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -153,21 +154,22 @@ fn serve_one_transcribe_response(text: &'static str) -> (u16, std::thread::JoinH
             body
         );
         stream.write_all(response.as_bytes()).unwrap();
+        request_body
     });
     (port, handle)
 }
 
 /// Read a full HTTP/1.1 request (headers + body) off `stream`. We only need
-/// this to drain the client's write so it doesn't block on our reply; the
-/// fake server doesn't inspect the request.
-fn read_request(stream: &mut TcpStream) {
+/// this to drain the client's write so it doesn't block on our reply. Returns
+/// the request body so tests can assert what the client sent.
+fn read_request(stream: &mut TcpStream) -> String {
     let mut buf = [0u8; 4096];
     let mut data = Vec::new();
     // Read until the end of the headers.
     let header_end = loop {
         let n = stream.read(&mut buf).unwrap_or(0);
         if n == 0 {
-            return;
+            return String::new();
         }
         data.extend_from_slice(&buf[..n]);
         if let Some(pos) = data.windows(4).position(|w| w == b"\r\n\r\n") {
@@ -182,14 +184,17 @@ fn read_request(stream: &mut TcpStream) {
         .find_map(|l| l.strip_prefix("content-length:"))
         .and_then(|v| v.trim().parse::<usize>().ok())
         .unwrap_or(0);
-    let mut remaining = content_length.saturating_sub(data.len() - header_end);
+    let mut body = data[header_end..].to_vec();
+    let mut remaining = content_length.saturating_sub(body.len());
     while remaining > 0 {
         let n = stream.read(&mut buf).unwrap_or(0);
         if n == 0 {
             break;
         }
+        body.extend_from_slice(&buf[..n]);
         remaining = remaining.saturating_sub(n);
     }
+    String::from_utf8_lossy(&body).into_owned()
 }
 
 #[test]
@@ -221,6 +226,42 @@ fn transcribe_command_prints_transcript_from_running_app() {
         String::from_utf8_lossy(&output.stdout).trim(),
         "test one two"
     );
+}
+
+/// Compressed input is sent by path to the app, under BOTH keys: `path` for this
+/// app version and newer, `wav_path` so an older app (which only reads that key)
+/// keeps working with a new CLI.
+#[test]
+#[serial]
+fn transcribe_command_sends_mp3_path_under_both_keys() {
+    let home = TempDir::new().unwrap();
+    write_token_file(home.path(), "test-token");
+    let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/audio/formats/test-1-2.mp3");
+
+    let (port, server) = serve_one_transcribe_response("test one two");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_echophrase-cli"))
+        .arg("transcribe")
+        .arg(&input)
+        .env("ECHOPHRASE_HOME", home.path())
+        .env("ECHOPHRASE_IPC_PORT", port.to_string())
+        .output()
+        .expect("failed to run echophrase-cli transcribe");
+
+    let request_body: Value = serde_json::from_str(&server.join().unwrap()).unwrap();
+
+    assert!(
+        output.status.success(),
+        "transcribe failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).trim(),
+        "test one two"
+    );
+    let sent = input.to_string_lossy();
+    assert_eq!(request_body["path"], sent.as_ref());
+    assert_eq!(request_body["wav_path"], sent.as_ref());
 }
 
 #[test]
