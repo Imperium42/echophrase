@@ -6,9 +6,8 @@ in sync when you add or resolve an item.
 
 ## Broader file-ingest (`transcode`)
 
-- **Compressed input formats** (`src/recorder.rs`, `read_wav_to_mono_f32`):
-  WAV-only today. Broaden to mp3/m4a/flac/ogg via `symphonia` so users can
-  transcode arbitrary voice files, not just WAV.
+- **Opus / WebM / WMA input**: Symphonia (pure Rust) does not decode these.
+  Revisit `symphonia-opus` if real voice notes (WhatsApp/Telegram `.opus`) show up.
 - **Higher-fidelity resampling** (`src/recorder.rs`, `resample_linear`):
   linear interpolation is fine for speech; consider a sinc/`rubato`-based
   resampler for higher-quality downsampling.

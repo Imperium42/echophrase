@@ -48,10 +48,63 @@ impl AudioBuffer {
     }
 }
 
+/// True when `path` starts with a RIFF/WAVE header (content sniff, not extension).
+fn is_riff_wave(path: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 12];
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && &head[0..4] == b"RIFF"
+        && &head[8..12] == b"WAVE"
+}
+
+/// Native sample rate of an audio file, when it can be determined cheaply.
+pub fn file_sample_rate(path: &std::path::Path) -> Option<u32> {
+    if is_riff_wave(path)
+        && let Ok(r) = hound::WavReader::open(path)
+    {
+        return Some(r.spec().sample_rate);
+    }
+    #[cfg(feature = "decode")]
+    {
+        crate::decode::open(path).ok()?.source_rate()
+    }
+    #[cfg(not(feature = "decode"))]
+    {
+        None
+    }
+}
+
+/// Decode any supported file to 16 kHz mono. RIFF/WAVE goes through hound first
+/// so plain WAV output stays bit-identical; anything hound rejects (ADPCM,
+/// non-WAV) falls back to Symphonia when the `decode` feature is on.
+fn read_file_mono_16k(path: &std::path::Path) -> Result<Vec<f32>> {
+    if is_riff_wave(path) {
+        match wav::read_wav_mono_16k(path) {
+            Ok(samples) => return Ok(samples),
+            // Only codecs hound cannot read (ADPCM etc.) fall through to Symphonia;
+            // a corrupt WAV keeps hound's own, more accurate error.
+            #[cfg(feature = "decode")]
+            Err(crate::AudioError::Wav(hound::Error::Unsupported)) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    #[cfg(feature = "decode")]
+    {
+        Ok(crate::decode::decode_file(path)?.samples)
+    }
+    #[cfg(not(feature = "decode"))]
+    {
+        wav::read_wav_mono_16k(path)
+    }
+}
+
 /// Where a piece of audio comes from: a file on disk or an in-memory buffer.
 #[derive(Debug, Clone)]
 pub enum AudioSource {
-    /// A WAV file on disk (file-drop, explicit path, CLI input).
+    /// An audio file on disk (file-drop, explicit path, CLI input). WAV always;
+    /// MP3/M4A/FLAC/OGG/MP4... with the `decode` feature.
     File(PathBuf),
     /// Samples already in memory (live capture, upstream processing).
     Memory(AudioBuffer),
@@ -74,7 +127,7 @@ impl AudioSource {
     /// rate differs. An already-16k memory buffer is borrowed, not copied.
     pub fn samples_mono_16k(&self) -> Result<Cow<'_, [f32]>> {
         match self {
-            Self::File(path) => Ok(Cow::Owned(wav::read_wav_mono_16k(path)?)),
+            Self::File(path) => Ok(Cow::Owned(read_file_mono_16k(path)?)),
             Self::Memory(buf) if buf.sample_rate == TARGET_SAMPLE_RATE => {
                 Ok(Cow::Borrowed(&buf.samples))
             }

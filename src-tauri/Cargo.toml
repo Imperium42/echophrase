@@ -53,7 +53,7 @@ reqwest = { version = "0.12", features = ["json", "stream", "blocking"] }
 # ct2rs = { version = "0.9.5", features = ["whisper", "hub"] }
 tokenizers = "0.22.1"
 # Shared audio core: sample math, WAV I/O, AudioSource (path/memory switch).
-echo-audio = { workspace = true, features = ["capture"] }
+echo-audio = { workspace = true, features = ["capture", "decode"] }
 anyhow = "1"
 hound = { workspace = true }
 byteorder = "1"

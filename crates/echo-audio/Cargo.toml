@@ -14,11 +14,15 @@ default = []
 # Live microphone capture via cpal. Off by default so pure-math consumers
 # (transcription backends, transcode) never pull in a platform audio stack.
 capture = ["dep:cpal"]
+# Decode compressed audio/video-audio (MP3, M4A/AAC, FLAC, OGG, MP4, MKV...) via
+# pure-Rust Symphonia. Off by default so live-capture-only consumers stay lean.
+decode = ["dep:symphonia"]
 
 [dependencies]
 hound = { workspace = true }
 thiserror = { workspace = true }
 cpal = { workspace = true, optional = true }
+symphonia = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile = "3"

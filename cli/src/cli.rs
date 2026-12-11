@@ -46,9 +46,11 @@ pub enum Command {
     /// Show whether a recording is currently in progress.
     Status,
 
-    /// Convert an existing WAV file to the canonical 16 kHz mono format.
+    /// Convert an existing audio file to the canonical 16 kHz mono WAV format.
     ///
-    /// Downmixes to mono, resamples to 16 kHz, and (by default) peak-normalizes
+    /// Reads WAV, MP3, M4A/AAC, FLAC, OGG/Vorbis, AIFF, and the audio track of
+    /// MP4/MOV/MKV (not Opus/WebM, WMA or DRM files: convert those to MP3 or
+    /// WAV first). Downmixes to mono, resamples to 16 kHz, and (by default) peak-normalizes
     /// so the output is ready for Echophrase's transcription pipeline - the same
     /// shape the live recorder produces.
     Transcode(TranscodeArgs),
@@ -111,7 +113,7 @@ pub struct StopArgs {
 
 #[derive(Args, Debug)]
 pub struct TranscodeArgs {
-    /// Source WAV file to convert.
+    /// Source audio file to convert (WAV, MP3, M4A, FLAC, OGG, MP4, ...).
     pub input: PathBuf,
 
     /// Where to write the 16 kHz mono WAV.

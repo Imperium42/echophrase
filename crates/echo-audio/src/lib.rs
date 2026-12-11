@@ -8,6 +8,7 @@
 //!
 //! * [`sample`]   - pure sample math (downmix, normalize, peak/RMS, conversions)
 //! * [`resample`] - linear resampling, batch and streaming
+//! * [`decode`]   - MP3/M4A/FLAC/OGG/MP4... decode via Symphonia (feature `decode`)
 //! * [`wav`]      - WAV file/byte I/O (hound)
 //! * [`source`]   - [`AudioSource`]: the one switch point between an audio FILE
 //!   on disk and an in-MEMORY buffer
@@ -17,6 +18,8 @@
 //! ([`TARGET_SAMPLE_RATE`]). Consumers resolve any input through
 //! [`AudioSource::samples_mono_16k`] and never re-implement decode/resample.
 
+#[cfg(feature = "decode")]
+pub mod decode;
 pub mod resample;
 pub mod sample;
 pub mod source;
@@ -48,6 +51,13 @@ pub enum AudioError {
     Capture(String),
     #[error("{0}")]
     InvalidInput(String),
+    /// Container or codec we cannot decode. The message says what to do.
+    #[error("{0}")]
+    UnsupportedFormat(String),
+    #[error("This file has no audio track.")]
+    NoAudioTrack,
+    #[error("{0}")]
+    Decode(String),
 }
 
 /// Crate-wide result alias.

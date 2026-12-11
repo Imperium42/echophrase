@@ -67,7 +67,7 @@ Commands:
   record      Start recording the microphone
   stop        Stop the active recording and finalize the WAV file
   status      Show whether a recording is currently in progress
-  transcode   Convert an existing WAV file to 16 kHz mono (downmix + resample + normalize)
+  transcode   Convert an existing audio file (WAV/MP3/M4A/FLAC/OGG/MP4) to 16 kHz mono (downmix + resample + normalize)
   transcribe  Transcribe a WAV file using the running desktop app's loaded model
   mcp         Run as a minimal MCP server so AI agents can drive voice capture
   help        Print this message or the help of the given subcommand(s)
@@ -80,6 +80,7 @@ Commands:
 echophrase-cli transcode meeting.wav
 # ■ Wrote meeting.16k.wav (63s, 1.9 MiB, 16000 Hz mono) (resampled from 48000 Hz)
 
+echophrase-cli transcode voice-note.m4a        # any common format works
 echophrase-cli transcode in.wav -o out.wav   # explicit output
 echophrase-cli transcode in.wav --no-normalize  # preserve original levels
 ```
