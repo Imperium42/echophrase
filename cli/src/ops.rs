@@ -352,7 +352,7 @@ struct TranscribeErrorBody {
     error: String,
 }
 
-/// Send a WAV file to the running desktop app's IPC server for
+/// Send an audio file (any format the app decodes) to the running desktop app's IPC server for
 /// transcription and return the transcript.
 ///
 /// Requires the desktop app to be running (it owns the loaded transcription
@@ -371,7 +371,11 @@ pub fn transcribe(input: &Path) -> Result<TranscribeResult> {
     }
 
     let url = format!("http://127.0.0.1:{}/v1/transcribe", ipc_port());
-    let body = serde_json::json!({ "wav_path": input.to_string_lossy() });
+    // Both keys on purpose: `path` is read by this app version and newer, while
+    // an older app only knows `wav_path` (and ignores unknown keys). Sending both
+    // keeps a new CLI working against an old app and vice versa.
+    let path = input.to_string_lossy();
+    let body = serde_json::json!({ "path": path, "wav_path": path });
 
     let response = ureq::post(&url)
         .set("Authorization", &format!("Bearer {token}"))

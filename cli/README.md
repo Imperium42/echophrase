@@ -68,7 +68,7 @@ Commands:
   stop        Stop the active recording and finalize the WAV file
   status      Show whether a recording is currently in progress
   transcode   Convert an existing audio file (WAV/MP3/M4A/FLAC/OGG/MP4) to 16 kHz mono (downmix + resample + normalize)
-  transcribe  Transcribe a WAV file using the running desktop app's loaded model
+  transcribe  Transcribe an audio or video file using the running desktop app's loaded model
   mcp         Run as a minimal MCP server so AI agents can drive voice capture
   help        Print this message or the help of the given subcommand(s)
 ```
@@ -136,7 +136,8 @@ echophrase-cli record --force   # clears the stale session and starts fresh
 
 ### Transcribe an existing file (requires the desktop app running)
 
-`transcribe` sends a WAV file to the already-running Echophrase desktop app
+`transcribe` sends an audio or video file (WAV, MP3, M4A, FLAC, OGG, MP4 and
+other common formats, up to 2 hours) to the already-running Echophrase desktop app
 over a localhost-only IPC connection and prints back the transcript. The
 desktop app owns the loaded transcription model, so it must be running:
 

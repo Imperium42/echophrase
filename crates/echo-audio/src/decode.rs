@@ -4,8 +4,10 @@
 
 //! Compressed audio / video-audio decoding (feature `decode`) via Symphonia.
 //!
-//! Covers MP3, M4A/AAC/ALAC, FLAC, OGG/Vorbis, WAV (incl. ADPCM), AIFF, CAF and
-//! the audio track of MP4/MOV/M4V/MKV. Does NOT cover Opus/WebM-Opus, WMA,
+//! Covered by fixtures in `tests/audio/formats`: MP3, M4A/AAC (also bare ADTS),
+//! FLAC, OGG/Vorbis, WAV (incl. ADPCM), AIFF, CAF and the audio track of MP4 and
+//! MKV. MOV, M4V and ALAC share the same readers but have no fixture yet. Does
+//! NOT cover Opus/WebM-Opus, WMA,
 //! AMR/3GP, AC-3/DTS or DRM-protected files; those surface as
 //! [`AudioError::UnsupportedFormat`] with a "convert to MP3 or WAV" hint.
 //!
@@ -192,10 +194,19 @@ impl DecodeStream {
 
 /// Decode a whole file to a 16 kHz mono buffer.
 pub fn decode_file(path: &Path) -> Result<AudioBuffer> {
+    decode_file_limited(path, usize::MAX)
+}
+
+/// Like [`decode_file`] but stops with [`AudioError::TooLong`] as soon as the
+/// output passes `max_samples`, so a huge file never gets fully buffered.
+pub fn decode_file_limited(path: &Path, max_samples: usize) -> Result<AudioBuffer> {
     let mut stream = open(path)?;
     let mut samples = Vec::new();
     while let Some(block) = stream.next_block()? {
         samples.extend_from_slice(&block);
+        if samples.len() > max_samples {
+            return Err(AudioError::too_long(max_samples));
+        }
     }
     Ok(AudioBuffer::new_16k(samples))
 }
@@ -323,5 +334,34 @@ mod tests {
             Err(AudioError::Decode(m)) => assert!(m.contains("corrupt"), "{m}"),
             other => panic!("expected Decode, got {:?}", other.err()),
         }
+    }
+    #[test]
+    fn decodes_aiff() {
+        assert_two_seconds_of_audio("test-1-2.aiff");
+    }
+
+    #[test]
+    fn decodes_caf() {
+        assert_two_seconds_of_audio("test-1-2.caf");
+    }
+
+    #[test]
+    fn decodes_mkv_audio_track() {
+        assert_two_seconds_of_audio("test-1-2.mkv");
+    }
+
+    #[test]
+    fn decodes_bare_aac_adts() {
+        assert_two_seconds_of_audio("test-1-2.aac");
+    }
+
+    #[test]
+    fn limited_decode_stops_with_too_long() {
+        match decode_file_limited(&fixture("test-1-2.mp3"), 1_000) {
+            Err(AudioError::TooLong { max_hours }) => assert_eq!(max_hours, 1),
+            other => panic!("expected TooLong, got {:?}", other.err()),
+        }
+        // A cap above the real length still decodes.
+        assert!(decode_file_limited(&fixture("test-1-2.mp3"), 10 * 16_000).is_ok());
     }
 }

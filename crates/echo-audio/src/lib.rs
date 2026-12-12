@@ -58,6 +58,19 @@ pub enum AudioError {
     NoAudioTrack,
     #[error("{0}")]
     Decode(String),
+    /// Decoded audio would exceed the caller's length cap (memory guard).
+    #[error("This file is longer than the {max_hours} hour limit. Trim or split it first.")]
+    TooLong { max_hours: u64 },
+}
+
+impl AudioError {
+    /// `TooLong` for a cap expressed in 16 kHz samples (rounded up to whole hours).
+    pub fn too_long(max_samples: usize) -> Self {
+        let per_hour = TARGET_SAMPLE_RATE as usize * 3600;
+        Self::TooLong {
+            max_hours: max_samples.div_ceil(per_hour) as u64,
+        }
+    }
 }
 
 /// Crate-wide result alias.

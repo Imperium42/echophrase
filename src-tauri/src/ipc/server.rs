@@ -9,8 +9,11 @@
 //!
 //! - `GET /v1/health` -> `{ "version": "<app version>" }`, no auth required
 //!   (matches the CLI's "is the app even reachable" probe).
-//! - `POST /v1/transcribe` -> `{ "wav_path": "..." }` -> `{ "text": "..." }`,
-//!   bearer-token authenticated.
+//! - `POST /v1/transcribe` -> `{ "path": "..." }` -> `{ "text": "..." }`,
+//!   bearer-token authenticated. `path` is any supported audio/video file
+//!   (see [`ALLOWED_EXTENSIONS`]). The legacy `wav_path` key is still accepted,
+//!   and a body may carry both (new CLIs send both so they also work against
+//!   an older app that only reads `wav_path`).
 //!
 //! The transcription step is injected as a boxed async closure
 //! ([`TranscribeFn`]) so unit tests can exercise routing, auth, and path
@@ -35,8 +38,16 @@ use serde::{Deserialize, Serialize};
 /// dedicated port in the monorepo's port table.
 pub const IPC_PORT: u16 = 1424;
 
+/// File extensions the endpoint accepts. Content sniffing still decides the real
+/// format; this list is the safety rail that keeps an MCP agent from pointing the
+/// decoder at arbitrary files.
+pub const ALLOWED_EXTENSIONS: &[&str] = &[
+    "wav", "mp3", "m4a", "aac", "flac", "ogg", "oga", "aif", "aiff", "caf", "mp4", "m4v", "mov",
+    "mkv",
+];
+
 /// Signature for the injected transcription step: takes a validated,
-/// canonicalized `.wav` path and returns the transcript text.
+/// canonicalized audio file path and returns the transcript text.
 pub type TranscribeFn = Arc<
     dyn Fn(PathBuf) -> Pin<Box<dyn Future<Output = anyhow::Result<String>> + Send>> + Send + Sync,
 >;
@@ -76,7 +87,10 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
 
 #[derive(Deserialize)]
 struct TranscribeRequest {
-    wav_path: String,
+    /// Audio/video file to transcribe.
+    path: Option<String>,
+    /// Legacy key from when only WAV was accepted. Used when `path` is absent.
+    wav_path: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -143,43 +157,72 @@ async fn transcribe_handler(
         return error_response(StatusCode::UNAUTHORIZED, "missing or invalid bearer token");
     }
 
-    let path = match validate_wav_path(&body.wav_path) {
+    let Some(raw_path) = body.path.or(body.wav_path) else {
+        return error_response(StatusCode::BAD_REQUEST, "path is required");
+    };
+    let path = match validate_audio_path(&raw_path) {
         Ok(path) => path,
         Err(message) => return error_response(StatusCode::BAD_REQUEST, message),
     };
 
     match (state.transcribe)(path).await {
         Ok(text) => Json(TranscribeResponse { text }).into_response(),
-        Err(err) => error_response(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()),
+        Err(err) => {
+            let status = if is_client_error(&err) {
+                StatusCode::BAD_REQUEST
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            error_response(status, err.to_string())
+        }
     }
 }
 
-/// Validate the requested path exists, is a file, has a `.wav` extension,
-/// and canonicalize it (rejecting anything that doesn't resolve, which also
-/// closes off symlink-based path traversal surprises).
-fn validate_wav_path(raw: &str) -> Result<PathBuf, String> {
+/// True when the failure is the caller's file (unsupported, corrupt, too long,
+/// vanished) rather than a server fault, so it maps to 400 with a plain message.
+fn is_client_error(err: &anyhow::Error) -> bool {
+    use echo_audio::AudioError;
+    match err.downcast_ref::<AudioError>() {
+        Some(
+            AudioError::UnsupportedFormat(_)
+            | AudioError::NoAudioTrack
+            | AudioError::Decode(_)
+            | AudioError::TooLong { .. },
+        ) => true,
+        Some(AudioError::Io(e)) => e.kind() == std::io::ErrorKind::NotFound,
+        _ => false,
+    }
+}
+
+/// Validate the requested path exists, is a file, has an allowed audio/video
+/// extension, and canonicalize it (rejecting anything that doesn't resolve,
+/// which also closes off symlink-based path traversal surprises).
+fn validate_audio_path(raw: &str) -> Result<PathBuf, String> {
     if raw.trim().is_empty() {
-        return Err("wav_path must not be empty".to_string());
+        return Err("path must not be empty".to_string());
     }
     let requested = Path::new(raw);
     let canonical = requested
         .canonicalize()
-        .map_err(|e| format!("wav_path not found or unreadable: {raw} ({e})"))?;
+        .map_err(|e| format!("path not found or unreadable: {raw} ({e})"))?;
     if !canonical.is_file() {
-        return Err(format!("wav_path is not a file: {}", canonical.display()));
+        return Err(format!("path is not a file: {}", canonical.display()));
     }
-    let is_wav = canonical
+    let ext = canonical
         .extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| ext.eq_ignore_ascii_case("wav"))
-        .unwrap_or(false);
-    if !is_wav {
-        return Err(format!(
-            "wav_path must be a .wav file: {}",
-            canonical.display()
-        ));
+        .map(str::to_ascii_lowercase);
+    match ext {
+        Some(ext) if ALLOWED_EXTENSIONS.contains(&ext.as_str()) => Ok(canonical),
+        Some(ext) => Err(format!(
+            "unsupported file type .{ext}; supported: {}",
+            ALLOWED_EXTENSIONS.join(", ")
+        )),
+        None => Err(format!(
+            "file has no extension; supported: {}",
+            ALLOWED_EXTENSIONS.join(", ")
+        )),
     }
-    Ok(canonical)
 }
 
 #[cfg(test)]
@@ -348,5 +391,145 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    // ---- any-format input (Phase 2) ----
+
+    fn failing_with(err: fn() -> echo_audio::AudioError) -> TranscribeFn {
+        Arc::new(move |_path| Box::pin(async move { Err(anyhow::Error::new(err())) }))
+    }
+
+    /// POST a JSON body to /v1/transcribe with a valid token; returns status + JSON.
+    async fn post_json(
+        transcribe: TranscribeFn,
+        body: serde_json::Value,
+    ) -> (StatusCode, serde_json::Value) {
+        let app = router("secret".to_string(), "1.0.0", transcribe);
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/transcribe")
+                    .header("authorization", "Bearer secret")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    fn temp_file(name: &str) -> (tempfile::TempDir, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(name);
+        std::fs::write(&path, b"not really audio, the callback is mocked").unwrap();
+        let s = path.to_string_lossy().into_owned();
+        (dir, s)
+    }
+
+    #[tokio::test]
+    async fn accepts_new_path_key() {
+        let (_d, p) = temp_file("a.mp3");
+        let (status, json) = post_json(ok_transcribe("hi"), serde_json::json!({ "path": p })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json["text"], "hi");
+    }
+
+    #[tokio::test]
+    async fn accepts_both_keys_like_a_new_cli_does() {
+        // serde aliases reject a body carrying both spellings; two optional
+        // fields must not.
+        let (_d, p) = temp_file("a.mp3");
+        let (status, _) = post_json(
+            ok_transcribe("hi"),
+            serde_json::json!({ "path": p, "wav_path": p }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn legacy_wav_path_key_still_works() {
+        let (_d, p) = temp_file("a.wav");
+        let (status, _) =
+            post_json(ok_transcribe("hi"), serde_json::json!({ "wav_path": p })).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn missing_both_keys_is_400() {
+        let (status, json) = post_json(ok_transcribe("hi"), serde_json::json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(json["error"].as_str().unwrap().contains("path is required"));
+    }
+
+    #[tokio::test]
+    async fn every_allowed_extension_is_accepted_case_insensitively() {
+        for ext in ALLOWED_EXTENSIONS {
+            let (_d, p) = temp_file(&format!("clip.{}", ext.to_ascii_uppercase()));
+            let (status, json) =
+                post_json(ok_transcribe("hi"), serde_json::json!({ "path": p })).await;
+            assert_eq!(status, StatusCode::OK, "{ext}: {json}");
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_unlisted_extensions_with_the_supported_list() {
+        for name in ["notes.txt", "run.exe", "key.pem", "noext"] {
+            let (_d, p) = temp_file(name);
+            let (status, json) =
+                post_json(ok_transcribe("hi"), serde_json::json!({ "path": p })).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{name}");
+            let msg = json["error"].as_str().unwrap();
+            assert!(
+                msg.contains("supported:") && msg.contains("mp3"),
+                "{name}: {msg}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn client_side_audio_errors_map_to_400_with_the_plain_message() {
+        use echo_audio::AudioError;
+        let cases: [fn() -> AudioError; 5] = [
+            || AudioError::UnsupportedFormat("Convert it to MP3 or WAV".into()),
+            || AudioError::NoAudioTrack,
+            || AudioError::Decode("looks corrupt".into()),
+            || AudioError::TooLong { max_hours: 2 },
+            || AudioError::Io(std::io::ErrorKind::NotFound.into()),
+        ];
+        for make in cases {
+            let (_d, p) = temp_file("a.mp3");
+            let (status, json) =
+                post_json(failing_with(make), serde_json::json!({ "path": p })).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
+        }
+        let (_d, p) = temp_file("a.mp3");
+        let (_, json) = post_json(
+            failing_with(|| AudioError::UnsupportedFormat("Convert it to MP3 or WAV".into())),
+            serde_json::json!({ "path": p }),
+        )
+        .await;
+        assert_eq!(json["error"], "Convert it to MP3 or WAV");
+    }
+
+    #[tokio::test]
+    async fn server_side_failures_stay_500() {
+        use echo_audio::AudioError;
+        let (_d, p) = temp_file("a.mp3");
+        let (status, _) = post_json(failing_transcribe(), serde_json::json!({ "path": p })).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+
+        let (_d, p) = temp_file("a.mp3");
+        let (status, _) = post_json(
+            failing_with(|| AudioError::Io(std::io::ErrorKind::PermissionDenied.into())),
+            serde_json::json!({ "path": p }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     }
 }

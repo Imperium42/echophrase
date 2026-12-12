@@ -5,7 +5,7 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- The command-line `transcode` tool (and its MCP tool) now reads MP3, M4A, FLAC, OGG, MP4 and other common audio and video files, not just WAV.
+- The command-line tool and the MCP server (`transcode` and `transcribe`) now read MP3, M4A, FLAC, OGG, MP4 and other common audio and video files, not just WAV. Files up to 2 hours long are accepted.
 - Homebrew, winget and Scoop installs now get update notices too: when a newer version is out, the update banner shows the exact command to run (with a copy button) and the release notes. The official download from echophrase.com/download updates itself.
 
 ### Fixed
