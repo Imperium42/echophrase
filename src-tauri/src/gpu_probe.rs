@@ -11,17 +11,22 @@
 /// the parent's `Command` API. NVML's `Nvml::init()` exhibits the same failure
 /// mode as a NULL handle inside our process, no popup.
 ///
-/// Stub on macOS (NVIDIA does not ship NVML there) - all functions return
-/// `None` / `false`.
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+/// Stub on macOS (NVIDIA does not ship NVML there) and on Linux/WSL - all
+/// functions return `None` / `false`. Linux is CPU-only (no CUDA), so nothing
+/// needs the GPU name, and `dlopen("libnvidia-ml.so.1")` can SEGFAULT inside
+/// the dynamic loader on WSL when the Windows NVIDIA driver and the stub in
+/// `/usr/lib/wsl/lib` disagree. That kills the whole app and cannot be caught
+/// in-process, so Linux never loads it (reproduced with a bare `dlopen` from
+/// Python: exit 139; see KNOWN_ISSUES.md).
+#[cfg(target_os = "windows")]
 use std::sync::OnceLock;
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(target_os = "windows")]
 use nvml_wrapper::Nvml;
 
 /// Cached `Nvml` handle. `None` when the driver is missing, mismatched, or no
 /// NVIDIA GPU is present. Initialized at most once per process.
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(target_os = "windows")]
 fn nvml() -> Option<&'static Nvml> {
     static CACHED: OnceLock<Option<Nvml>> = OnceLock::new();
     CACHED
@@ -41,7 +46,7 @@ fn nvml() -> Option<&'static Nvml> {
 /// Returns `(name, vram_mb)` for GPU index 0, or `None` if no NVIDIA GPU is
 /// reachable. Replaces the `nvidia-smi --query-gpu=name,memory.total` parse.
 pub fn primary_gpu_info() -> Option<(String, u32)> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(target_os = "windows")]
     {
         let nvml = nvml()?;
         let device = nvml.device_by_index(0).ok()?;
@@ -51,7 +56,7 @@ pub fn primary_gpu_info() -> Option<(String, u32)> {
         let vram_mb = (mem.total / 1024 / 1024) as u32;
         Some((name, vram_mb))
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(not(target_os = "windows"))]
     {
         None
     }
