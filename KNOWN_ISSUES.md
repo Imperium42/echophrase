@@ -15,6 +15,7 @@ real cause, where the workaround lives, and what would let us drop it.
 | [data: URL truncated at `#`](#tauri-data-url-truncated-at-the-first-)                                              | Splash           | Open upstream            |
 | [Titlebar buttons dead after show()](#tao-titlebar-buttons-unresponsive-on-linuxwayland)                           | Windowing        | Open upstream            |
 | [WSLg render tearing](#wslg-dma-buf-renderer-tearing)                                                              | Linux/WSL        | Environment workaround   |
+| [WSL: NVML dlopen segfaults the app](#wsl-dlopen-of-libnvidia-mlso1-segfaults-the-app)                            | Linux/WSL        | Workaround required      |
 | [ORT static linking ABI](#ort-msvc-stl-abi-coupling-when-statically-linked)                                        | Transcription    | Resolved by load-dynamic |
 | [Parakeet TDT drops sentences](#parakeet-tdt-collapses-tokens-without-timestampmodewords)                          | Transcription    | Workaround required      |
 | [cpal pulls a conflicting windows-core](#cpal-can-resolve-a-conflicting-windows-core)                              | Windows build    | Held by Cargo.lock only  |
@@ -72,6 +73,28 @@ recalculation, pinning the size before and after to avoid a visible bounce.
 
 **Enforced by:** `src-tauri/src/setup/window.rs` (see the `#[cfg(target_os = "linux")]`
 block in `show_main_window`).
+
+---
+
+## WSL: dlopen of libnvidia-ml.so.1 segfaults the app
+
+**Symptom.** On a WSL machine whose Windows NVIDIA driver and the WSL stub in
+`/usr/lib/wsl/lib` disagree, the dev app starts, then dies with SIGSEGV about 5 s
+later, right after the startup model check. No panic, no log line, WSL just
+reports a captured crash. A bare `python3 -c "import ctypes;ctypes.CDLL('libnvidia-ml.so.1')"`
+exits 139 on the same machine.
+
+**Cause.** The segfault is inside glibc's dynamic loader (`_dl_relocate_object`)
+while loading `libnvidia-ml.so.1`, reached from `nvml_wrapper::Nvml::init()` in
+`gpu_probe.rs` (backtrace from gdb). A loader crash cannot be caught in-process.
+
+**Workaround.** `gpu_probe` loads NVML on Windows only. Linux is CPU-only (no
+CUDA), and the probe only feeds the GPU name and VRAM in the recording diagnostics.
+
+**Enforced by:** the `#[cfg(target_os = "windows")]` gates in `src-tauri/src/gpu_probe.rs`.
+
+**Drop when.** Never needed on Linux unless GPU acceleration lands there; then
+probe in a subprocess instead of in-process.
 
 ---
 
