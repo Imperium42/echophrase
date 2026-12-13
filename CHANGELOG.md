@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.4.0] - 2026-12-13
+<!-- discord: new drag-and-drop file transcription in the app, new what's new popup, long transcripts show a word count and open in full -->
 
 ### Added
 - This what's new popup!
