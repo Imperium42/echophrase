@@ -24,6 +24,7 @@ SPDX-License-Identifier: MPL-2.0
     type OutputToast,
   } from '#lib/stores/outputToasts.ts';
   import { lastRun, lastRuns, historyPeekRequested } from '#lib/stores/lastRun.ts';
+  import { splitExtension } from '#lib/stores/transcribedFile.ts';
   import { demoChipsPinned } from '#lib/stores/demo.ts';
   import { rightProjection } from '#lib/stores/rightProjection.ts';
   import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
@@ -98,19 +99,32 @@ SPDX-License-Identifier: MPL-2.0
     icon: IconName;
     text?: string;
     clickable: boolean;
+    /** Set on the file chip: rendered with the stem truncated and the extension kept. */
+    file?: { stem: string; ext: string };
   }
 
   let chips = $derived.by((): Chip[] => {
     if (!run) return [];
     const out: Chip[] = [];
-    out.push({
-      key: 'raw',
-      label: t('lastRun.rawTranscript'),
-      icon: 'file-text',
-      text: run.raw,
-      clickable: true,
-    });
+    if (run.fileName) {
+      out.push({
+        key: 'file',
+        label: t('lastRun.file'),
+        icon: 'file-volume',
+        text: run.fileName,
+        clickable: true,
+        file: splitExtension(run.fileName),
+      });
+    }
+    // The raw text only differs from what was delivered when a transform ran.
     if (run.transformed && run.transformed !== run.raw) {
+      out.push({
+        key: 'raw',
+        label: t('lastRun.rawTranscript'),
+        icon: 'file-text',
+        text: run.raw,
+        clickable: true,
+      });
       out.push({
         key: 'transformed',
         label: t('toast.transformed'),
@@ -144,6 +158,16 @@ SPDX-License-Identifier: MPL-2.0
           text: run.output,
           clickable: !!run.output,
         });
+    }
+    // Nothing delivered (eg the clipboard write failed): keep the transcript reachable.
+    if (!out.some(chip => chip.key !== 'file' && chip.clickable)) {
+      out.push({
+        key: 'raw',
+        label: t('lastRun.rawTranscript'),
+        icon: 'file-text',
+        text: run.raw,
+        clickable: true,
+      });
     }
     return out;
   });
@@ -351,7 +375,7 @@ SPDX-License-Identifier: MPL-2.0
 
 <!-- Hover area on the left side of the button - mirrors TranscriptionPreviewArea width/offset. -->
 <div
-  class="absolute right-full mr-2 top-0 w-[calc(50vw-8rem)] h-64 z-40"
+  class="output-toasts-area absolute right-full mr-2 top-0 w-[calc(50vw-8rem)] h-64 z-40"
   onmouseenter={handleAreaEnter}
   onmouseleave={() => (areaHovered = false)}
   role="region"
@@ -496,9 +520,17 @@ SPDX-License-Identifier: MPL-2.0
                 <Icon name={chip.icon} class="w-3.5 h-3.5" strokeWidth={1.8} />
               {/if}
             </span>
-            <span class="text-amber-200/85 whitespace-nowrap">
-              {justCopied ? t('common.copied') : chip.label}
-            </span>
+            {#if chip.file && !justCopied}
+              <span class="flex min-w-0 max-w-[8rem] text-amber-200/85 whitespace-nowrap"
+                ><span class="truncate">{chip.file.stem}</span><span class="flex-shrink-0"
+                  >{chip.file.ext}</span
+                ></span
+              >
+            {:else}
+              <span class="text-amber-200/85 whitespace-nowrap">
+                {justCopied ? t('common.copied') : chip.label}
+              </span>
+            {/if}
           </button>
         {/each}
       </div>

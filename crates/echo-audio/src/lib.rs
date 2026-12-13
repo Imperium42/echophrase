@@ -31,6 +31,24 @@ pub mod capture;
 
 pub use source::{AudioBuffer, AudioSource};
 
+/// File extensions (lowercase, no dot) the app accepts for file transcription.
+///
+/// Content sniffing still decides the real format; this list is the safety rail
+/// that keeps callers (GUI drop/picker, IPC, MCP) from pointing the decoder at
+/// arbitrary files. Single source of truth: the frontend fetches it over Tauri.
+pub const SUPPORTED_EXTENSIONS: &[&str] = &[
+    "wav", "mp3", "m4a", "aac", "flac", "ogg", "oga", "aif", "aiff", "caf", "mp4", "m4v", "mov",
+    "mkv",
+];
+
+/// Whether `path` has a [`SUPPORTED_EXTENSIONS`] extension (case-insensitive).
+pub fn is_supported_extension(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase)
+        .is_some_and(|ext| SUPPORTED_EXTENSIONS.contains(&ext.as_str()))
+}
+
 /// Sample rate the transcription pipeline expects everywhere.
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 
@@ -75,3 +93,22 @@ impl AudioError {
 
 /// Crate-wide result alias.
 pub type Result<T> = std::result::Result<T, AudioError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn supported_extension_is_case_insensitive() {
+        assert!(is_supported_extension(Path::new("talk.MP3")));
+        assert!(is_supported_extension(Path::new("C:/clips/demo.Mp4")));
+    }
+
+    #[test]
+    fn rejects_unlisted_or_missing_extension() {
+        assert!(!is_supported_extension(Path::new("notes.txt")));
+        assert!(!is_supported_extension(Path::new("noext")));
+        assert!(!is_supported_extension(Path::new(".mp3")));
+    }
+}

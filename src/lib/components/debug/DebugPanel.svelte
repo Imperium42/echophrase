@@ -16,6 +16,8 @@ SPDX-License-Identifier: MPL-2.0
   import { onMount, onDestroy } from 'svelte';
   import { isUnsupportedMac } from '#lib/stores/platformCache.ts';
   import { debugShowMockUpdate, isUpdateAvailable } from '#lib/stores/updater.ts';
+  import { debugShowWhatsNew } from '#lib/stores/whatsNew.ts';
+  import { getVersion } from '@tauri-apps/api/app';
   import { requestDemo } from '#lib/services/demoService.ts';
   import { Icon } from '#lib/icons/index.ts';
 
@@ -229,6 +231,16 @@ SPDX-License-Identifier: MPL-2.0
         >
           <span class="inline-flex items-center gap-1"
             ><Icon name="update-available" size={12} />Updater</span
+          >
+        </button>
+
+        <button
+          on:click={async () => debugShowWhatsNew(await getVersion().catch(() => ''))}
+          class="bg-sky-800/80 backdrop-blur-sm px-2 py-1 rounded text-xs text-sky-300 hover:text-sky-200 border border-sky-700/50 cursor-pointer whitespace-nowrap"
+          title="Show the post-update What's new popup (doesn't count as seen)"
+        >
+          <span class="inline-flex items-center gap-1"
+            ><Icon name="sparkles" size={12} />What's New</span
           >
         </button>
 

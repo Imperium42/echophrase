@@ -16,6 +16,7 @@ SPDX-License-Identifier: MPL-2.0
   import { requestHistoryPeek } from '#lib/stores/lastRun.ts';
   import { onMount, onDestroy } from 'svelte';
   import { Icon } from '#lib/icons/index.ts';
+  import { getAudioFileSupport } from '#lib/utils/audioFileSupport.ts';
 
   /** Whether recording is in progress */
   export let isRecording: boolean;
@@ -25,6 +26,8 @@ SPDX-License-Identifier: MPL-2.0
   export let isOpenMicActive: boolean = false;
   /** Callback when copy-last hover state changes */
   export let onHistoryHoverChange: ((hovering: boolean) => void) | undefined = undefined;
+  /** Called with the picked file path(s) from "Transcribe file..." */
+  export let onTranscribeFile: ((paths: string[]) => void) | undefined = undefined;
 
   // Reactive settings
   $: showCopyLastButton = $tauriSettings?.show_copy_last_button !== false;
@@ -77,6 +80,26 @@ SPDX-License-Identifier: MPL-2.0
     pageStore.openSettingsWithSearch('hotkeys');
   }
 
+  // "Transcribe file..." button: native picker filtered to what the backend decodes.
+  const fileFade = useFadeOnIdle({ delay: 5000 });
+  const fileFading = fileFade.fading;
+  const fileHovered = fileFade.hovered;
+
+  async function pickFileToTranscribe() {
+    try {
+      const { extensions } = await getAudioFileSupport();
+      const { open } = await import('@tauri-apps/plugin-dialog');
+      const picked = await open({
+        multiple: false,
+        directory: false,
+        filters: [{ name: t('fileTranscription.pickerFilter'), extensions }],
+      });
+      if (typeof picked === 'string') onTranscribeFile?.([picked]);
+    } catch (e) {
+      console.error('File picker failed:', e);
+    }
+  }
+
   // Track window focus state to collapse buttons when unfocused
   let windowFocused = true;
 
@@ -85,6 +108,7 @@ SPDX-License-Identifier: MPL-2.0
     copyLastFade.handleLeave();
     inputChangerFade.handleLeave();
     hotkeyFade.handleLeave();
+    fileFade.handleLeave();
   }
 
   function handleWindowFocus() {
@@ -95,6 +119,7 @@ SPDX-License-Identifier: MPL-2.0
   onMount(() => {
     inputChangerFade.startFade();
     hotkeyFade.startFade();
+    fileFade.startFade();
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
   });
@@ -104,6 +129,7 @@ SPDX-License-Identifier: MPL-2.0
     copyFeedback.cleanup();
     inputChangerFade.cleanup();
     hotkeyFade.cleanup();
+    fileFade.cleanup();
     window.removeEventListener('blur', handleWindowBlur);
     window.removeEventListener('focus', handleWindowFocus);
   });
@@ -163,6 +189,32 @@ SPDX-License-Identifier: MPL-2.0
           class="w-0 {windowFocused
             ? 'group-hover/mic:w-52 group-hover/mic:ml-2'
             : ''} overflow-hidden whitespace-nowrap">{t('bottomActions.systemDefaultMic')}</span
+        >
+      </button>
+    </div>
+  {/if}
+
+  <!-- Transcribe File Button: native picker; hidden while recording/transcribing -->
+  {#if onTranscribeFile && !isRecording && !isProcessing}
+    <div class="group/file">
+      <button
+        on:click={pickFileToTranscribe}
+        on:mouseenter={fileFade.handleEnter}
+        on:mouseleave={fileFade.handleLeave}
+        class="flex items-center justify-center size-10 {windowFocused
+          ? 'group-hover/file:w-[12rem]'
+          : ''} bg-zinc-900/90 hover:bg-zinc-800/95 rounded-full border transition-[color,background-color,border-color,width] duration-200 text-sm cursor-pointer shadow-lg shadow-black/30 outline-none focus:outline-none
+          {isHistoryHovering
+          ? 'border-amber-700/30 text-amber-400/60 hover:border-amber-500/40 hover:text-amber-400'
+          : 'border-zinc-700/40 text-zinc-400 hover:border-cyan-500/40 hover:text-cyan-400'}
+          {$fileFading && !$fileHovered ? 'opacity-40' : 'opacity-100'}"
+        aria-label={t('fileTranscription.button')}
+      >
+        <Icon name="file-volume" class="w-4 h-4 flex-shrink-0" strokeWidth={2} />
+        <span
+          class="w-0 {windowFocused
+            ? 'group-hover/file:w-32 group-hover/file:ml-2'
+            : ''} overflow-hidden whitespace-nowrap">{t('fileTranscription.button')}</span
         >
       </button>
     </div>

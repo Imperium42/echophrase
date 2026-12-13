@@ -35,6 +35,10 @@ SPDX-License-Identifier: MPL-2.0
      * instead of the Update Now button. The notes sit behind a text link.
      */
     managedUpgrade?: { command: string | null } | null;
+    /** WebM clip above the notes. Hidden when the webview can't play it or it fails to load. */
+    videoSrc?: string;
+    /** Only one button, labelled `confirmLabel`, that closes (no update to start). */
+    acknowledgeOnly?: boolean;
   }
 
   let {
@@ -50,7 +54,20 @@ SPDX-License-Identifier: MPL-2.0
     busyLabel = '',
     errorText = '',
     managedUpgrade = null,
+    videoSrc = '',
+    acknowledgeOnly = false,
   }: Props = $props();
+
+  // Linux WebKitGTK plays WebM only with the right GStreamer plugins installed.
+  function canPlayWebm(): boolean {
+    try {
+      return document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
+    } catch {
+      return false;
+    }
+  }
+  let videoFailed = $state(false);
+  let showVideo = $derived(!!videoSrc && !videoFailed && canPlayWebm());
 
   // "### Developers" changelog sections stay hidden unless the user opts in.
   // Per-device convenience, so localStorage (wrapped: it can throw or be empty).
@@ -134,6 +151,17 @@ SPDX-License-Identifier: MPL-2.0
       {/if}
     {/if}
 
+    {#if showVideo}
+      <video
+        class="whats-new-video"
+        src={videoSrc}
+        autoplay
+        loop
+        muted
+        playsinline
+        onerror={() => (videoFailed = true)}
+      ></video>
+    {/if}
     {#if releaseNotes && notesVisible}
       <div class="release-notes">
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -158,18 +186,22 @@ SPDX-License-Identifier: MPL-2.0
     {/if}
 
     <div class="update-actions">
-      <button class="later-btn" onclick={onLater}>
-        {managedUpgrade ? t('update.close') : t('update.later')}
-      </button>
-      {#if managedUpgrade}
-        <!-- Nothing to install here: the package manager does it. -->
-      {:else if busyLabel}
-        <span class="update-busy" role="status">{busyLabel}</span>
+      {#if acknowledgeOnly}
+        <button class="update-btn" onclick={onLater}>{confirmLabel ?? t('update.close')}</button>
       {:else}
-        <button class="update-btn" onclick={onUpdate}>
-          <ArrowUpCircle class="w-4 h-4" strokeWidth={2.5} />
-          {confirmLabel ?? t('update.updateNow')}
+        <button class="later-btn" onclick={onLater}>
+          {managedUpgrade ? t('update.close') : t('update.later')}
         </button>
+        {#if managedUpgrade}
+          <!-- Nothing to install here: the package manager does it. -->
+        {:else if busyLabel}
+          <span class="update-busy" role="status">{busyLabel}</span>
+        {:else}
+          <button class="update-btn" onclick={onUpdate}>
+            <ArrowUpCircle class="w-4 h-4" strokeWidth={2.5} />
+            {confirmLabel ?? t('update.updateNow')}
+          </button>
+        {/if}
       {/if}
     </div>
   </div>
@@ -236,6 +268,15 @@ SPDX-License-Identifier: MPL-2.0
     color: #a1a1aa;
   }
 
+  .whats-new-video {
+    width: 100%;
+    /* Portrait clips (a recording of the app window) would push the notes off screen. */
+    max-height: 18rem;
+    object-fit: contain;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(63, 63, 70, 0.5);
+    background: #09090b;
+  }
   .release-notes {
     background: rgba(24, 24, 27, 0.6);
     border: 1px solid rgba(63, 63, 70, 0.5);

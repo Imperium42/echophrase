@@ -25,7 +25,10 @@ import { translate } from '#lib/locales/index.ts';
 import { promiseWithTimeout, TimeoutError } from '#lib/utils/promiseWithTimeout.ts';
 import { isSilenceResult } from '#lib/utils/silenceResult.ts';
 import { transcriptionErrorKey } from '#lib/utils/transcriptionError.ts';
-import { planOutputModes } from '#lib/utils/outputPlan.ts';
+import { asPlainError } from '#lib/types/errors.ts';
+import { planOutputModes, fileOutputModes } from '#lib/utils/outputPlan.ts';
+import { transcribedFileName, baseName } from '#lib/stores/transcribedFile.ts';
+import { getAudioFileSupport, checkFilePaths, fileExtension } from '#lib/utils/audioFileSupport.ts';
 import { devLog } from '#lib/utils/devLog.ts';
 import { addOutputToast } from '#lib/stores/outputToasts.ts';
 import type { UnlistenFn } from '@tauri-apps/api/event';
@@ -61,13 +64,19 @@ function resolveOutputModes(settings: TauriSettings | null): string[] {
   return ['copy_to_clipboard']; // Safe fallback - never auto-pastes
 }
 
+/** Where a transcript came from: live dictation or a dropped/picked file. */
+type TranscriptSource = 'mic' | 'file';
+
 /** Run every configured output mode; returns the ones that succeeded. */
 async function deliverOutput(
   formattedOutput: string,
   settings: TauriSettings | null,
-  openMic = false
+  openMic = false,
+  source: TranscriptSource = 'mic'
 ): Promise<LastRunAction[]> {
-  const plan = planOutputModes(resolveOutputModes(settings), settings, openMic);
+  const configured = resolveOutputModes(settings);
+  const modes = source === 'file' ? fileOutputModes(configured) : configured;
+  const plan = planOutputModes(modes, settings, openMic);
   const outputModes = plan.run;
   console.log('📤 Output modes from settings:', JSON.stringify(outputModes));
 
@@ -211,11 +220,15 @@ async function safeInvoke<T>(command: string, args?: InvokeArgs, retryCount = 0)
   }
 
   try {
+    // A file transcription has no client timeout: files run up to 2 h of audio, which
+    // on CPU can take far longer than any fixed limit. The backend has no cancel.
+    if (command === 'transcribe_audio') {
+      return (await invoke(command, args)) as T;
+    }
+
     // Add timeout wrapper - 5 min for transcription operations, 30 seconds for others
     const timeoutDuration =
-      command === 'transcribe_audio' ||
-      command === 'stop_audio_recording_and_transcribe' ||
-      command === 'transcribe_open_mic_chunk'
+      command === 'stop_audio_recording_and_transcribe' || command === 'transcribe_open_mic_chunk'
         ? TRANSCRIPTION_TIMEOUT_MS // 5 minutes for CPU transcription on older hardware
         : 30000; // 30 seconds for other operations
 
@@ -457,6 +470,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
 
       recordingTime.set(0);
       isRecording.set(true);
+      transcribedFileName.set(null);
       beginRun();
 
       // Start recording timer that updates every second
@@ -541,6 +555,262 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
     }
   }
 
+  /**
+   * Everything after the text exists: preview, speed toast, store update,
+   * cleanup (fillers, brand, punctuation, digits), formatting, output and the
+   * last-run chip. Shared by dictation and file transcription.
+   */
+  async function finishTranscript({
+    transcribedText,
+    originalTextBeforeTransform,
+    transcriptionSeconds,
+    transformSeconds,
+    duration,
+    source,
+  }: {
+    transcribedText: string;
+    originalTextBeforeTransform: string | null;
+    transcriptionSeconds: number;
+    transformSeconds: number | null;
+    duration: number;
+    source: TranscriptSource;
+  }) {
+    // Emit transcription-segment for preview display (covers ONNX backends
+    // that don't emit streaming events from Rust)
+    if (transcribedText && transcribedText.trim().length > 0) {
+      // If transform was applied, show before→after animation
+      if (originalTextBeforeTransform) {
+        // First show original text
+        window.dispatchEvent(
+          new CustomEvent('transcription-preview', {
+            detail: {
+              text: originalTextBeforeTransform,
+              is_final: false,
+              isOriginalBeforeTransform: true,
+            },
+          })
+        );
+
+        // After a short delay, show transformed text with animation trigger
+        setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent('transcription-preview', {
+              detail: {
+                text: transcribedText,
+                is_final: true,
+                isTransformed: true,
+                originalText: originalTextBeforeTransform,
+              },
+            })
+          );
+        }, 1500); // Show original for 1.5s before transitioning
+      } else {
+        // No transform - just show the text
+        window.dispatchEvent(
+          new CustomEvent('transcription-preview', {
+            detail: {
+              text: transcribedText,
+              is_final: true,
+              isSilence: isSilenceResult(transcribedText),
+            },
+          })
+        );
+      }
+    }
+
+    // Show speed toast if enabled
+    const currentSettings = get(tauriSettings);
+    if (currentSettings?.show_transcription_speed === true) {
+      showSpeedToast(transcriptionSeconds, transformSeconds);
+    }
+
+    isProcessing.set(false);
+
+    // Create a proper TranscriptionResult object
+    const transcriptionResult = {
+      id: Date.now().toString(),
+      text: transcribedText,
+      timestamp: new Date(),
+      language: 'en',
+      model: 'faster-whisper-large-v3-turbo',
+      duration,
+    };
+
+    // Update the transcription store with the result
+    const { transcription } = await import('#lib/stores/transcription.ts');
+    transcription.completeTranscription(transcriptionResult);
+
+    // Handle output (clipboard copy, paste at cursor, save to file)
+    // Supports multiple outputs - all selected modes are executed
+    if (transcribedText && transcribedText !== 'No speech detected') {
+      try {
+        const settings = get(tauriSettings);
+
+        // Apply filler word removal if enabled (default: true)
+        let cleanedText = transcribedText;
+        if (settings?.remove_filler_words !== false) {
+          cleanedText = removeFillerWords(transcribedText);
+          if (cleanedText !== transcribedText) {
+            console.log('🧹 Filler words removed from output');
+          }
+        }
+
+        // Always spell the app's name right ("Echo phrase" -> "Echophrase")
+        cleanedText = fixBrandName(cleanedText);
+
+        // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true).
+        // Runs before the trailing-space step so a converted "?" ends the sentence.
+        if (settings?.convert_spoken_punctuation !== false) {
+          cleanedText = convertSpokenPunctuation(cleanedText);
+        }
+
+        // Apply number-to-digit conversion if enabled
+        if (settings?.use_numeric_digits === true) {
+          const beforeConversion = cleanedText;
+          cleanedText = convertNumberWordsToDigits(cleanedText);
+          if (cleanedText !== beforeConversion) {
+            console.log('🔢 Number words converted to digits');
+          }
+        }
+
+        // Trailing space so the next dictation flows naturally (separate
+        // settings for mid-sentence pauses and complete sentences).
+        // Files are one-off results, not part of a flowing dictation.
+        if (source === 'mic') {
+          cleanedText = appendTrailingSpace(cleanedText, {
+            incomplete: settings?.append_space_incomplete !== false,
+            complete: settings?.append_space_complete !== false,
+          });
+        }
+
+        // Update transcriptionResult with cleaned text
+        const finalResult = {
+          ...transcriptionResult,
+          text: cleanedText,
+        };
+
+        // Format output based on output_format setting (text, json, srt)
+        const formatter = useTranscriptFormatter();
+        const outputFormat = settings?.output_format || 'text';
+        const formattedOutput = formatter.formatOutput(finalResult, outputFormat, {
+          customTemplate: settings?.json_metadata_template || undefined,
+        });
+
+        if (outputFormat !== 'text') {
+          console.log(`📄 Formatted output as ${outputFormat}`);
+        }
+
+        const succeededActions = await deliverOutput(formattedOutput, settings, false, source);
+
+        // Show transform toast if transform was applied
+        if (originalTextBeforeTransform) {
+          addOutputToast('transformed', {
+            text: cleanedText,
+            originalText: originalTextBeforeTransform,
+          });
+        }
+
+        // Publish the aggregated last-run summary to drive the left-side chip stack.
+        const lastRunSpeed: LastRunSpeed | null =
+          currentSettings?.show_transcription_speed === true
+            ? {
+                transcriptionSeconds,
+                transformSeconds,
+                totalSeconds: transcriptionSeconds + (transformSeconds ?? 0),
+              }
+            : null;
+        publishRun({
+          raw: originalTextBeforeTransform ?? transcribedText,
+          transformed: originalTextBeforeTransform ? transcribedText : null,
+          output: formattedOutput,
+          actions: succeededActions,
+          speed: lastRunSpeed,
+          at: Date.now(),
+          fileName: source === 'file' ? (get(transcribedFileName) ?? undefined) : undefined,
+        });
+      } catch (outputError) {
+        console.warn('⚠️ Failed to handle output:', outputError);
+        // Don't fail the transcription if output handling fails
+      }
+    }
+  }
+
+  /** Show a message in the shared error slot for 5 s (same as dictation errors). */
+  function flashError(message: string) {
+    errorMessage.set(asPlainError(message));
+    setTimeout(() => errorMessage.set(''), 5000);
+  }
+
+  /**
+   * Transcribe an audio/video FILE (drag-drop or picker) through the same
+   * cleanup and output pipeline as dictation. Refused while recording or
+   * processing; sets isProcessing so the record button and hotkey are blocked.
+   */
+  /**
+   * True while a file transcription runs. The backend has no cancel for it, so
+   * {@link cancelRecording} must leave it alone (opening Settings calls cancel).
+   */
+  let fileTranscribing = false;
+
+  async function transcribeFile(filePath: string): Promise<void> {
+    if (get(isRecording) || get(isProcessing) || startPending) {
+      flashError(translate('fileTranscription.busy'));
+      return;
+    }
+    isProcessing.set(true);
+    fileTranscribing = true;
+    try {
+      const start = performance.now();
+      const text = await safeInvoke<string>('transcribe_audio', { filePath });
+      const transcriptionSeconds = (performance.now() - start) / 1000;
+      console.log(`✅ File transcription completed in ${transcriptionSeconds.toFixed(1)}s`);
+      transcribedFileName.set(baseName(filePath));
+      addOutputToast('file_transcribed', {
+        label: translate('fileTranscription.transcribed', { type: fileExtension(filePath) }),
+      });
+      await finishTranscript({
+        transcribedText: text,
+        originalTextBeforeTransform: null,
+        transcriptionSeconds,
+        transformSeconds: null,
+        duration: 0,
+        source: 'file',
+      });
+    } catch (error) {
+      console.error('❌ File transcription failed:', error);
+      const rawMsg = error instanceof Error ? error.message : String(error);
+      const friendlyKey = transcriptionErrorKey(rawMsg);
+      flashError(friendlyKey ? translate(friendlyKey) : rawMsg);
+    } finally {
+      fileTranscribing = false;
+      isProcessing.set(false);
+    }
+  }
+
+  /**
+   * Entry point for drag-drop and the file picker: exactly one supported file,
+   * then {@link transcribeFile}. Rejections show in the shared error slot and
+   * never reach the backend.
+   */
+  async function transcribeFilePaths(paths: string[]): Promise<void> {
+    let extensions: string[];
+    try {
+      extensions = (await getAudioFileSupport()).extensions;
+    } catch (error) {
+      flashError(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    const check = checkFilePaths(paths, extensions);
+    if (check.ok) {
+      await transcribeFile(check.path);
+      return;
+    }
+    if (check.reason === 'multiple') flashError(translate('fileTranscription.oneFile'));
+    if (check.reason === 'unsupported') {
+      flashError(translate('fileTranscription.unsupported', { types: extensions.join(', ') }));
+    }
+  }
+
   async function stopRecording() {
     // CRITICAL: Clear interval FIRST to prevent re-entry loops
     if (recordingInterval) {
@@ -609,160 +879,14 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       console.log(`✅ Transcription completed in ${totalSeconds.toFixed(1)}s`);
       devLog('   Transcript:', transcribedText);
 
-      // Emit transcription-segment for preview display (covers ONNX backends
-      // that don't emit streaming events from Rust)
-      if (transcribedText && transcribedText.trim().length > 0) {
-        // If transform was applied, show before→after animation
-        if (originalTextBeforeTransform) {
-          // First show original text
-          window.dispatchEvent(
-            new CustomEvent('transcription-preview', {
-              detail: {
-                text: originalTextBeforeTransform,
-                is_final: false,
-                isOriginalBeforeTransform: true,
-              },
-            })
-          );
-
-          // After a short delay, show transformed text with animation trigger
-          setTimeout(() => {
-            window.dispatchEvent(
-              new CustomEvent('transcription-preview', {
-                detail: {
-                  text: transcribedText,
-                  is_final: true,
-                  isTransformed: true,
-                  originalText: originalTextBeforeTransform,
-                },
-              })
-            );
-          }, 1500); // Show original for 1.5s before transitioning
-        } else {
-          // No transform - just show the text
-          window.dispatchEvent(
-            new CustomEvent('transcription-preview', {
-              detail: {
-                text: transcribedText,
-                is_final: true,
-                isSilence: isSilenceResult(transcribedText),
-              },
-            })
-          );
-        }
-      }
-
-      // Show speed toast if enabled
-      const currentSettings = get(tauriSettings);
-      if (currentSettings?.show_transcription_speed === true) {
-        showSpeedToast(transcriptionSeconds, transformSeconds);
-      }
-
-      isProcessing.set(false);
-
-      // Create a proper TranscriptionResult object
-      const transcriptionResult = {
-        id: Date.now().toString(),
-        text: transcribedText,
-        timestamp: new Date(),
-        language: 'en',
-        model: 'faster-whisper-large-v3-turbo',
+      await finishTranscript({
+        transcribedText,
+        originalTextBeforeTransform,
+        transcriptionSeconds,
+        transformSeconds,
         duration: get(recordingTime),
-      };
-
-      // Update the transcription store with the result
-      const { transcription } = await import('#lib/stores/transcription.ts');
-      transcription.completeTranscription(transcriptionResult);
-
-      // Handle output (clipboard copy, paste at cursor, save to file)
-      // Supports multiple outputs - all selected modes are executed
-      if (transcribedText && transcribedText !== 'No speech detected') {
-        try {
-          const settings = get(tauriSettings);
-
-          // Apply filler word removal if enabled (default: true)
-          let cleanedText = transcribedText;
-          if (settings?.remove_filler_words !== false) {
-            cleanedText = removeFillerWords(transcribedText);
-            if (cleanedText !== transcribedText) {
-              console.log('🧹 Filler words removed from output');
-            }
-          }
-
-          // Always spell the app's name right ("Echo phrase" -> "Echophrase")
-          cleanedText = fixBrandName(cleanedText);
-
-          // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true).
-          // Runs before the trailing-space step so a converted "?" ends the sentence.
-          if (settings?.convert_spoken_punctuation !== false) {
-            cleanedText = convertSpokenPunctuation(cleanedText);
-          }
-
-          // Apply number-to-digit conversion if enabled
-          if (settings?.use_numeric_digits === true) {
-            const beforeConversion = cleanedText;
-            cleanedText = convertNumberWordsToDigits(cleanedText);
-            if (cleanedText !== beforeConversion) {
-              console.log('🔢 Number words converted to digits');
-            }
-          }
-
-          // Trailing space so the next dictation flows naturally (separate
-          // settings for mid-sentence pauses and complete sentences).
-          cleanedText = appendTrailingSpace(cleanedText, {
-            incomplete: settings?.append_space_incomplete !== false,
-            complete: settings?.append_space_complete !== false,
-          });
-
-          // Update transcriptionResult with cleaned text
-          const finalResult = {
-            ...transcriptionResult,
-            text: cleanedText,
-          };
-
-          // Format output based on output_format setting (text, json, srt)
-          const formatter = useTranscriptFormatter();
-          const outputFormat = settings?.output_format || 'text';
-          const formattedOutput = formatter.formatOutput(finalResult, outputFormat, {
-            customTemplate: settings?.json_metadata_template || undefined,
-          });
-
-          if (outputFormat !== 'text') {
-            console.log(`📄 Formatted output as ${outputFormat}`);
-          }
-
-          const succeededActions = await deliverOutput(formattedOutput, settings);
-
-          // Show transform toast if transform was applied
-          if (originalTextBeforeTransform) {
-            addOutputToast('transformed', {
-              text: cleanedText,
-              originalText: originalTextBeforeTransform,
-            });
-          }
-
-          // Publish the aggregated last-run summary to drive the left-side chip stack.
-          const lastRunSpeed: LastRunSpeed | null =
-            currentSettings?.show_transcription_speed === true
-              ? {
-                  transcriptionSeconds,
-                  transformSeconds,
-                  totalSeconds: transcriptionSeconds + (transformSeconds ?? 0),
-                }
-              : null;
-          publishRun({
-            raw: originalTextBeforeTransform ?? transcribedText,
-            transformed: originalTextBeforeTransform ? transcribedText : null,
-            output: formattedOutput,
-            actions: succeededActions,
-            speed: lastRunSpeed,
-            at: Date.now(),
-          });
-        } catch (outputError) {
-          console.warn('⚠️ Failed to handle output:', outputError);
-          // Don't fail the transcription if output handling fails
-        }
-      }
+        source: 'mic',
+      });
     } catch (error) {
       console.error('❌ Failed to stop recording:', error);
 
@@ -792,6 +916,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
    * Called when the user presses ESC during recording.
    */
   async function cancelRecording() {
+    if (fileTranscribing) return;
     console.log('🚫 Cancelling recording (no transcription)...');
 
     // If open mic is active, cancel that session instead
@@ -923,6 +1048,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       openMicChunkCount.set(0);
       recordingTime.set(0);
       isRecording.set(true);
+      transcribedFileName.set(null);
 
       // Recording time counter (clear first so a duplicate start can't leak one)
       if (recordingInterval) clearInterval(recordingInterval);
@@ -1367,6 +1493,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
     // Actions
     startRecording,
     stopRecording,
+    transcribeFilePaths,
     cancelRecording,
     toggleRecording,
     /** True while a dispatched start is still opening the mic (isRecording not yet true). */

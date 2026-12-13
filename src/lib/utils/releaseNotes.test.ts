@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, expect, it } from 'vitest';
-import { hasDevNotes, renderReleaseNotes, stripDevNotes } from './releaseNotes';
+import { changelogSection, hasDevNotes, renderReleaseNotes, stripDevNotes } from './releaseNotes';
 
 const NOTES = `## [v1.2.0] - 2026-12-01
 
@@ -72,5 +72,34 @@ describe('renderReleaseNotes', () => {
     expect(renderReleaseNotes('- **Bold** `<b>`')).toBe(
       '<ul><li><strong>Bold</strong> <code>&lt;b&gt;</code></li></ul>'
     );
+  });
+});
+
+describe('changelogSection', () => {
+  const log = [
+    '# Changelog',
+    '',
+    '## [Unreleased]',
+    '',
+    '### Added',
+    '- New thing',
+    '',
+    '## [v1.3.3] - 2026-12-05',
+    '<!-- discord: hidden -->',
+    '### Fixed',
+    '- Old fix',
+  ].join('\n');
+
+  it('returns one version without its heading or comments', () => {
+    expect(changelogSection(log, '1.3.3')).toBe('### Fixed\n- Old fix');
+    expect(changelogSection(log, 'v1.3.3')).toBe('### Fixed\n- Old fix');
+  });
+
+  it('stops at the next version and finds Unreleased', () => {
+    expect(changelogSection(log, 'unreleased')).toBe('### Added\n- New thing');
+  });
+
+  it('is empty for a missing version', () => {
+    expect(changelogSection(log, '9.9.9')).toBe('');
   });
 });

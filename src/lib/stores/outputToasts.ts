@@ -99,7 +99,7 @@ export function scheduleToastDismiss(id: string): void {
 /** Add an output toast notification. */
 export function addOutputToast(
   mode: string,
-  metadata?: { text?: string; filePath?: string; originalText?: string }
+  metadata?: { text?: string; filePath?: string; originalText?: string; label?: string }
 ): void {
   const labels: Record<string, string> = {
     paste_at_cursor: translate('toast.pasted'),
@@ -110,7 +110,7 @@ export function addOutputToast(
   const toast: OutputToast = {
     id: `${mode}-${Date.now()}`,
     mode,
-    label: labels[mode] || mode,
+    label: metadata?.label ?? labels[mode] ?? mode,
     text: metadata?.text,
     filePath: metadata?.filePath,
     originalText: metadata?.originalText,

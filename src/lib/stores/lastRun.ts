@@ -27,6 +27,8 @@ export interface LastRun {
   speed: LastRunSpeed | null;
   /** When this run completed. */
   at: number;
+  /** Name of the transcribed file; absent for dictation. */
+  fileName?: string;
 }
 
 /** Most completed runs the in-memory history can keep (never written to disk).

@@ -23,6 +23,34 @@ interface PreviewFormatSettings {
 }
 
 const WORDS_PER_PAGE = 30;
+/** How long a final result stays up before fading. */
+const FINAL_LINGER_MS = 10000;
+
+/**
+ * Splits text into display units of one word each, keeping the punctuation and
+ * spacing that follow it, so `units.join('')` gives the text back. Uses
+ * Intl.Segmenter so Chinese (no spaces between words) pages too.
+ */
+export function splitWordUnits(text: string): string[] {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  try {
+    const units: string[] = [];
+    const seg = new Intl.Segmenter(undefined, { granularity: 'word' });
+    for (const part of seg.segment(trimmed)) {
+      if (part.isWordLike || units.length === 0) units.push(part.segment);
+      else units[units.length - 1] += part.segment;
+    }
+    return units;
+  } catch {
+    return trimmed.split(/(?<=\s)(?=\S)/);
+  }
+}
+
+/** Joins a page of units back into text. */
+function joinUnits(units: string[]): string {
+  return units.join('').trim();
+}
 
 export interface RealtimePreviewState {
   /** The current page of text to display */
@@ -42,6 +70,11 @@ export interface RealtimePreviewState {
    * consuming component renders a dedicated "no sound detected" message
    * instead of the raw sentinel text. */
   isSilenceResult: Readable<boolean>;
+  /** The whole processed transcript, not just the shown page. */
+  fullText: Readable<string>;
+  /** True when the final result has more words than the shown page. It then
+   * stays up until the next recording instead of fading after 10s. */
+  hasMore: Readable<boolean>;
 }
 
 export interface TransformInfo {
@@ -65,6 +98,10 @@ export interface RealtimePreviewActions {
   /** Start the normal fade-out now instead of after the 10s linger (eg the
    * user hovered Copy Last to see history). No-op when nothing is shown. */
   fadeOutNow: () => void;
+  /** Pause the fade-out timer (eg while the bubble is hovered or expanded). */
+  holdFade: () => void;
+  /** Re-arm the fade-out timer paused by {@link holdFade}. */
+  releaseFade: () => void;
   /** Cleanup timeouts (call in onDestroy) */
   cleanup: () => void;
 }
@@ -101,6 +138,10 @@ export function useRealtimePreview(): RealtimePreview {
   const isShowingOriginal = writable(false);
   const isTransforming = writable(false);
   const isSilenceResult = writable(false);
+  const fullText = writable('');
+  const hasMore = writable(false);
+  let finalShown = false;
+  let fadeHeld = false;
 
   let fadeTimeout: ReturnType<typeof setTimeout> | null = null;
   let pageLinger: ReturnType<typeof setTimeout> | null = null;
@@ -181,11 +222,10 @@ export function useRealtimePreview(): RealtimePreview {
       }
     }
 
+    fullText.set(transformInfo?.isSilence ? '' : processedText.trim());
+
     // Pagination logic: show current page of words
-    const allWords = processedText
-      .trim()
-      .split(' ')
-      .filter((w: string) => w);
+    const allWords = splitWordUnits(processedText);
     const currentPageIndex = get(pageIndex);
     const pageStart = currentPageIndex * WORDS_PER_PAGE;
     const pageEnd = pageStart + WORDS_PER_PAGE;
@@ -194,7 +234,7 @@ export function useRealtimePreview(): RealtimePreview {
     // Always update displayed text for current page (unless mid-fade)
     const currentIsFading = get(isFading);
     if (!currentIsFading) {
-      text.set(currentPageWords.join(' '));
+      text.set(joinUnits(currentPageWords));
     }
 
     // Check if we need to paginate (current page is full and more words exist)
@@ -219,7 +259,7 @@ export function useRealtimePreview(): RealtimePreview {
           const newPageIndex = get(pageIndex);
           const newPageStart = newPageIndex * WORDS_PER_PAGE;
           const newPageWords = allWords.slice(newPageStart, newPageStart + WORDS_PER_PAGE);
-          text.set(newPageWords.join(' '));
+          text.set(joinUnits(newPageWords));
         }, 300); // Fade duration
       }, 1500); // Linger duration
     }
@@ -227,23 +267,50 @@ export function useRealtimePreview(): RealtimePreview {
     isVisible.set(true);
     if (!isPaginating) isFading.set(false);
 
-    // After final segment, keep visible for 10s then fade out
+    // After the final segment: keep visible, then fade out. A result longer
+    // than the shown page stays up (the bubble offers "Show all").
+    hasMore.set(isFinal && allWords.length > pageEnd);
+    finalShown = isFinal;
     if (isFinal) {
       // Cancel any pagination in progress
       if (pageLinger) clearTimeout(pageLinger);
       isPaginating = false;
-
-      fadeTimeout = setTimeout(() => {
-        isFading.set(true);
-        // After fade animation (500ms), hide completely
-        setTimeout(() => {
-          isVisible.set(false);
-          text.set('');
-          isFading.set(false);
-          pageIndex.set(0); // Reset for next recording
-        }, 500);
-      }, 10000);
+      armFade();
     }
+  }
+
+  function hide(): void {
+    isVisible.set(false);
+    text.set('');
+    fullText.set('');
+    hasMore.set(false);
+    isFading.set(false);
+    pageIndex.set(0); // Reset for next recording
+    finalShown = false;
+  }
+
+  function armFade(): void {
+    if (fadeTimeout) clearTimeout(fadeTimeout);
+    fadeTimeout = null;
+    if (fadeHeld || get(hasMore)) return;
+    fadeTimeout = setTimeout(() => {
+      isFading.set(true);
+      // After fade animation (500ms), hide completely
+      fadeTimeout = setTimeout(hide, 500);
+    }, FINAL_LINGER_MS);
+  }
+
+  function holdFade(): void {
+    fadeHeld = true;
+    if (fadeTimeout && !get(isFading)) {
+      clearTimeout(fadeTimeout);
+      fadeTimeout = null;
+    }
+  }
+
+  function releaseFade(): void {
+    fadeHeld = false;
+    if (finalShown && get(isVisible) && !get(isFading)) armFade();
   }
 
   function fadeOutNow(): void {
@@ -254,10 +321,7 @@ export function useRealtimePreview(): RealtimePreview {
     // Same 500ms fade-then-hide as the end of the linger timer above.
     fadeTimeout = setTimeout(() => {
       fadeTimeout = null;
-      isVisible.set(false);
-      text.set('');
-      isFading.set(false);
-      pageIndex.set(0);
+      hide();
     }, 500);
   }
 
@@ -270,6 +334,10 @@ export function useRealtimePreview(): RealtimePreview {
     isShowingOriginal.set(false);
     isTransforming.set(false);
     isSilenceResult.set(false);
+    fullText.set('');
+    hasMore.set(false);
+    finalShown = false;
+    fadeHeld = false;
     isPaginating = false;
   }
 
@@ -285,7 +353,11 @@ export function useRealtimePreview(): RealtimePreview {
     isShowingOriginal: { subscribe: isShowingOriginal.subscribe },
     isTransforming: { subscribe: isTransforming.subscribe },
     isSilenceResult: { subscribe: isSilenceResult.subscribe },
+    fullText: { subscribe: fullText.subscribe },
+    hasMore: { subscribe: hasMore.subscribe },
     handleSegment,
+    holdFade,
+    releaseFade,
     reset,
     fadeOutNow,
     cleanup,

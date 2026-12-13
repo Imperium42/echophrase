@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, it, expect } from 'vitest';
-import { planOutputModes } from './outputPlan';
+import { planOutputModes, fileOutputModes } from './outputPlan';
 
 describe('planOutputModes', () => {
   const on = { restore_clipboard_after_paste: true };
@@ -60,5 +60,25 @@ describe('planOutputModes', () => {
     expect(planOutputModes(['save_as_file'], { save_directory: '/tmp/x' }, true).run).toEqual([
       'save_as_file',
     ]);
+  });
+});
+
+describe('fileOutputModes', () => {
+  it('turns paste into copy', () => {
+    expect(fileOutputModes(['paste_at_cursor'])).toEqual(['copy_to_clipboard']);
+  });
+
+  it('copies once when copy and paste are both on', () => {
+    expect(fileOutputModes(['copy_to_clipboard', 'paste_at_cursor'])).toEqual([
+      'copy_to_clipboard',
+    ]);
+  });
+
+  it('keeps save as file and leaves copy-only alone', () => {
+    expect(fileOutputModes(['paste_at_cursor', 'save_as_file'])).toEqual([
+      'copy_to_clipboard',
+      'save_as_file',
+    ]);
+    expect(fileOutputModes(['copy_to_clipboard'])).toEqual(['copy_to_clipboard']);
   });
 });

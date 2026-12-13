@@ -37,8 +37,8 @@ SPDX-License-Identifier: MPL-2.0
     docsTooltip?: string;
     /** Optional inline content rendered right after the label (eg a value input) */
     afterLabel?: Snippet;
-    /** Control component (toggle, select, etc.) */
-    children: Snippet;
+    /** Control component (toggle, select, etc.); omit for an explanation-only row */
+    children?: Snippet;
   }
 
   let {
@@ -84,7 +84,7 @@ SPDX-License-Identifier: MPL-2.0
   </div>
 
   <div class="setting-control">
-    {@render children()}
+    {@render children?.()}
   </div>
 </div>
 

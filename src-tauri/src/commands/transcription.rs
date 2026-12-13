@@ -460,14 +460,41 @@ pub async fn transcribe_audio(app_handle: AppHandle, file_path: String) -> Resul
         crate::tray_status::TrayStatus::Idle,
     );
 
-    log::info!("=== TRANSCRIBE DEBUG ===");
-    log::info!("Requested path: {}", file_path);
-    log::info!("Current dir: {:?}", std::env::current_dir());
-    log::info!("File exists: {}", std::path::Path::new(&file_path).exists());
+    check_supported_file(&file_path)?;
 
-    match create_transcription(&file_path, app_handle.clone()).await {
-        Ok(result) => Ok(result.text),
-        Err(e) => Err(format!("Transcription failed: {}", e)),
+    // transcribe_audio_file already prefixes its errors with "Transcription failed:".
+    create_transcription(&file_path, app_handle.clone())
+        .await
+        .map(|result| result.text)
+        .map_err(|e| e.to_string())
+}
+
+/// Reject a file whose extension is not in [`echo_audio::SUPPORTED_EXTENSIONS`],
+/// with the same message the IPC/CLI path gives.
+fn check_supported_file(file_path: &str) -> Result<(), String> {
+    if echo_audio::is_supported_extension(std::path::Path::new(file_path)) {
+        return Ok(());
+    }
+    Err(format!(
+        "unsupported file type; supported: {}",
+        echo_audio::SUPPORTED_EXTENSIONS.join(", ")
+    ))
+}
+
+/// What the GUI may hand to [`transcribe_audio`]: extensions for the picker filter
+/// and drop check, and the longest file in seconds (from `MAX_FILE_SAMPLES`).
+#[derive(serde::Serialize)]
+pub struct AudioFileSupport {
+    pub extensions: Vec<&'static str>,
+    pub max_seconds: u64,
+}
+
+#[tauri::command]
+pub fn get_audio_file_support() -> AudioFileSupport {
+    AudioFileSupport {
+        extensions: echo_audio::SUPPORTED_EXTENSIONS.to_vec(),
+        max_seconds: (crate::transcription::MAX_FILE_SAMPLES
+            / echo_audio::TARGET_SAMPLE_RATE as usize) as u64,
     }
 }
 

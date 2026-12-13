@@ -5,8 +5,14 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- This what's new popup!
+- Transcribe audio and video files in the app: drag a file onto the window, or click the new "Transcribe file..." button. The transcript goes to your usual output (copy or save as file; paste becomes copy for files).
 - The command-line tool and the MCP server (`transcode` and `transcribe`) now read MP3, M4A, FLAC, OGG, MP4 and other common audio and video files, not just WAV. Files up to 2 hours long are accepted.
 - Homebrew, winget and Scoop installs now get update notices too: when a newer version is out, the update banner shows the exact command to run (with a copy button) and the release notes. The official download from echophrase.com/download updates itself.
+
+### Improved
+- Long transcripts are no longer cut off: the preview shows a word count, and clicking it opens the whole text in History. It stays up until your next recording.
+- History shows the "Raw Transcript" chip only when an AI transform changed your text, since otherwise it matched what was copied.
 
 ### Fixed
 - Update notes: fixed uneven spacing between versions and their sections.

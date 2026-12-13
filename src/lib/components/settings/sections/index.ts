@@ -15,6 +15,7 @@ export { default as AudioInputSection } from './AudioInputSection.svelte';
 export { default as ModelSection } from './ModelSection.svelte';
 export { default as GpuAccelerationSection } from './GpuAccelerationSection.svelte';
 export { default as OptimizationSection } from './OptimizationSection.svelte';
+export { default as FileTranscriptionSection } from './FileTranscriptionSection.svelte';
 export { default as OutputSection } from './OutputSection.svelte';
 export { default as TransformModelSection } from './TransformModelSection.svelte';
 export { default as RecordingSection } from './RecordingSection.svelte';

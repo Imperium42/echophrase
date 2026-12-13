@@ -38,13 +38,8 @@ use serde::{Deserialize, Serialize};
 /// dedicated port in the monorepo's port table.
 pub const IPC_PORT: u16 = 1424;
 
-/// File extensions the endpoint accepts. Content sniffing still decides the real
-/// format; this list is the safety rail that keeps an MCP agent from pointing the
-/// decoder at arbitrary files.
-pub const ALLOWED_EXTENSIONS: &[&str] = &[
-    "wav", "mp3", "m4a", "aac", "flac", "ogg", "oga", "aif", "aiff", "caf", "mp4", "m4v", "mov",
-    "mkv",
-];
+/// File extensions the endpoint accepts: the shared list in `echo_audio`.
+pub use echo_audio::SUPPORTED_EXTENSIONS as ALLOWED_EXTENSIONS;
 
 /// Signature for the injected transcription step: takes a validated,
 /// canonicalized audio file path and returns the transcript text.

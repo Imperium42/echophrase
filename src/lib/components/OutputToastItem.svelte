@@ -47,6 +47,7 @@ SPDX-License-Identifier: MPL-2.0
         paste_at_cursor: 'paste',
         save_as_file: 'save',
         transformed: 'sparkles',
+        file_transcribed: 'file-volume',
       } as Record<string, IconName>
     )[toast.mode] ?? 'check';
 </script>

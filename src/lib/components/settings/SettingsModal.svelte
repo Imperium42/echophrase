@@ -36,6 +36,7 @@ SPDX-License-Identifier: MPL-2.0
     HotkeysSection,
     CustomizeSection,
     McpServerSection,
+    FileTranscriptionSection,
     AccessibilitySection,
     DataSection,
     DebugSection,
@@ -117,6 +118,7 @@ SPDX-License-Identifier: MPL-2.0
     optimization: matchesSearch('optimization', t('optimization.title')),
     transform: matchesSearch('transform', t('settings.transform')),
     output: matchesSearch('output', t('settings.output')),
+    fileTranscription: matchesSearch('fileTranscription', t('fileTranscription.title')),
     audio: matchesSearch('audio', t('audioInput.title')),
     recording: matchesSearch('recording', t('settings.recording')),
     hotkeys: matchesSearch('hotkeys', t('hotkeys.title')),
@@ -289,6 +291,7 @@ SPDX-License-Identifier: MPL-2.0
         <div hidden={!sectionVisibility.audio}><AudioInputSection /></div>
         <div hidden={!sectionVisibility.hotkeys}><HotkeysSection /></div>
         <div hidden={!sectionVisibility.recording}><RecordingSection /></div>
+        <div hidden={!sectionVisibility.fileTranscription}><FileTranscriptionSection /></div>
         <div hidden={!sectionVisibility.model}>
           <ModelSection onChangeModel={openModelDownloader} />
         </div>
