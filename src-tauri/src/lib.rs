@@ -416,6 +416,7 @@ pub fn run() {
       overlay::overlay_cancel,
       commands::window::quit_app,
       commands::transcription::transcribe_audio,
+      commands::transcription::get_audio_file_support,
       commands::transcription::check_whisper_model_exists,
       commands::transcription::check_selected_model_exists,
       commands::transcription::check_models_exist,

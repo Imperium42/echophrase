@@ -84,7 +84,6 @@
   },
   "errors": {
     "failedToOpenFolder": "無法開啟資料夾",
-    "invalidAudioFile": "請選擇有效的音訊檔案（WAV、MP3、M4A、FLAC、OGG、WebM）",
     "fileTooLarge": "檔案大小不得超過 100MB",
     "networkError": "網路錯誤。請檢查您的連線。",
     "serverError": "伺服器錯誤。請稍後再試。",
@@ -580,6 +579,8 @@
   },
   "transcription": {
     "title": "轉錄",
+    "wordCount": "{count} 字",
+    "wordCountOne": "1 字",
     "transformed": "已轉換",
     "history": "歷史記錄"
   },
@@ -667,6 +668,10 @@
     "retry": "重試",
     "close": "關閉"
   },
+  "whatsNew": {
+    "title": "新功能",
+    "gotIt": "知道了"
+  },
   "unsupportedPlatform": {
     "title": "不支援的硬體 - 偵測到 Intel Mac",
     "description": "Echophrase 需要 Apple Silicon（M1/M2/M3/M4）以進行 GPU 加速轉錄。不支援 Intel Mac。",
@@ -687,6 +692,7 @@
     "openFolder": "開啟資料夾"
   },
   "lastRun": {
+    "file": "檔案",
     "rawTranscript": "原始轉錄",
     "historyHint": "懸停查看歷史記錄",
     "older": "較舊",
@@ -777,6 +783,20 @@
     "accessibility": "無障礙, 輔助, 縮放, 字體大小, 文字大小",
     "data": "資料, 數據, 隱私, 刪除, 快取, 儲存空間, 重設, 清除",
     "debug": "除錯, 調試, 日誌, 記錄檔, 開發者, 診斷",
-    "about": "關於, 版本, 授權, 許可, 致謝, 更新, 支援, 贊助, 捐款"
+    "about": "關於, 版本, 授權, 許可, 致謝, 更新, 支援, 贊助, 捐款",
+    "fileTranscription": "file, audio, transcribe, transcription, 檔案, 音訊, 轉錄, 拖放"
+  },
+  "fileTranscription": {
+    "title": "音訊檔案轉錄",
+    "dragHint": "拖入 {hours} 小時內的音訊/影片即可轉錄",
+    "dragHintNoLimit": "拖入音訊/影片即可轉錄",
+    "formatsHint": "支援大多數音訊檔案格式",
+    "transcribed": "已轉錄 .{type}",
+    "button": "轉錄檔案...",
+    "dropTitle": "放開以轉錄",
+    "oneFile": "一次只能放入一個檔案",
+    "unsupported": "不支援的檔案類型。支援：{types}",
+    "busy": "請等目前的轉錄完成",
+    "pickerFilter": "音訊與影片"
   }
 }

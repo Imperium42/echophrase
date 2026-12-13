@@ -19,8 +19,10 @@ SPDX-License-Identifier: MPL-2.0
   import { Icon } from '#lib/icons/index.ts';
   import { modalController } from '#lib/stores/modalController.ts';
   import { rightProjection } from '#lib/stores/rightProjection.ts';
+  import { requestHistoryPeek } from '#lib/stores/lastRun.ts';
   import { pageStore } from '#lib/stores/pageStore.ts';
   import { platformCache } from '#lib/stores/platformCache.ts';
+  import { transcribedFileName, splitExtension } from '#lib/stores/transcribedFile.ts';
 
   /** The current realtime text to display */
   export let realtimeText: Readable<string>;
@@ -37,6 +39,31 @@ SPDX-License-Identifier: MPL-2.0
   /** True when the current result is the backend's silence sentinel (near-silent
    * audio, or a known ASR hallucination on near-silent audio) */
   export let isSilenceResult: Readable<boolean>;
+  /** The whole transcript (the bubble may show only its first page) */
+  export let realtimeFullText: Readable<string>;
+  /** True when the final transcript is longer than the bubble shows */
+  export let realtimeHasMore: Readable<boolean>;
+  /** Pause / resume the bubble's fade-out (while hovered) */
+  export let holdFade: () => void = () => {};
+  export let releaseFade: () => void = () => {};
+
+  function wordCountLabel(count: number): string {
+    return count === 1
+      ? t('transcription.wordCountOne')
+      : t('transcription.wordCount', { count: String(count) });
+  }
+
+  // Intl.Segmenter counts CJK words too, where splitting on spaces can't.
+  function countWords(text: string): number {
+    try {
+      const seg = new Intl.Segmenter(undefined, { granularity: 'word' });
+      let n = 0;
+      for (const part of seg.segment(text)) if (part.isWordLike) n++;
+      return n;
+    } catch {
+      return text.split(/\s+/).filter(Boolean).length;
+    }
+  }
 
   function openMicSettings() {
     pageStore.openSettingsWithSearch('input');
@@ -45,15 +72,17 @@ SPDX-License-Identifier: MPL-2.0
   const MAX_PREVIEW_LENGTH = 280;
 
   let bubbleHovered = false;
-  let expandedOpen = false;
-  let expandedText = '';
   let modalId: string | null = null;
 
   // Word splitting for animation
-  $: realtimeIsTruncated = $realtimeText.length > MAX_PREVIEW_LENGTH;
+  $: realtimeIsTruncated = $realtimeHasMore || $realtimeText.length > MAX_PREVIEW_LENGTH;
   $: realtimePreviewText = realtimeIsTruncated
-    ? $realtimeText.slice(0, MAX_PREVIEW_LENGTH) + '...'
+    ? $realtimeText
+        .slice(0, MAX_PREVIEW_LENGTH)
+        .trimEnd()
+        .replace(/[.…]+$/, '') + '...'
     : $realtimeText;
+  $: fullWordCount = realtimeIsTruncated ? countWords($realtimeFullText) : 0;
   $: realtimePreviewWords = realtimePreviewText
     .trim()
     .split(' ')
@@ -68,34 +97,40 @@ SPDX-License-Identifier: MPL-2.0
   $: previewSizeClass = sizeClassFor(realtimePreviewText.length);
   $: projectionSizeClass = sizeClassFor(($rightProjection?.text ?? '').length);
 
-  function openExpanded(text: string) {
-    expandedText = text;
-    expandedOpen = true;
+  // A long transcript opens history mode: the chips come up on the left and
+  // the whole text shows in the projection bubble (it scrolls). Click outside
+  // or Esc leaves it.
+  let historyOpen = false;
+  function showInHistory(text: string) {
+    rightProjection.set({ label: t('transcription.title'), text });
+    requestHistoryPeek(true);
+    historyOpen = true;
     if (modalId) modalController.pop(modalId);
-    modalId = modalController.push({ onClose: closeExpanded, priority: 0 });
-    setTimeout(() => document.addEventListener('click', handlePopoverClickOutside), 0);
+    modalId = modalController.push({ onClose: exitHistory, priority: 0 });
+    setTimeout(() => document.addEventListener('click', handleHistoryClickOutside), 0);
   }
 
-  function closeExpanded() {
-    expandedOpen = false;
-    expandedText = '';
+  function exitHistory() {
+    if (!historyOpen) return;
+    historyOpen = false;
+    requestHistoryPeek(false);
+    rightProjection.set(null);
     if (modalId) {
       modalController.pop(modalId);
       modalId = null;
     }
-    document.removeEventListener('click', handlePopoverClickOutside);
+    document.removeEventListener('click', handleHistoryClickOutside);
   }
 
-  function handlePopoverClickOutside(e: MouseEvent) {
+  function handleHistoryClickOutside(e: MouseEvent) {
     const target = e.target as HTMLElement;
-    if (!target.closest('.preview-expanded') && !target.closest('.preview-bubble')) {
-      closeExpanded();
+    if (!target.closest('.projection-wrap') && !target.closest('.output-toasts-area')) {
+      exitHistory();
     }
   }
 
   onDestroy(() => {
-    if (modalId) modalController.pop(modalId);
-    document.removeEventListener('click', handlePopoverClickOutside);
+    exitHistory();
   });
 </script>
 
@@ -115,6 +150,18 @@ SPDX-License-Identifier: MPL-2.0
           ? 'opacity-0 scale-95'
           : 'opacity-100 scale-100'}"
       >
+        {#if $transcribedFileName}
+          {@const file = splitExtension($transcribedFileName)}
+          <div
+            class="flex items-center gap-1.5 mb-1.5 px-3 py-1.5 rounded-lg border border-zinc-700/40 bg-zinc-800/70 text-xs text-zinc-400"
+          >
+            <Icon name="file-volume" class="w-3.5 h-3.5 flex-shrink-0" strokeWidth={1.8} />
+            <span class="flex min-w-0"
+              ><span class="truncate">{file.stem}</span><span class="flex-shrink-0">{file.ext}</span
+              ></span
+            >
+          </div>
+        {/if}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div
           class="preview-bubble bg-zinc-800/70 backdrop-blur-sm px-4 py-3 rounded-lg border shadow-lg transition-all duration-500
@@ -123,10 +170,19 @@ SPDX-License-Identifier: MPL-2.0
             ? 'border-purple-500/50 shadow-purple-500/10 animate-transform-glow'
             : 'border-zinc-700/40'}
             {realtimeIsTruncated && !$isTransforming ? 'hover:bg-zinc-700/70 cursor-pointer' : ''}"
-          onmouseenter={() => (bubbleHovered = true)}
-          onmouseleave={() => (bubbleHovered = false)}
-          onclick={() => realtimeIsTruncated && openExpanded($realtimeText)}
-          onkeydown={e => e.key === 'Enter' && realtimeIsTruncated && openExpanded($realtimeText)}
+          onmouseenter={() => {
+            bubbleHovered = true;
+            holdFade();
+          }}
+          onmouseleave={() => {
+            bubbleHovered = false;
+            releaseFade();
+          }}
+          onclick={() => realtimeIsTruncated && showInHistory($realtimeFullText || $realtimeText)}
+          onkeydown={e =>
+            e.key === 'Enter' &&
+            realtimeIsTruncated &&
+            showInHistory($realtimeFullText || $realtimeText)}
           role={realtimeIsTruncated ? 'button' : 'status'}
           tabindex={realtimeIsTruncated ? 0 : -1}
         >
@@ -161,35 +217,20 @@ SPDX-License-Identifier: MPL-2.0
                 <!-- eslint-enable svelte/no-useless-mustaches -->
               {/each}
             </p>
+            {#if realtimeIsTruncated}
+              <div
+                class="flex items-center justify-between mt-2 pt-2 border-t border-zinc-700/40 text-xs text-zinc-400"
+              >
+                <span class="tabular-nums">
+                  {wordCountLabel(fullWordCount)}
+                </span>
+                <span class="flex items-center gap-1 text-zinc-300">
+                  {t('transcription.history')}
+                  <Icon name="chevron-right" class="w-3.5 h-3.5" strokeWidth={1.8} />
+                </span>
+              </div>
+            {/if}
           {/if}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Expanded panel: in-place, full-text, scrollable. Rendered as a card-level
-         sibling so it survives the realtime block unmounting (the parent clears
-         the store after fade); text is snapshotted into expandedText. -->
-    {#if expandedOpen}
-      <div
-        class="preview-expanded absolute left-2 right-2 top-0 z-50 bg-zinc-900 border border-zinc-700/50 rounded-lg shadow-xl animate-popover-in"
-      >
-        <div class="flex items-center justify-between px-3 py-2 border-b border-zinc-800">
-          <span class="text-xs font-medium text-zinc-400">{t('transcription.title')}</span>
-          <button
-            type="button"
-            class="text-zinc-500 hover:text-zinc-300 transition-colors"
-            onclick={closeExpanded}
-            aria-label={t('common.close')}
-          >
-            <Icon name="close" class="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <div class="p-3">
-          <div
-            class="preview-text text-sm font-normal text-zinc-300 whitespace-pre-wrap break-words max-h-[42vh] overflow-y-auto custom-scrollbar"
-          >
-            {expandedText}
-          </div>
         </div>
       </div>
     {/if}

@@ -68,6 +68,7 @@ SPDX-License-Identifier: MPL-2.0
   import UpdateBanner from '#lib/components/UpdateBanner.svelte';
   import { isUpdateAvailable } from '#lib/stores/updater.ts';
   import BottomLeftActions from '#lib/components/BottomLeftActions.svelte';
+  import FileDropOverlay from '#lib/components/FileDropOverlay.svelte';
   import ModelSelectorButton from '#lib/components/ModelSelectorButton.svelte';
   import MiniDownloadProgress from '#lib/components/MiniDownloadProgress.svelte';
   import TranscriptionPreviewArea from '#lib/components/TranscriptionPreviewArea.svelte';
@@ -78,6 +79,14 @@ SPDX-License-Identifier: MPL-2.0
   import ImportCustomModelModal from '#lib/components/ImportCustomModelModal.svelte';
   import AccessibilityPermissionModal from '#lib/components/AccessibilityPermissionModal.svelte';
   import UpdateModal from '#lib/components/UpdateModal.svelte';
+  import {
+    whatsNewOpen,
+    whatsNewVersion,
+    whatsNewNotes,
+    maybeShowWhatsNew,
+    closeWhatsNew,
+    WHATS_NEW_VIDEO_SRC,
+  } from '#lib/stores/whatsNew.ts';
   import LoadingOverlay from '#lib/components/LoadingOverlay.svelte';
   import {
     showUpdateModal,
@@ -110,6 +119,14 @@ SPDX-License-Identifier: MPL-2.0
   // Extract stores from composables for $ prefix usage
   const appInitIsInitializing = appInit.isInitializing;
   const appInitAppVersion = appInit.appVersion;
+  // Once per start, when the version is known: the post-update "What's new" popup.
+  let whatsNewChecked = false;
+  $: if ($appInitAppVersion && !whatsNewChecked) {
+    // Read by the same `$:` block on its next run; invisible to the rule
+    // eslint-disable-next-line no-useless-assignment
+    whatsNewChecked = true;
+    void maybeShowWhatsNew($appInitAppVersion, $onboardingStore.completed);
+  }
   const appInitGpuInfo = appInit.gpuInfo;
   const appInitOsInfo = appInit.osInfo;
   const downloadIsModalOpen = downloadEvents.isModalOpen;
@@ -134,6 +151,7 @@ SPDX-License-Identifier: MPL-2.0
     isStartPending,
     getStartSeq,
     cancelRecording,
+    transcribeFilePaths,
     formatTime,
     cleanup: cleanupRecording,
   } = useRecording(
@@ -384,6 +402,10 @@ SPDX-License-Identifier: MPL-2.0
         isShowingOriginal={realtimePreview.isShowingOriginal}
         isTransforming={realtimePreview.isTransforming}
         isSilenceResult={realtimePreview.isSilenceResult}
+        realtimeFullText={realtimePreview.fullText}
+        realtimeHasMore={realtimePreview.hasMore}
+        holdFade={realtimePreview.holdFade}
+        releaseFade={realtimePreview.releaseFade}
       />
     {/if}
   </div>
@@ -417,6 +439,15 @@ SPDX-License-Identifier: MPL-2.0
       {isProcessing}
       {isOpenMicActive}
       onHistoryHoverChange={h => (isShowingHistoryLeft = h)}
+      onTranscribeFile={transcribeFilePaths}
+    />
+
+    <!-- Whole-window drop target for audio/video file transcription -->
+    <FileDropOverlay
+      onDrop={paths => {
+        showSettingsPanel.set(false);
+        transcribeFilePaths(paths);
+      }}
     />
 
     <!-- Bottom-Center: Model Selector -->
@@ -513,6 +544,19 @@ SPDX-License-Identifier: MPL-2.0
     managedUpgrade={$managedUpgrade}
     onUpdate={() => downloadAndInstall()}
     onLater={() => resolveUpdatePrompt(false)}
+  />
+
+  <!-- What's new: the same dialog, shown once after an update, with this build's own notes. -->
+  <UpdateModal
+    isOpen={$whatsNewOpen && !$showUpdateModal}
+    title={t('whatsNew.title')}
+    subtitle={t('update.versionLabel', { version: $whatsNewVersion })}
+    releaseNotes={$whatsNewNotes}
+    videoSrc={WHATS_NEW_VIDEO_SRC}
+    acknowledgeOnly
+    confirmLabel={t('whatsNew.gotIt')}
+    onUpdate={closeWhatsNew}
+    onLater={closeWhatsNew}
   />
 
   <!-- Model Update: same dialog, own texts. Never restarts the app. -->

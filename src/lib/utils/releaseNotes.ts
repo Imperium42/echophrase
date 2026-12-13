@@ -66,3 +66,25 @@ export function renderReleaseNotes(md: string): string {
       .replace(/\n(?!<li>)/g, '<br>')
   );
 }
+
+/**
+ * The body of one version's section in CHANGELOG.md (`## [vX.Y.Z] ...` or
+ * `## [Unreleased]`), without its heading or HTML comments. Empty when the
+ * section is missing.
+ */
+export function changelogSection(changelog: string, version: string): string {
+  const want = version.replace(/^v/i, '').toLowerCase();
+  const lines = changelog.split('\n');
+  const isWanted = (line: string) => {
+    const m = /^##\s+\[v?([^\]]+)\]/i.exec(line.trim());
+    return m !== null && m[1].toLowerCase() === want;
+  };
+  const start = lines.findIndex(isWanted);
+  if (start < 0) return '';
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex(line => /^##\s/.test(line.trim()));
+  return (end < 0 ? rest : rest.slice(0, end))
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim();
+}

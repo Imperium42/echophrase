@@ -156,6 +156,19 @@ export interface RecordingError {
   };
 }
 
+/**
+ * Messages that must be shown as-is, never keyword-classified. A file
+ * transcription error mentions "audio" (eg "no audio track") but is never a
+ * microphone, GPU or server problem.
+ */
+const plainMessages = new Set<string>();
+
+/** Mark `message` to be shown verbatim by {@link classifyRecordingError}; returns it. */
+export function asPlainError(message: string): string {
+  plainMessages.add(message);
+  return message;
+}
+
 /** Create a structured recording error from a raw error message */
 export function classifyRecordingError(
   message: string,
@@ -166,6 +179,10 @@ export function classifyRecordingError(
     retry?: () => void;
   } = {}
 ): RecordingError {
+  if (plainMessages.has(message)) {
+    return { message, type: 'generic' };
+  }
+
   const lower = message.toLowerCase();
 
   if (

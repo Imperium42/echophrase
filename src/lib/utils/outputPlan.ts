@@ -49,3 +49,13 @@ export function planOutputModes(
   if (run.length === 0 && modes.length > 0) run = ['copy_to_clipboard'];
   return { run, copyImpliedByPaste, restoreClipboard };
 }
+
+/**
+ * Output modes for a transcribed FILE. After a drop or a file pick the focused
+ * window is Echophrase itself, so paste-at-cursor would paste into the app:
+ * it becomes copy-to-clipboard instead (once, even if copy was also on).
+ */
+export function fileOutputModes(modes: string[]): string[] {
+  const mapped = modes.map(mode => (mode === 'paste_at_cursor' ? 'copy_to_clipboard' : mode));
+  return [...new Set(mapped)];
+}

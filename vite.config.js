@@ -11,6 +11,7 @@ import { createViteLicensePlugin } from "rollup-license-plugin";
 import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { changelogModule } from "./scripts/vite-changelog.mjs";
 
 /**
  * Reads the `accepted = [ ... ]` array from src-tauri/about.toml.
@@ -136,6 +137,7 @@ async function pickLicenseFile(moduleDir) {
 
 export default defineConfig(async () => ({
   plugins: [
+    changelogModule(),
     tailwindcss(),
     // SvelteKit 3 config (formerly svelte.config.js). Tauri has no Node server
     // for SSR, so adapter-static prerenders the app (SSG):

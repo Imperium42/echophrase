@@ -84,7 +84,6 @@
   },
   "errors": {
     "failedToOpenFolder": "无法打开文件夹",
-    "invalidAudioFile": "请选择有效的音频文件（WAV、MP3、M4A、FLAC、OGG、WebM）",
     "fileTooLarge": "文件大小不得超过 100MB",
     "networkError": "网络错误。请检查您的连接。",
     "serverError": "服务器错误。请稍后再试。",
@@ -580,6 +579,8 @@
   },
   "transcription": {
     "title": "转录",
+    "wordCount": "{count} 字",
+    "wordCountOne": "1 字",
     "transformed": "已转换",
     "history": "历史记录"
   },
@@ -667,6 +668,10 @@
     "retry": "重试",
     "close": "关闭"
   },
+  "whatsNew": {
+    "title": "新功能",
+    "gotIt": "知道了"
+  },
   "unsupportedPlatform": {
     "title": "不支持的硬件 - 检测到 Intel Mac",
     "description": "Echophrase 需要 Apple Silicon（M1/M2/M3/M4）以进行 GPU 加速转录。不支持 Intel Mac。",
@@ -687,6 +692,7 @@
     "openFolder": "打开文件夹"
   },
   "lastRun": {
+    "file": "文件",
     "rawTranscript": "原始转录",
     "historyHint": "悬停查看历史记录",
     "older": "较旧",
@@ -777,6 +783,20 @@
     "accessibility": "无障碍, 辅助功能, 缩放, 字体大小, 文字大小",
     "data": "数据, 隐私, 删除, 缓存, 存储, 重置, 清除",
     "debug": "调试, 日志, 开发者, 诊断",
-    "about": "关于, 版本, 许可证, 授权, 致谢, 更新, 支持, 赞助, 捐赠"
+    "about": "关于, 版本, 许可证, 授权, 致谢, 更新, 支持, 赞助, 捐赠",
+    "fileTranscription": "file, audio, transcribe, transcription, 文件, 音频, 转录, 拖放"
+  },
+  "fileTranscription": {
+    "title": "音频文件转录",
+    "dragHint": "拖入 {hours} 小时内的音频/视频即可转录",
+    "dragHintNoLimit": "拖入音频/视频即可转录",
+    "formatsHint": "支持大多数音频文件格式",
+    "transcribed": "已转录 .{type}",
+    "button": "转录文件...",
+    "dropTitle": "松开以转录",
+    "oneFile": "一次只能放入一个文件",
+    "unsupported": "不支持的文件类型。支持：{types}",
+    "busy": "请等当前转录完成",
+    "pickerFilter": "音频和视频"
   }
 }
