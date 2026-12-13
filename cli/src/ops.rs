@@ -361,6 +361,14 @@ struct TranscribeErrorBody {
 /// [`down_reason_message`] distinguishes "app not running" from "app is
 /// running" from "app is running, but the MCP Server setting is off" by reading the desktop app's IPC state
 /// file (`paths::ipc_state_file`).
+/// The app resolves paths against its own working directory, so send it ours made absolute.
+fn absolute_for_app(input: &Path) -> String {
+    std::path::absolute(input)
+        .unwrap_or_else(|_| input.to_path_buf())
+        .to_string_lossy()
+        .into_owned()
+}
+
 pub fn transcribe(input: &Path) -> Result<TranscribeResult> {
     let token_path = paths::ipc_token_file();
     let token =
@@ -374,7 +382,9 @@ pub fn transcribe(input: &Path) -> Result<TranscribeResult> {
     // Both keys on purpose: `path` is read by this app version and newer, while
     // an older app only knows `wav_path` (and ignores unknown keys). Sending both
     // keeps a new CLI working against an old app and vice versa.
-    let path = input.to_string_lossy();
+    // The app resolves the path against ITS working directory, not ours, so a
+    // relative path must be made absolute here or it reads as "not found".
+    let path = absolute_for_app(input);
     let body = serde_json::json!({ "path": path, "wav_path": path });
 
     let response = ureq::post(&url)
@@ -403,6 +413,13 @@ pub fn transcribe(input: &Path) -> Result<TranscribeResult> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn absolute_for_app_makes_relative_paths_absolute() {
+        let out = super::absolute_for_app(std::path::Path::new("clip.mp3"));
+        assert!(std::path::Path::new(&out).is_absolute());
+        assert!(out.ends_with("clip.mp3"));
+    }
+
     use super::*;
     use serial_test::serial;
     use tempfile::TempDir;
