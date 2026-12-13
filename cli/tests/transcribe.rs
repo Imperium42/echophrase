@@ -259,7 +259,9 @@ fn transcribe_command_sends_mp3_path_under_both_keys() {
         String::from_utf8_lossy(&output.stdout).trim(),
         "test one two"
     );
-    let sent = input.to_string_lossy();
+    // The CLI sends the absolute form (on Windows that also folds `..`).
+    let absolute = std::path::absolute(&input).unwrap();
+    let sent = absolute.to_string_lossy();
     assert_eq!(request_body["path"], sent.as_ref());
     assert_eq!(request_body["wav_path"], sent.as_ref());
 }
