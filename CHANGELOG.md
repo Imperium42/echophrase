@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.4.1] - 2026-12-21
+<!-- discord: command-line transcribe now works with relative file paths -->
 
 ### Fixed
 - Command-line tool: `transcribe` now accepts relative file paths (they used to fail with "path not found").
