@@ -131,6 +131,7 @@ pub async fn transcribe_source(
     Ok(crate::transform::convert_chinese_script(
         text,
         &settings.chinese_script,
+        &settings.language,
     ))
 }
 

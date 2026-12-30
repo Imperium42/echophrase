@@ -483,7 +483,8 @@ mod tests {
             crate::transform::opencc::contains_han(&text),
             "expected Han characters in Mandarin transcript, got: {text:?}"
         );
-        let traditional = crate::transform::convert_chinese_script(text.clone(), "traditional");
+        let traditional =
+            crate::transform::convert_chinese_script(text.clone(), "traditional", "zh");
         log::debug!("s2t -> {traditional:?}");
         assert!(crate::transform::opencc::contains_han(&traditional));
     }

@@ -197,7 +197,7 @@ async fn e2e_english_fixture() {
 }
 
 /// Every clip with its language given: fixture transcript and end-to-end mel check.
-/// The per-clip limit is 5%, not lower: the int8 encoder writes "29" for one
+/// The per-clip limit is 5%, not lower: both encoders write "29" for one
 /// "二十九" (4.5% of a short clip), and the Python reference does the same.
 #[tokio::test]
 #[ignore]
@@ -413,7 +413,7 @@ async fn chinese_script_setting_applies() {
         return;
     };
     let convert = |script: &str| {
-        crate::transform::convert_chinese_script(sample.verbatim().to_string(), script)
+        crate::transform::convert_chinese_script(sample.verbatim().to_string(), script, "zh")
     };
     assert_ne!(convert("traditional"), convert("simplified"));
     for language in ["zh", "zh-TW", "auto"] {
