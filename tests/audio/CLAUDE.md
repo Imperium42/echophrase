@@ -48,7 +48,8 @@ export ECHOPHRASE_COHERE_FIXTURES=<that folder>
 cargo test -p echophrase --no-default-features --lib cohere_transcribe::e2e_tests -- --ignored --nocapture --test-threads=1
 ```
 
-On Windows each test covers the CPU and DirectML. Settings go to a temp folder. A test whose
+On Windows each test covers the CPU and DirectML; `ECHOPHRASE_TEST_PROVIDER=cpu` keeps most of them
+off the GPU (not `directml_matches_cpu`, `switch_and_unload` and the ones with no provider loop). Settings go to a temp folder. A test whose
 model or fixture is missing prints `SKIP` and passes, so read the output.
 
 `bench_speech_models` (same module) prints load time and latency of Cohere Transcribe, Parakeet

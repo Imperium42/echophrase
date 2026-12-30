@@ -59,12 +59,20 @@ fn use_provider(provider: &str) {
     set(|s| s.execution_provider = Some(provider.to_string()));
 }
 
-/// The providers this platform can run the model on.
-const PROVIDERS: &[&str] = if cfg!(target_os = "windows") {
-    &["cpu", "directml"]
-} else {
-    &["cpu"]
-};
+/// The providers to test: all this platform has, or only the one named in
+/// `ECHOPHRASE_TEST_PROVIDER` (eg `cpu`, to leave the GPU alone).
+fn providers() -> Vec<&'static str> {
+    let all: &[&str] = if cfg!(target_os = "windows") {
+        &["cpu", "directml"]
+    } else {
+        &["cpu"]
+    };
+    let only = std::env::var("ECHOPHRASE_TEST_PROVIDER").ok();
+    all.iter()
+        .copied()
+        .filter(|provider| only.as_deref().is_none_or(|only| only == *provider))
+        .collect()
+}
 
 fn fixture(name: &str) -> Option<AudioSource> {
     let path = std::env::var_os(FIXTURES_ENV).map(|dir| PathBuf::from(dir).join(name));
@@ -188,7 +196,7 @@ async fn e2e_english_fixture() {
     let Some(_sandbox) = sandbox().await else {
         return;
     };
-    for provider in PROVIDERS {
+    for provider in providers() {
         use_provider(provider);
         let text = transcribe_in_app(&repo_fixture()).await;
         println!("[{provider}] {text:?}");
@@ -205,7 +213,7 @@ async fn e2e_reference_transcripts() {
     let Some(_sandbox) = sandbox().await else {
         return;
     };
-    for provider in PROVIDERS {
+    for provider in providers() {
         use_provider(provider);
         let (mut exact, mut errors) = (0, Vec::new());
         for sample in samples() {
@@ -267,7 +275,7 @@ async fn e2e_clean_mode_follows_the_setting() {
     let Some(source) = fixture("bcn_weather.mp3") else {
         return;
     };
-    for provider in PROVIDERS {
+    for provider in providers() {
         use_provider(provider);
         for (clean, expected) in [
             (
@@ -376,7 +384,7 @@ async fn digital_silence_adds_no_text() {
     ];
 
     let mut failures = Vec::new();
-    for provider in PROVIDERS {
+    for provider in providers() {
         use_provider(provider);
         for language in ["en", "auto"] {
             set(|s| s.language = language.to_string());
@@ -396,6 +404,86 @@ async fn digital_silence_adds_no_text() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// White noise at about -60 dBFS, a quiet room.
+fn room_noise(samples: usize, mut seed: u32) -> Vec<f32> {
+    (0..samples)
+        .map(|_| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed as f32 / u32::MAX as f32 - 0.5) * 0.0035
+        })
+        .collect()
+}
+
+/// A noise-gated microphone sends exact zeros between phrases. That must not
+/// change the transcript more than another take of the same room noise does:
+/// a borderline word can flip with any change to the audio.
+#[tokio::test]
+#[ignore]
+async fn a_noise_gated_microphone_changes_nothing() {
+    let Some(_sandbox) = sandbox().await else {
+        return;
+    };
+    let samples = samples();
+    for provider in providers() {
+        use_provider(provider);
+        let (mut runs, mut gate_errors, mut noise_errors) = (0, 0.0, 0.0);
+        for sample in &samples {
+            // Two different phrases: the model may drop an exact repetition. One
+            // is a 10 s clip, the other the start of the longer clip in the same
+            // language, cut in a pause.
+            let longer = samples
+                .iter()
+                .find(|other| other.language == sample.language && other.name() != sample.name());
+            let (Some(first), Some(second)) = (sample.source(), longer.and_then(Sample::source))
+            else {
+                return;
+            };
+            let first = first.samples_mono_16k().expect("decode").to_vec();
+            if first.len() > 15 * SAMPLE_RATE {
+                continue;
+            }
+            let second = second.samples_mono_16k().expect("decode").to_vec();
+            let cut = chunking::plan_chunks_with(&second, SAMPLE_RATE as u32, 14.0, 20.0, 5.0);
+            let second = second[cut[0].clone()].to_vec();
+
+            for seconds in 1..=3 {
+                let gap = seconds * SAMPLE_RATE;
+                let mut texts = Vec::new();
+                for gap in [room_noise(gap, 7), room_noise(gap, 99), vec![0.0; gap]] {
+                    let audio = [first.clone(), gap, second.clone()].concat();
+                    assert_eq!(plan_chunks(&audio).len(), 1);
+                    texts.push(transcribe(&AudioSource::from_samples_16k(audio)).await);
+                }
+                let noise_error = error_rate(&texts[0], &texts[1]);
+                let gate_error = error_rate(&texts[0], &texts[2]);
+                runs += 1;
+                noise_errors += noise_error;
+                gate_errors += gate_error;
+                if texts[0] != texts[2] || texts[0] != texts[1] {
+                    println!(
+                        "[{provider}] {} {seconds} s: other noise {:.1}%, gated {:.1}%\n  {}",
+                        sample.name(),
+                        noise_error * 100.0,
+                        gate_error * 100.0,
+                        texts.join("\n  ")
+                    );
+                }
+                // A phrase lost to the gap, or text invented for it. Not lower: a
+                // foreign name written in Latin or in Chinese letters is 20%, and
+                // the other noise flips that too.
+                assert!(gate_error <= 0.3, "[{provider}] {}", sample.name());
+            }
+        }
+        let mean = |errors: f64| errors / runs as f64 * 100.0;
+        println!(
+            "[{provider}] {runs} runs, mean difference: other noise {:.2}%, gated {:.2}%",
+            mean(noise_errors),
+            mean(gate_errors)
+        );
+        assert!(mean(gate_errors) <= mean(noise_errors) + 1.0);
+    }
 }
 
 /// The setting converts this model's Chinese, and region codes select Chinese.
