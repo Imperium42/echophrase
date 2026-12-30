@@ -35,13 +35,14 @@ impl ChineseScript {
 }
 
 /// Convert `text` to the requested Chinese script. Fast no-op when the text
-/// contains no Han characters.
+/// contains no Han characters, and for Japanese (any kana), whose kanji it would
+/// rewrite into forms Japanese does not use (国 -> 國).
 pub fn convert(text: String, script: ChineseScript) -> String {
     let config = match script {
         ChineseScript::Traditional => "s2t",
         ChineseScript::Simplified => "t2s",
     };
-    if !contains_han(&text) {
+    if !contains_han(&text) || contains_kana(&text) {
         return text;
     }
     OPENCC.convert(&text, config, false)
@@ -50,6 +51,13 @@ pub fn convert(text: String, script: ChineseScript) -> String {
 /// True if any char is in the CJK Unified Ideographs blocks (BMP + Ext A).
 pub fn contains_han(text: &str) -> bool {
     text.chars().any(is_han)
+}
+
+/// True if any char is hiragana or katakana (not the shared middle dot and
+/// length mark, which Chinese text can also contain).
+fn contains_kana(text: &str) -> bool {
+    text.chars()
+        .any(|c| matches!(c, '\u{3041}'..='\u{3096}' | '\u{30A1}'..='\u{30FA}'))
 }
 
 /// True when the majority of non-whitespace chars are Han - used to skip the
@@ -88,6 +96,15 @@ mod tests {
     fn t2s_converts_traditional_to_simplified() {
         let out = convert("漢字轉換測試".to_string(), ChineseScript::Simplified);
         assert_eq!(out, "汉字转换测试");
+    }
+
+    #[test]
+    fn japanese_is_left_alone() {
+        for script in [ChineseScript::Traditional, ChineseScript::Simplified] {
+            for text in ["国会で学ぶ。", "東京の図書館", "会議メモ"] {
+                assert_eq!(convert(text.to_string(), script), text);
+            }
+        }
     }
 
     #[test]
