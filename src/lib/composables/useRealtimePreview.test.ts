@@ -62,6 +62,21 @@ describe('long final transcripts', () => {
   });
 });
 
+describe('filler words in the preview', () => {
+  it('shows the same text as the output for each kind of model', () => {
+    const shown = (model: string) => {
+      const preview = useRealtimePreview();
+      preview.handleSegment('Er kommt um acht.', true, { model, remove_filler_words: true });
+      const text = get(preview.fullText);
+      preview.reset();
+      return text;
+    };
+    expect(shown('parakeet-tdt-0.6b-v3')).toBe('kommt acht.');
+    // This model removes fillers itself; "Er" and "um" are ordinary German words.
+    expect(shown('cohere-transcribe-2-nano')).toBe('Er kommt um acht.');
+  });
+});
+
 describe('splitWordUnits', () => {
   it('splits English by word and keeps the text intact', () => {
     const units = splitWordUnits('I kick my feet, splash.');

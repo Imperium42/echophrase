@@ -417,8 +417,9 @@ second switch. Checked against the points raised:
   several languages this model supports (already wrong for Parakeet there, which is a separate
   existing bug: see 10),
   and a second pass can only damage text the model already cleaned.
-- **Live preview.** `useRealtimePreview.ts` is the Candle Whisper preview. ONNX models have
-  no preview, so nothing to do.
+- **Live preview.** `useRealtimePreview.ts` also shows the finished text of ONNX models
+  (`transcription-preview` event), so it uses `applyFillerWordSetting` too (corrected: this
+  said ONNX models have no preview).
 - **Languages.** The mode token is independent of the language token and the reference file
   has clean transcripts in all 14 languages, but effectiveness outside English is unverified.
 - **Copy.** When the selected model has the flag, the toggle's hint changes to say the model
@@ -582,8 +583,8 @@ Settings shows the model section.
 - Frontend: a small helper (eg in `src/lib/types/models.ts`) `modelCleansTranscripts(modelId)`
   reading `supportsCleanMode`. Use it in `useRecording.ts` at both `removeFillerWords` call
   sites (~651, shared by dictation and files, and ~1255, open mic): skip the regex when it
-  returns true (`applyFillerWordSetting` in `useTranscriptFormatter.ts`). Leave
-  `useRealtimePreview.ts` alone.
+  returns true (`applyFillerWordSetting` in `useTranscriptFormatter.ts`). Use the
+  same helper in `useRealtimePreview.ts`.
 - `RecordingSection.svelte`: when the selected model has the flag, the toggle hint uses a
   new key. Suggested English, `recordingSettings.removeFillerWordsHintModel`: "This model
   leaves out \"um\", \"uh\" and repeated words itself. Turn off to keep most of them."
