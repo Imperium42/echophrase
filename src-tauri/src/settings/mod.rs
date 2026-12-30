@@ -9,7 +9,7 @@ use anyhow::Result;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 /// Process-wide cached settings snapshot. Populated on first `load()` and
@@ -425,6 +425,11 @@ pub struct SettingsPatch {
     pub pending_cloud_transform_model: Option<serde_json::Value>,
     #[serde(default)]
     pub mcp_server_enabled: Option<bool>,
+    /// Internal marker, not a setting: accepted and ignored, so a whole
+    /// settings object can still be sent as a patch.
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub english_default_migrated: Option<serde_json::Value>,
     #[serde(default)]
     pub hotkey_aliases: Option<HashMap<String, String>>,
 }
@@ -696,6 +701,10 @@ pub struct AppSettings {
     /// never opens a local port.
     #[serde(default)]
     pub mcp_server_enabled: bool,
+    /// Set once the old hardcoded `language: en` default has been turned into
+    /// `auto` (see `migrate`). False only in files from before this field.
+    #[serde(default)]
+    pub english_default_migrated: bool,
 }
 
 fn default_ui_locale() -> String {
@@ -777,6 +786,7 @@ impl Default for AppSettings {
             recording_overlay_position: default_overlay_position(),
             voice_threshold: default_voice_threshold(), // 50% VAD sensitivity
             mcp_server_enabled: false,                  // Off by default
+            english_default_migrated: true,             // Nothing to migrate in a new file
         }
     }
 }
@@ -791,38 +801,52 @@ impl AppSettings {
         }
 
         let config_path = Self::config_path()?;
-        let settings = if config_path.exists() {
-            let contents = fs::read_to_string(&config_path)?;
-            let mut settings = from_yaml(&contents)?;
-            settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
-            // One-time migration: "en" was the hardcoded default before any UI
-            // existed to change it, so it was never a deliberate user choice.
-            // Force-English silently mangles non-English speech on multilingual
-            // models (Qwen3-ASR); "auto" restores model-side detection.
-            let mut migrated = false;
-            if settings.language == "en" {
-                settings.language = default_language();
-                migrated = true;
-            }
-            // "as_is" was removed as an option; fold it into the Traditional default.
-            if settings.chinese_script == "as_is" {
-                settings.chinese_script = default_chinese_script();
-                migrated = true;
-            }
-            if migrated {
-                settings.save()?;
-            }
-            settings
-        } else {
-            let default = Self::default();
-            default.save()?;
-            default
-        };
+        let settings = Self::load_from(&config_path)?;
 
         if let Ok(mut guard) = SETTINGS_CACHE.write() {
             *guard = Some(settings.clone());
         }
         Ok(settings)
+    }
+
+    /// Read and migrate the settings file, or create it with the defaults.
+    /// Does not touch `SETTINGS_CACHE`.
+    fn load_from(path: &Path) -> Result<Self> {
+        if !path.exists() {
+            let default = Self::default();
+            default.write_to(path)?;
+            return Ok(default);
+        }
+        let mut settings = from_yaml(&fs::read_to_string(path)?)?;
+        settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
+        if settings.migrate() {
+            settings.write_to(path)?;
+        }
+        Ok(settings)
+    }
+
+    /// Bring a file from an older version up to date. Returns whether anything
+    /// changed and must be saved.
+    fn migrate(&mut self) -> bool {
+        let mut migrated = false;
+        // Once per install: "en" was the hardcoded default before any UI
+        // existed to change it, so in an old file it was never a deliberate
+        // choice. Force-English silently mangles non-English speech on
+        // multilingual models (Qwen3-ASR); "auto" restores model-side detection.
+        // The marker is what keeps an English the user picks later.
+        if !self.english_default_migrated {
+            if self.language == "en" {
+                self.language = default_language();
+            }
+            self.english_default_migrated = true;
+            migrated = true;
+        }
+        // "as_is" was removed as an option; fold it into the Traditional default.
+        if self.chinese_script == "as_is" {
+            self.chinese_script = default_chinese_script();
+            migrated = true;
+        }
+        migrated
     }
 
     /// Serialize to disk WITHOUT touching `SETTINGS_CACHE`.
@@ -831,15 +855,17 @@ impl AppSettings {
     /// persists while already holding the write guard, so it must not call
     /// anything that re-acquires the lock.
     fn write_to_disk(&self) -> Result<()> {
-        let config_path = Self::config_path()?;
+        self.write_to(&Self::config_path()?)
+    }
 
+    fn write_to(&self, config_path: &Path) -> Result<()> {
         // Create parent directory if it doesn't exist
         if let Some(parent) = config_path.parent() {
             fs::create_dir_all(parent)?;
         }
 
         let yaml = to_yaml(self)?;
-        fs::write(&config_path, yaml)?;
+        fs::write(config_path, yaml)?;
         Ok(())
     }
 
@@ -941,6 +967,9 @@ pub async fn save_settings(settings: AppSettings) -> crate::error::CmdResult<()>
     settings.ui_scale_manual = settings.ui_scale_manual.clamp(UI_SCALE_MIN, UI_SCALE_MAX);
     settings.idle_unload_minutes = clamp_idle_unload_minutes(settings.idle_unload_minutes);
     settings.history_limit = clamp_history_limit(settings.history_limit);
+    // The frontend's own defaults lack this field. Without this, an English
+    // saved after a reset would be migrated away on the next start.
+    settings.english_default_migrated = true;
     if settings.ui_scale_mode != "manual" {
         settings.ui_scale_mode = "auto".to_string();
     }
@@ -1045,6 +1074,51 @@ pub async fn save_language_setting(language: String) -> crate::error::CmdResult<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One app start: what `load` does without the process-wide cache.
+    fn start_app(file: &Path) -> AppSettings {
+        AppSettings::load_from(file).expect("load settings")
+    }
+
+    /// The user picks English in Settings.
+    fn pick_english(file: &Path) {
+        let mut settings = start_app(file);
+        settings.language = "en".to_string();
+        settings.write_to(file).expect("save settings");
+    }
+
+    #[test]
+    fn upgrade_turns_the_old_english_default_into_auto_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "model: qwen3-asr-0.6b\nlanguage: en\n").unwrap();
+        assert_eq!(start_app(&file).language, "auto");
+
+        pick_english(&file);
+        assert_eq!(start_app(&file).language, "en");
+        assert_eq!(start_app(&file).language, "en");
+    }
+
+    #[test]
+    fn english_picked_after_an_upgrade_from_another_language_survives() {
+        for old in ["auto", "de"] {
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join("settings.yaml");
+            fs::write(&file, format!("language: {old}\n")).unwrap();
+            assert_eq!(start_app(&file).language, old);
+            pick_english(&file);
+            assert_eq!(start_app(&file).language, "en", "after {old}");
+        }
+    }
+
+    #[test]
+    fn english_picked_on_a_fresh_install_survives() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sub/settings.yaml");
+        assert_eq!(start_app(&file).language, "auto");
+        pick_english(&file);
+        assert_eq!(start_app(&file).language, "en");
+    }
 
     #[test]
     fn transform_model_rejects_non_transform_ids() {

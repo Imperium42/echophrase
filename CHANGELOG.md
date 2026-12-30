@@ -9,6 +9,8 @@ All notable changes to Echophrase will be documented in this file.
 - Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
 
 ### Fixed
+- Choosing English as the spoken language is remembered after a restart. It used to go back to Auto-detect every time.
+- Qwen3-ASR no longer adds a stray "Current." or "None" for a silent part of a long recording or file.
 - Japanese transcripts no longer have their kanji changed by the Chinese script setting.
 
 ### Developers

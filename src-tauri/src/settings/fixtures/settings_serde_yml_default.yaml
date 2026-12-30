@@ -55,3 +55,4 @@ recording_overlay_enabled: true
 recording_overlay_position: bottom-center
 voice_threshold: 50
 mcp_server_enabled: false
+english_default_migrated: true
