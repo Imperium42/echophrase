@@ -505,6 +505,8 @@ clips are the ones used above; the real clips are read speech (FLEURS).
 | Cohere Transcribe 2 Nano (CPU only) | 1.8 s | none | 1.2 GB |
 | Qwen3-ASR 0.6B | 5.5 s | 5,853 MB | 2.2 GB |
 
+- Unloading (model switch, idle unload) gives it all back: 0 MB of GPU memory and 168 MB of RAM left
+  in the test process.
 - Loads had a warm shader cache; a first load on a new GPU was not measured. About 1 s of the Nano
   load is checking the 767 MB encoder's SHA256 twice, which will be longer on a CPU without SHA
   instructions.

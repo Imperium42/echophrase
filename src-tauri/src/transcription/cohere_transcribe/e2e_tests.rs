@@ -413,10 +413,14 @@ async fn switch_and_unload() {
 }
 
 /// DirectML really gets the encoder, and both paths agree on every clip.
-#[cfg(target_os = "windows")]
 #[tokio::test]
 #[ignore]
 async fn directml_matches_cpu() {
+    // Not `#[cfg]`: the helpers only this test uses would be dead code elsewhere.
+    if !cfg!(target_os = "windows") {
+        println!("SKIP: DirectML is Windows only");
+        return;
+    }
     let Some(_sandbox) = sandbox().await else {
         return;
     };
