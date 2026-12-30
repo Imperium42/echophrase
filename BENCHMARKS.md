@@ -498,27 +498,29 @@ clips are the ones used above; the real clips are read speech (FLEURS).
 | Cohere Transcribe 2 Nano (CPU only) | 308 ms | 619 ms | 1246 ms | 501 ms | 933 ms | 1102 ms |
 | Qwen3-ASR 0.6B (automatic device) | 950 ms | 2722 ms | 6790 ms | 2056 ms | 4466 ms | 4755 ms |
 
-| Model | Load + first 2 s clip | Dedicated GPU memory | Process RAM (working set) |
+| Model | Load + first 2 s clip | Dedicated GPU memory | RAM (process working set) |
 |---|---:|---:|---:|
 | Parakeet TDT 0.6B v3 | 4.1 s | 2,786 MB | 513 MB |
-| Cohere Transcribe 2 Nano (encoder on DirectML) | 3.9-4.7 s | 1,247 MB | 0.6-0.75 GB, 1.6 GB peak while loading |
+| Cohere Transcribe 2 Nano (encoder on DirectML) | 4.1-4.8 s | 1,247 MB | 0.6-0.75 GB, 1.6 GB peak while loading |
 | Cohere Transcribe 2 Nano (CPU only) | 1.8 s | none | 1.2 GB |
 | Qwen3-ASR 0.6B | 5.5 s | 5,853 MB | 2.2 GB |
 
 - Unloading (model switch, idle unload) gives it all back: 0 MB of GPU memory and 168 MB of RAM left
   in the test process.
-- Loads had a warm shader cache; a first load on a new GPU was not measured. About 1 s of the Nano
-  load is checking the 767 MB encoder's SHA256 twice, which will be longer on a CPU without SHA
-  instructions.
+- Loads had a warm shader cache; a first load on a new GPU was not measured. About half a
+  second of the Nano load is checking the 767 MB encoder's SHA256, which will be longer on a CPU
+  without SHA instructions.
 - Nano's encoder takes ~47 ms at its one padded shape and ~285 ms at any other. The rest is the
   decoder: about 5-6 ms per token on 4 CPU threads, so a slower CPU makes it slower. No laptop and
   no other GPU was measured.
 - If DirectML has no usable GPU, the app keeps the int8 CPU encoder. Simulated by running the fp16
-  encoder without DirectML: a 5 s clip took 4.2 s padded, 707 ms unpadded and 327 ms with int8.
+  encoder without DirectML: a 5 s clip took 4.2 s padded, 707 ms unpadded and 327 ms with int8. The
+  CPU encoder is also tried when the padded run takes over 150 ms (slow or busy GPU), which adds
+  over a second to that load. No slow GPU was measured.
 - **Accuracy is a smoke test, not a benchmark:** 28 FLEURS clips, 2 per language, compared with
   Cohere's own transcripts of them. Exact on 27 of 28 with DirectML (0.16% mean error) and 26 of 28
-  on the CPU (0.22%), where one Chinese clip has "29" for "二十九". The Python reference makes the
-  same change with the same int8 files.
+  on the CPU (0.22%). Both write "29" for "二十九" in one Chinese clip; the CPU also gets one word of
+  a French clip wrong. The Python reference makes the same changes with the same files.
 - macOS: not measured. The model runs on the CPU there.
 
 ### Streaming model spike (transcribe while recording)
