@@ -34,9 +34,11 @@ real cause, where the workaround lives, and what would let us drop it.
 
 ## Tauri: data: URL truncated at the first `#`
 
-**Upstream:** [tauri-apps/tauri#15966](https://github.com/tauri-apps/tauri/issues/15966) (filed 2026-09-03, open)
-**Affects:** tauri 2.11.5 through 2.13.0 (re-checked on the 2.13 bump: the issue is closed upstream
-but `manager/webview.rs` still re-serializes unencoded). Any `data:` URL webview in an app that declares a CSP.
+**Upstream:** [tauri-apps/tauri#15966](https://github.com/tauri-apps/tauri/issues/15966) (filed 2026-09-03, closed as not planned 2026-09-09; the maintainer's
+reply was that a raw `data:text/html,<html>` string is not a valid way to build a data URL, so
+the HTML must be percent-encoded by the caller. The fix PR #15969 was closed too.)
+**Affects:** tauri 2.11.5 through 2.13.0 (re-checked on the 2.13 bump: `manager/webview.rs` still
+re-serializes unencoded, and upstream does not plan to change it). Any `data:` URL webview in an app that declares a CSP.
 
 **Symptom.** The splash window opens as a blank white rectangle. No error, no
 warning, nothing in the log.
