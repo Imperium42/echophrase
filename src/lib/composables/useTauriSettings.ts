@@ -10,7 +10,7 @@ import { defaultSettings, type Settings } from '#lib/types/settings.ts';
 
 export interface TauriSettings {
   model: string;
-  /** Spoken-language hint ("auto" or ISO code). Consumed by backends that support it (Qwen3-ASR). */
+  /** Spoken-language hint ("auto" or ISO code). Consumed by backends that support it (Qwen3-ASR, Cohere Transcribe). */
   language: string;
   output_format: string;
   hotkey: string;

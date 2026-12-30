@@ -76,7 +76,7 @@ SPDX-License-Identifier: MPL-2.0
     }
   }
 
-  // Transcription language hint - only shown for models that consume it (Qwen3-ASR)
+  // Transcription language hint - only shown for models that consume it (Qwen3-ASR, Cohere Transcribe)
   const supportsLanguageHint = $derived(
     getModelById(selectedModelValue)?.supportsLanguageHint ?? false
   );

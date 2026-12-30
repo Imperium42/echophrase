@@ -529,7 +529,7 @@
     "setupRequiredTooltip": "點擊以設定",
     "noneSelected": "需要設定",
     "languageLabel": "語言（口說）",
-    "languageTooltip": "錄音時所說的語言。自動偵測可處理混合語言；指定語言會強制模型使用該語言",
+    "languageTooltip": "錄音時所說的語言。自動偵測可處理混合語言；指定語言會強制模型使用該語言。較短的錄音指定語言後會更可靠",
     "languageAuto": "自動偵測",
     "chineseScriptLabel": "中文字體",
     "chineseScriptTooltip": "將轉錄輸出中的中文在簡體與繁體之間轉換",
@@ -769,7 +769,7 @@
   },
   "settingsSearch": {
     "language": "語言, 介面語言, 翻譯, 地區",
-    "model": "模型, 語音模型, 下載, AI, 轉錄, 辨識, whisper",
+    "model": "模型, 語音模型, 下載, AI, 轉錄, 辨識, whisper, cohere, 多語言, 多語, 中文, 日文, 日語, 韓文, 韓語, 阿拉伯文, 阿拉伯語",
     "customModel": "自訂模型, 匯入, 導入, ONNX, huggingface",
     "gpu": "GPU, 顯示卡, 顯卡, 加速, 硬體加速, DirectML, VRAM, 顯存",
     "optimization": "最佳化, 優化, 記憶體, 卸載, 閒置, 遊戲, 效能, VRAM",

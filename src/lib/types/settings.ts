@@ -160,6 +160,11 @@ export const availableLanguages: OptionItem[] = [
   { value: 'ja', label: 'Japanese' },
   { value: 'ko', label: 'Korean' },
   { value: 'zh', label: 'Chinese' },
+  { value: 'ar', label: 'Arabic' },
+  { value: 'nl', label: 'Dutch' },
+  { value: 'el', label: 'Greek' },
+  { value: 'pl', label: 'Polish' },
+  { value: 'vi', label: 'Vietnamese' },
 ];
 
 /** Available Whisper model options */
