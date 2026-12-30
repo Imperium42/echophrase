@@ -10,6 +10,7 @@ use ort::value::Tensor;
 use std::path::Path;
 
 use super::config::CohereTranscribeConfig;
+use super::dither::fill_digital_silence;
 use super::encoder::{EncodedAudio, Encoder};
 use super::vocab::{PROMPT_LEN, Vocab};
 use super::{SAMPLE_RATE, tone};
@@ -78,7 +79,7 @@ impl CohereTranscribeModel {
         language: Option<&str>,
         clean: bool,
     ) -> Result<String> {
-        let Some(audio) = self.encoder.encode(samples)? else {
+        let Some(audio) = self.encoder.encode(&fill_digital_silence(samples))? else {
             return Ok(String::new());
         };
         let prompt = self.vocab.prompt(&self.config, language, clean)?;

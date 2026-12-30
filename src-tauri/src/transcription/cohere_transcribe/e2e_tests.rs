@@ -335,6 +335,69 @@ async fn silence_returns_no_speech() {
     assert_eq!(text, silence::SILENCE_RESULT);
 }
 
+/// Exact zeros (a muted microphone, a gap in an edited file) made the model
+/// invent text up to its token limit, and so did a click between zeros.
+#[tokio::test]
+#[ignore]
+async fn digital_silence_adds_no_text() {
+    let Some(_sandbox) = sandbox().await else {
+        return;
+    };
+    let samples = samples();
+    let Some(speech) = samples
+        .iter()
+        .find(|s| s.name().starts_with("en_us-1671"))
+        .and_then(Sample::source)
+    else {
+        return;
+    };
+    let clip = speech.samples_mono_16k().expect("decode").to_vec();
+    let gap = |seconds: usize| vec![0.0f32; seconds * SAMPLE_RATE];
+    let mut click = gap(20);
+    click[8 * SAMPLE_RATE] = 0.3;
+    // Below 16-bit resolution but not zero, as a lossy file decodes silence.
+    let faint: Vec<f32> = click.iter().map(|x| x + 1e-6).collect();
+    let around = |middle: Vec<f32>| [clip.clone(), middle, clip.clone()].concat();
+    // Audio, and how many times the clip is in it.
+    let cases = [
+        ("zeros", gap(10), 0),
+        ("long zeros", gap(80), 0),
+        ("click in zeros", click.clone(), 0),
+        ("click in near zeros", faint, 0),
+        ("speech, 20 s gap", [clip.clone(), gap(20)].concat(), 1),
+        ("20 s gap, speech", [gap(20), clip.clone()].concat(), 1),
+        ("speech, 45 s gap, speech", around(gap(45)), 2),
+        ("speech, 60 s gap, speech", around(gap(60)), 2),
+        (
+            "speech, gap with a click, speech",
+            around([gap(30), click, gap(30)].concat()),
+            2,
+        ),
+    ];
+
+    let mut failures = Vec::new();
+    for provider in PROVIDERS {
+        use_provider(provider);
+        for language in ["en", "auto"] {
+            set(|s| s.language = language.to_string());
+            let single = normalized(&transcribe(&speech).await).len();
+            for (name, audio, clips) in &cases {
+                let source = AudioSource::from_samples_16k(audio.clone());
+                let text = transcribe(&source).await;
+                let text = text.replace(silence::SILENCE_RESULT, "");
+                let words = normalized(&text).len();
+                println!("[{provider} {language}] {name}: {words} words");
+                if words != clips * single {
+                    failures.push(format!(
+                        "[{provider} {language}] {name}: {words} words: {text}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
 /// The setting converts this model's Chinese, and region codes select Chinese.
 #[tokio::test]
 #[ignore]

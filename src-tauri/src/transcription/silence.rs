@@ -25,6 +25,14 @@
 /// but nothing anyone spoke" case.
 pub const SILENCE_PEAK_THRESHOLD: f32 = 0.001;
 
+/// True when nothing in `samples` reaches [`SILENCE_PEAK_THRESHOLD`] (also for
+/// empty input). Chunking backends must check every chunk: a silent stretch
+/// inside audio that is not silent as a whole passes the check in
+/// [`crate::transcription::transcribe_source`], and a model may invent text for it.
+pub fn is_near_silent(samples: &[f32]) -> bool {
+    echo_audio::sample::peak(samples) < SILENCE_PEAK_THRESHOLD
+}
+
 /// Sentinel returned by [`crate::transcription::transcribe_source`] when
 /// silence is detected (either check). Deliberately reuses the literal the
 /// frontend already special-cases in `useRecording.ts` /
@@ -65,6 +73,14 @@ pub fn is_known_silence_hallucination(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn near_silence_is_decided_by_the_peak() {
+        assert!(is_near_silent(&[]));
+        assert!(is_near_silent(&[0.0; 100]));
+        assert!(is_near_silent(&[0.0005, -0.0009]));
+        assert!(!is_near_silent(&[0.0, 0.0, -0.002]));
+    }
 
     #[test]
     fn matches_each_known_hallucination_exactly() {

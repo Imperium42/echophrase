@@ -18,6 +18,7 @@
 //! Cohere's own transcripts and is the cross-check when a result looks wrong.
 
 mod config;
+mod dither;
 mod encoder;
 mod mel;
 mod model;
@@ -181,7 +182,7 @@ fn transcribe_chunked(
     }
 
     // An empty chunk is not retried: here it means the model heard no speech.
-    let text = plan_chunks(samples)
+    let text = chunking::drop_silent_chunks(plan_chunks(samples), samples)
         .into_iter()
         .map(|range| model.transcribe(&samples[range], language, options.clean))
         .collect::<Result<Vec<String>>>()?
