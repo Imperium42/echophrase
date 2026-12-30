@@ -142,6 +142,11 @@ impl Encoder {
         self.provider
     }
 
+    #[cfg(test)]
+    pub fn pads(&self) -> bool {
+        self.pad_frames > 0
+    }
+
     /// Embeddings of 16 kHz mono samples. `None` for a clip shorter than one
     /// encoder frame (80 ms).
     pub fn encode(&mut self, samples: &[f32]) -> Result<Option<EncodedAudio>> {

@@ -484,6 +484,41 @@ Clips with added noise (-25 dBFS) also kept identical text (measured on the
 Background and the code that enforces this: KNOWN_ISSUES.md ("DirectML: only
 the first input shape is fast").
 
+### Cohere Transcribe 2 Nano beside the other models (2026-12-30)
+
+RTX 5080, Windows 11, ONNX Runtime 1.24.4, DirectML 1.15.4. The app's own Rust path
+(`transcribe_source`, release build without LTO), no capture and no paste, one process per model,
+all in one sitting on an idle machine. Median of 7 warm runs (test `bench_speech_models`). The TTS
+clips are the ones used above; the real clips are read speech (FLEURS).
+
+| Model | 4.4 s TTS | 13.4 s TTS | 28.5 s TTS | 10.0 s real (en) | 25.7 s real (en) | 24.7 s real (ja) |
+|---|---:|---:|---:|---:|---:|---:|
+| Parakeet TDT 0.6B v3 (DirectML, int8 decoder on CPU) | 58 ms | 74 ms | 95 ms | 64 ms | 86 ms | not supported |
+| **Cohere Transcribe 2 Nano (encoder on DirectML)** | **144 ms** | **320 ms** | **703 ms** | **241 ms** | **483 ms** | **679 ms** |
+| Cohere Transcribe 2 Nano (CPU only) | 308 ms | 619 ms | 1246 ms | 501 ms | 933 ms | 1102 ms |
+| Qwen3-ASR 0.6B (automatic device) | 950 ms | 2722 ms | 6790 ms | 2056 ms | 4466 ms | 4755 ms |
+
+| Model | Load + first 2 s clip | Dedicated GPU memory | Process RAM (working set) |
+|---|---:|---:|---:|
+| Parakeet TDT 0.6B v3 | 4.1 s | 2,786 MB | 513 MB |
+| Cohere Transcribe 2 Nano (encoder on DirectML) | 3.9-4.7 s | 1,247 MB | 0.6-0.75 GB, 1.6 GB peak while loading |
+| Cohere Transcribe 2 Nano (CPU only) | 1.8 s | none | 1.2 GB |
+| Qwen3-ASR 0.6B | 5.5 s | 5,853 MB | 2.2 GB |
+
+- Loads had a warm shader cache; a first load on a new GPU was not measured. About 1 s of the Nano
+  load is checking the 767 MB encoder's SHA256 twice, which will be longer on a CPU without SHA
+  instructions.
+- Nano's encoder takes ~47 ms at its one padded shape and ~285 ms at any other. The rest is the
+  decoder: about 5-6 ms per token on 4 CPU threads, so a slower CPU makes it slower. No laptop and
+  no other GPU was measured.
+- If DirectML has no usable GPU, the app keeps the int8 CPU encoder. Simulated by running the fp16
+  encoder without DirectML: a 5 s clip took 4.2 s padded, 707 ms unpadded and 327 ms with int8.
+- **Accuracy is a smoke test, not a benchmark:** 28 FLEURS clips, 2 per language, compared with
+  Cohere's own transcripts of them. Exact on 27 of 28 with DirectML (0.16% mean error) and 26 of 28
+  on the CPU (0.22%), where one Chinese clip has "29" for "二十九". The Python reference makes the
+  same change with the same int8 files.
+- macOS: not measured. The model runs on the CPU there.
+
 ### Streaming model spike (transcribe while recording)
 
 Candidate: `nemotron-labs-unified-asr-0.6b` (25 languages, offline + buffered

@@ -366,6 +366,21 @@ async fn chinese_script_setting_applies() {
     }
 }
 
+/// The default script setting must not rewrite Japanese kanji.
+#[tokio::test]
+#[ignore]
+async fn chinese_script_setting_leaves_japanese_alone() {
+    let Some(_sandbox) = sandbox().await else {
+        return;
+    };
+    for sample in samples().iter().filter(|s| s.language == "ja") {
+        let Some(source) = sample.source() else {
+            return;
+        };
+        assert_eq!(transcribe_in_app(&source).await, transcribe(&source).await);
+    }
+}
+
 #[tokio::test]
 #[ignore]
 async fn switch_and_unload() {
@@ -416,6 +431,12 @@ async fn directml_matches_cpu() {
     ] {
         use_provider(provider);
         assert_eq!(encoder_provider(), expected);
+        // Without the padding every clip runs on DirectML's slow path.
+        let padded = get_or_load_model(MODEL_ID)
+            .expect("load")
+            .lock()
+            .encoder_pads();
+        assert_eq!(padded, expected == ExecutionProviderType::DirectMl);
         let mut of_provider = Vec::new();
         for (_, source) in &sources {
             of_provider.push(transcribe(source).await);

@@ -53,6 +53,11 @@ impl CohereTranscribeModel {
         self.encoder.provider()
     }
 
+    #[cfg(test)]
+    pub fn encoder_pads(&self) -> bool {
+        self.encoder.pads()
+    }
+
     /// One short throwaway inference, so the first real clip is not the one that
     /// pays for ONNX Runtime's first-run setup. A failure is harmless.
     pub fn warm_up(&mut self) {
