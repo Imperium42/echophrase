@@ -19,15 +19,14 @@ Planned work that isn't scheduled yet. Shipped items move to `CHANGELOG.md`.
   - Linux/Wayland: compositors may ignore positioning and always-on-top; decide whether to
     default it off there.
 
-- **Drop-a-file overlay (file to text).** A small floating drop zone plus a file picker: drop
-  an audio file, get the transcript (copy / paste / save, same output modes as recording).
-  - Reuse the existing file path (`transcribe_audio` / `AudioSource::File`, the same one
-    `echophrase-cli transcribe` uses).
-  - Needs a decoder first: only WAV is read today. Add MP3/M4A/AAC/OGG/FLAC (eg `symphonia`;
-    check its license against `src-tauri/about.toml`) and resample through `echo_audio`.
-  - Long files: Parakeet is chunked over 40s, Qwen3-ASR and Candle are not yet, so chunk or
-    cap them. Show progress.
-  - Shares the overlay research above (focus, click-through except the drop zone, Wayland).
+- **File transcription: what is left.** Dropping a file on the main window and the
+  "Transcribe file..." button shipped in v1.4.0 (MP3, M4A, FLAC, OGG, MP4 and more, decoded by
+  `echo_audio`), and every backend now chunks long audio. Still open:
+  - A small floating drop zone, so a file can be dropped without opening the main window.
+    Shares the overlay research above (focus, click-through except the drop zone, Wayland).
+  - Progress for long files: nothing shows how far a multi-chunk transcription has got.
+  - The 2 hour cap (`transcription::MAX_FILE_SAMPLES`) stays until decoding streams into the
+    chunked backends instead of loading the whole file first.
   - Elevated windows: dragging from normal Explorer into an elevated app is blocked (see the
     admin item below).
 
