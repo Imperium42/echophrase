@@ -10,34 +10,36 @@
 //! disk stays as published. See KNOWN_ISSUES.md ("DirectML: Reshape with
 //! allowzero=1 fails").
 
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Result, anyhow, ensure};
 use sha2::{Digest, Sha256};
 use std::ops::Range;
 
 /// SHA256 of `encoder-model.fp16.onnx` as published.
 const PUBLISHED_SHA256: &str = "70d47974de55cf7de246c4937fee8d99f558718cad954cd9630f37fa01abb953";
-const PATCHED_SHA256: &str = "0194194dce5db36b412f3a399ca957b44b1d19aed5cfdd6f64ab895e01526f69";
 const PATCHED_NODES: usize = 139;
 
 /// Patch the published fp16 encoder in place. An error means the bytes are not
 /// exactly the file this was tested with, and must not be loaded.
+///
+/// The patched bytes are not hashed again (it costs half a second or more per
+/// load): the same input and the same count give the same output, which the
+/// ignored test below checks on the real file.
 pub fn patch_fp16_encoder(model: &mut [u8]) -> Result<()> {
-    ensure_sha256(model, PUBLISHED_SHA256).context("published fp16 encoder")?;
+    let sha256 = sha256(model);
+    ensure!(
+        sha256 == PUBLISHED_SHA256,
+        "SHA256 of the fp16 encoder is {sha256}, expected {PUBLISHED_SHA256}"
+    );
     let patched = clear_reshape_allowzero(model)?;
     ensure!(
         patched == PATCHED_NODES,
         "patched {patched} Reshape nodes, expected {PATCHED_NODES}"
     );
-    ensure_sha256(model, PATCHED_SHA256).context("patched fp16 encoder")
+    Ok(())
 }
 
-fn ensure_sha256(bytes: &[u8], expected: &str) -> Result<()> {
-    let actual = hex::encode(Sha256::digest(bytes));
-    ensure!(
-        actual == expected,
-        "SHA256 is {actual}, expected {expected}"
-    );
-    Ok(())
+fn sha256(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
 }
 
 // Protobuf field numbers from onnx.proto.
@@ -197,6 +199,25 @@ mod tests {
         ] {
             assert!(clear_reshape_allowzero(&mut bytes.to_vec()).is_err());
         }
+    }
+
+    /// The whole patch on the published file. Skips when it is not on disk.
+    #[test]
+    #[ignore]
+    fn the_real_encoder_patches_to_the_tested_bytes() {
+        const PATCHED_SHA256: &str =
+            "0194194dce5db36b412f3a399ca957b44b1d19aed5cfdd6f64ab895e01526f69";
+        let path = crate::models::get_model_info("cohere-transcribe-2-nano")
+            .and_then(|entry| entry.resolve_model_dir())
+            .map(|dir| dir.join(crate::models::COHERE_TRANSCRIBE_FP16_ENCODER))
+            .filter(|path| path.is_file());
+        let Some(path) = path else {
+            println!("SKIP: the fp16 encoder is not downloaded");
+            return;
+        };
+        let mut model = std::fs::read(path).unwrap();
+        patch_fp16_encoder(&mut model).unwrap();
+        assert_eq!(sha256(&model), PATCHED_SHA256);
     }
 
     #[test]

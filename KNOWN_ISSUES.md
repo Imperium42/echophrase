@@ -233,8 +233,8 @@ those also use `-1`. DirectML rejects the combination, the CPU provider accepts 
 
 **Workaround.** No encoder tensor has a zero-sized dimension, so `allowzero=0` means the same. The
 app reads `encoder-model.fp16.onnx`, sets those 139 bytes to 0 in memory and loads the session
-from memory. The file on disk stays as published. The SHA256 before and after and the count are
-all checked; on any difference, or if DirectML fails for another reason, the int8 encoder runs on
+from memory. The file on disk stays as published. Its SHA256 and the number of patched nodes are
+checked at every load (the SHA256 after the patch in an ignored test); on any difference, or if DirectML fails for another reason, the int8 encoder runs on
 the CPU instead (slower, same text).
 
 The decoder has the same attribute and needs it (its cache starts with a length of zero), so it

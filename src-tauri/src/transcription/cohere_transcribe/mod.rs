@@ -215,16 +215,23 @@ fn plan_chunks(samples: &[f32]) -> Vec<std::ops::Range<usize>> {
 }
 
 /// Append a chunk's text: with a space, or without one between Chinese or
-/// Japanese texts. Decided from the text, so it also works with automatic
-/// language detection.
+/// Japanese texts and next to full-width punctuation. Decided from the text, so
+/// it also works with automatic language detection.
 fn join_texts(joined: String, next: &str) -> String {
     if joined.is_empty() || next.is_empty() {
         return joined + next;
     }
     let is_unspaced = |c: Option<char>| c.is_some_and(is_han_or_kana);
-    let glue = is_unspaced(joined.chars().rev().find(|c| c.is_alphanumeric()))
-        && is_unspaced(next.chars().find(|c| c.is_alphanumeric()));
+    let glue = joined.ends_with(is_full_width_punctuation)
+        || next.starts_with(is_full_width_punctuation)
+        || is_unspaced(joined.chars().rev().find(|c| c.is_alphanumeric()))
+            && is_unspaced(next.chars().find(|c| c.is_alphanumeric()));
     format!("{joined}{}{next}", if glue { "" } else { " " })
+}
+
+/// `。`, `、`, `「`, `！` and the like, which carry their own spacing.
+fn is_full_width_punctuation(c: char) -> bool {
+    matches!(c, '\u{3001}'..='\u{301F}' | '\u{FF01}'..='\u{FF0F}' | '\u{FF1A}'..='\u{FF20}')
 }
 
 fn is_han_or_kana(c: char) -> bool {
@@ -291,7 +298,11 @@ mod tests {
         assert_eq!(join("そうです。", "はい。"), "そうです。はい。");
         // Korean uses spaces.
         assert_eq!(join("안녕하세요.", "네."), "안녕하세요. 네.");
-        assert_eq!(join("你好。", "Hello."), "你好。 Hello.");
+        // Full-width punctuation already looks like a space.
+        assert_eq!(join("你好。", "Hello."), "你好。Hello.");
+        assert_eq!(join("会議です。", "2026年です。"), "会議です。2026年です。");
+        assert_eq!(join("He said", "「はい」"), "He said「はい」");
+        assert_eq!(join("今天是", "Monday."), "今天是 Monday.");
         assert_eq!(join("", "Hello."), "Hello.");
         assert_eq!(join("Hello.", ""), "Hello.");
     }

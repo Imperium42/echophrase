@@ -27,6 +27,16 @@ const INT8_ENCODER: &str = "encoder-model.int8.onnx";
 /// it (5 s, a typical short dictation).
 const CALIBRATION_SAMPLES: usize = 5 * SAMPLE_RATE;
 
+/// A padded run up to this long is a GPU no CPU will beat, so the CPU encoder is
+/// not even loaded (over a second). An RTX 5080 takes ~47 ms for the calibration
+/// clip; the int8 encoder takes ~300 ms on that machine's desktop CPU.
+const FAST_GPU: Duration = Duration::from_millis(150);
+
+/// Whether the CPU encoder could be faster than what DirectML just measured.
+fn may_lose_to_cpu(padded: Duration, unpadded: Duration) -> bool {
+    padded > unpadded || padded > FAST_GPU
+}
+
 /// Encoder output cut to the valid frames, as decoder inputs.
 pub struct EncodedAudio {
     pub embeddings: DynValue,
@@ -81,9 +91,9 @@ impl Encoder {
     /// DirectML runs only the FIRST input shape a session sees on its fast path
     /// (KNOWN_ISSUES.md), so every clip is padded to one shape and the first
     /// inference is at that shape. That is not a win everywhere: DirectML falls
-    /// back to the CPU without an error on a machine with no usable GPU. If the
-    /// padded shape is not faster, the int8 CPU encoder is timed too and the
-    /// faster one is kept.
+    /// back to the CPU without an error on a machine with no usable GPU, and an
+    /// integrated GPU can be slower than its own CPU. When either is possible the
+    /// int8 CPU encoder is timed too and the faster one is kept.
     fn load_directml(
         fp16_encoder: &Path,
         model_dir: &Path,
@@ -100,22 +110,26 @@ impl Encoder {
         let unpadded = encoder.timed(&clip)?;
         if padded <= unpadded {
             encoder.pad_frames = pad_frames;
-            log::info!(
-                "Cohere Transcribe: encoder on DirectML, fixed-shape padding on \
-                 ({pad_frames} frames): padded {padded:?} vs unpadded {unpadded:?}"
-            );
+        }
+        log::info!(
+            "Cohere Transcribe: encoder on DirectML, fixed-shape padding {} \
+             ({pad_frames} frames): padded {padded:?} vs unpadded {unpadded:?}",
+            if encoder.pad_frames > 0 { "on" } else { "off" }
+        );
+        if !may_lose_to_cpu(padded, unpadded) {
             return Ok(encoder);
         }
 
         let mut cpu = Self::load_cpu(model_dir, config)?;
         cpu.timed(&clip)?;
         let on_cpu = cpu.timed(&clip)?;
+        let cpu_wins = on_cpu < padded.min(unpadded);
         log::warn!(
-            "Cohere Transcribe: fixed-shape padding is not faster here (GPU missing or slow?): \
-             padded {padded:?}, unpadded {unpadded:?}, int8 on the CPU {on_cpu:?}. \
-             Using the faster of the last two"
+            "Cohere Transcribe: the GPU is slow, busy or missing. int8 on the CPU takes \
+             {on_cpu:?}, so the encoder runs on the {}",
+            if cpu_wins { "CPU" } else { "GPU" }
         );
-        Ok(if on_cpu < unpadded { cpu } else { encoder })
+        Ok(if cpu_wins { cpu } else { encoder })
     }
 
     fn new(
@@ -245,6 +259,18 @@ fn directml_session(path: &Path) -> Result<Session> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cpu_is_timed_only_when_it_could_win() {
+        let ms = Duration::from_millis;
+        // Fast GPU: no extra load time.
+        assert!(!may_lose_to_cpu(ms(47), ms(285)));
+        // Slow integrated GPU, although padding helps it.
+        assert!(may_lose_to_cpu(ms(900), ms(1100)));
+        // No GPU: padding only costs time.
+        assert!(may_lose_to_cpu(ms(4200), ms(700)));
+        assert!(may_lose_to_cpu(ms(60), ms(40)));
+    }
 
     #[test]
     fn fixed_shape_covers_the_longest_chunk() {
