@@ -29,7 +29,7 @@ export const ONNX_ONLY_MODE = true;
 export type ModelBackend = 'candle' | 'onnx';
 
 /** Model provider/source */
-export type ModelProvider = 'whisper' | 'nvidia' | 'qwen' | 'custom';
+export type ModelProvider = 'whisper' | 'nvidia' | 'qwen' | 'cohere' | 'custom';
 
 /** Model file format */
 export type ModelFormat = 'safetensors' | 'onnx' | 'gguf';
@@ -118,6 +118,9 @@ export interface ModelDefinition {
   supportsEasternLanguages?: boolean;
   /** Model consumes the `language` setting as a transcription hint (auto vs forced language). */
   supportsLanguageHint?: boolean;
+  /** Model leaves out filler words and repeats itself, driven by the "Remove Filler Words"
+   *  setting on the Rust side. The frontend's filler regex must not run on its output. */
+  supportsCleanMode?: boolean;
 }
 
 /** Model download progress interface */
@@ -266,9 +269,38 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     languages: '52 EU/APAC Languages',
     languagesFull:
       'Arabic, Chinese (Mandarin + 22 dialects incl. Cantonese, Hokkien, Sichuanese), Czech, Danish, Dutch, English (multiple accents), Filipino, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Macedonian, Malay, Persian, Polish, Portuguese, Romanian, Russian, Spanish, Swedish, Thai, Turkish, Vietnamese',
+    supportsEasternLanguages: true,
+    supportsLanguageHint: true,
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Cohere Transcribe 2 Nano (ONNX backend) - 14 languages, clean mode
+  // Mirrors Rust MODEL_REGISTRY "cohere-transcribe-2-nano".
+  // sizeBytes is the Windows download; macOS and Linux skip the GPU encoder (489 MB).
+  // ─────────────────────────────────────────────────────────────────────────
+  {
+    id: 'cohere-transcribe-2-nano',
+    name: 'Cohere Transcribe 2 Nano',
+    description: 'Multilingual, leaves out "um" and repeats',
+    hint: "Cohere's multilingual ASR (Apache-2.0). 14 languages including Chinese, Japanese, Korean and Arabic. With Remove Filler Words on, it leaves out filler and repeated words itself. Download is up to 1.3 GB.",
+    provider: 'cohere',
+    category: 'transcription',
+    backend: 'onnx',
+    format: 'onnx',
+    sizeBytes: 1_256_000_000,
+    sizeCategory: 'medium',
+    realtimeSpeed: '2-6x',
+    minVram: '4GB',
+    gpuRecommendation: 'RTX 3060+',
+    repoId: 'istupakov/cohere-transcribe-2.0-nano-onnx',
+    parameters: '450M',
+    languages: '14 EU/APAC Languages',
+    languagesFull:
+      'Arabic, Chinese (Mandarin), Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese',
     isNew: true,
     supportsEasternLanguages: true,
     supportsLanguageHint: true,
+    supportsCleanMode: true,
   },
 
   // ─────────────────────────────────────────────────────────────────────────

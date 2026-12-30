@@ -180,6 +180,7 @@ where
             // back to DEFAULT_MODEL_ID, so auto-detect's Qwen3 pick silently
             // reverted to Parakeet on the next launch.
             || id.starts_with("qwen3-")
+            || id.starts_with("cohere-")
             || id == "custom" =>
         {
             value
@@ -1213,6 +1214,7 @@ mod tests {
             "parakeet-tdt-0.6b-v3",
             "parakeet-eou-120m",
             "qwen3-asr-0.6b",
+            "cohere-transcribe-2-nano",
             "custom",
         ] {
             let settings: AppSettings =

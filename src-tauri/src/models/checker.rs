@@ -155,6 +155,18 @@ pub static ONNX_QWEN3_ASR_0_6B: OnnxChecker = OnnxChecker {
     ],
 };
 
+/// Cohere Transcribe 2 Nano (ONNX). The fp16 encoder is deliberately absent: it
+/// is an optional DirectML extra (`models::COHERE_TRANSCRIBE_FP16_ENCODER`).
+pub static ONNX_COHERE_TRANSCRIBE_2_NANO: OnnxChecker = OnnxChecker {
+    primary: "encoder-model.int8.onnx",
+    required: &[
+        "encoder-model.int8.onnx",
+        "decoder-model.int8.onnx",
+        "config.json",
+        "vocab.txt",
+    ],
+};
+
 // ============================================================================
 // Transformation models - T5-family grammar correctors
 // ============================================================================

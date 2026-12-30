@@ -41,6 +41,9 @@ pub struct ModelRegistryEntry {
     pub backend: ModelBackend,
     pub category: ModelCategory,
     pub repo_id: &'static str,
+    /// Hugging Face commit to download from. `None` follows `main`. Pin it for
+    /// a repo that may still change. The files land in `snapshots/main` either way.
+    pub revision: Option<&'static str>,
     /// Subdirectory within the repo snapshot for model files (e.g., "realtime_eou_120m-v1-onnx")
     pub model_subdir: Option<&'static str>,
     /// Files to download - supports multi-file models (encoder/decoder split)
@@ -69,6 +72,16 @@ impl ModelRegistryEntry {
     #[allow(dead_code)]
     pub fn primary_file(&self) -> &'static str {
         self.model_files.first().unwrap_or(&"model.safetensors")
+    }
+
+    /// Download URL of one of this model's files, at the pinned revision if any.
+    pub fn file_url(&self, file_path: &str) -> String {
+        format!(
+            "https://huggingface.co/{}/resolve/{}/{}",
+            self.repo_id,
+            self.revision.unwrap_or("main"),
+            file_path
+        )
     }
 
     /// Check if this model is downloaded and complete.
@@ -144,6 +157,30 @@ pub fn get_model_info(model_id: &str) -> Option<&'static ModelRegistryEntry> {
     MODEL_REGISTRY.iter().find(|m| m.id == model_id)
 }
 
+/// Cohere Transcribe 2 Nano: the encoder for DirectML. Windows only, and
+/// optional: it is not in the checker, and the loader runs the int8 encoder on
+/// the CPU without it.
+pub const COHERE_TRANSCRIBE_FP16_ENCODER: &str = "encoder-model.fp16.onnx";
+
+/// Files of Cohere Transcribe 2 Nano. On Windows the optional fp16 encoder comes
+/// FIRST: a download cancelled during it must still read as "not downloaded".
+/// Were it last, the model would count as installed and stay on the CPU for good.
+#[cfg(target_os = "windows")]
+const COHERE_TRANSCRIBE_2_NANO_FILES: &[&str] = &[
+    COHERE_TRANSCRIBE_FP16_ENCODER,
+    "encoder-model.int8.onnx",
+    "decoder-model.int8.onnx",
+    "config.json",
+    "vocab.txt",
+];
+#[cfg(not(target_os = "windows"))]
+const COHERE_TRANSCRIBE_2_NANO_FILES: &[&str] = &[
+    "encoder-model.int8.onnx",
+    "decoder-model.int8.onnx",
+    "config.json",
+    "vocab.txt",
+];
+
 /// Static model registry - matches frontend MODEL_REGISTRY
 ///
 /// Whisper/Candle entries live in the frontend registry as commented-out
@@ -159,6 +196,7 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
         backend: ModelBackend::Onnx,
         category: ModelCategory::Transcription,
         repo_id: "istupakov/parakeet-tdt-0.6b-v3-onnx",
+        revision: None,
         model_subdir: None,
         model_files: &[
             "encoder-model.onnx",
@@ -184,6 +222,7 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
         backend: ModelBackend::Onnx,
         category: ModelCategory::Transcription,
         repo_id: "altunenes/parakeet-rs",
+        revision: None,
         model_subdir: Some("realtime_eou_120m-v1-onnx"),
         model_files: &[
             "realtime_eou_120m-v1-onnx/encoder.onnx",
@@ -209,6 +248,7 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
         backend: ModelBackend::Onnx,
         category: ModelCategory::Transcription,
         repo_id: "andrewleech/qwen3-asr-0.6b-onnx",
+        revision: None,
         model_subdir: None,
         model_files: &[
             "encoder.int4.onnx",
@@ -222,6 +262,31 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
         ],
         expected_size_mb: 2030,
         checker: &checker::ONNX_QWEN3_ASR_0_6B,
+        bundled: false,
+        bundled_resource_dir: None,
+        prompt_prefix: None,
+        supports_eastern_languages: true,
+    },
+    // ─────────────────────────────────────────────────────────────────────
+    // Transcription - Cohere Transcribe 2 Nano (Cohere, Apache-2.0). Community
+    // ONNX export. 14 languages, with a clean mode (no "um", no repeats).
+    // Inference lives in transcription/cohere_transcribe.
+    // ─────────────────────────────────────────────────────────────────────
+    ModelRegistryEntry {
+        id: "cohere-transcribe-2-nano",
+        name: "Cohere Transcribe 2 Nano",
+        backend: ModelBackend::Onnx,
+        category: ModelCategory::Transcription,
+        repo_id: "istupakov/cohere-transcribe-2.0-nano-onnx",
+        revision: Some("6ce832f4e483165db459b89e41fddb5fa764778f"),
+        model_subdir: None,
+        model_files: COHERE_TRANSCRIBE_2_NANO_FILES,
+        expected_size_mb: if cfg!(target_os = "windows") {
+            1256
+        } else {
+            489
+        },
+        checker: &checker::ONNX_COHERE_TRANSCRIBE_2_NANO,
         bundled: false,
         bundled_resource_dir: None,
         prompt_prefix: None,
@@ -247,6 +312,7 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
         backend: ModelBackend::Onnx,
         category: ModelCategory::Transformation,
         repo_id: "visheratin/t5-efficient-mini-grammar-correction",
+        revision: None,
         model_subdir: None,
         model_files: &[
             "encoder_model_quantized.onnx",
@@ -326,4 +392,45 @@ pub struct WhisperModelInfo {
     pub min_gpu_vram_gb: f32,
     pub recommended_gpu: String,
     pub compute_type: String, // int8, float16, float32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const COHERE: &str = "cohere-transcribe-2-nano";
+
+    #[test]
+    fn download_url_uses_the_pinned_revision_or_main() {
+        let cohere = get_model_info(COHERE).expect("registry entry");
+        assert_eq!(
+            cohere.file_url("vocab.txt"),
+            "https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx/resolve/\
+             6ce832f4e483165db459b89e41fddb5fa764778f/vocab.txt"
+        );
+        let parakeet = get_model_info("parakeet-tdt-0.6b-v3").expect("registry entry");
+        assert!(parakeet.file_url("vocab.txt").contains("/resolve/main/"));
+    }
+
+    #[test]
+    fn cohere_fp16_encoder_is_optional_and_downloaded_before_the_required_files() {
+        let entry = get_model_info(COHERE).expect("registry entry");
+        let required = entry.checker.required_files();
+        assert!(!required.contains(&COHERE_TRANSCRIBE_FP16_ENCODER));
+
+        let dir = tempfile::tempdir().expect("temp dir");
+        for file in required {
+            assert!(entry.model_files.contains(file), "{file} is never fetched");
+            assert!(!entry.checker.is_downloaded(dir.path()));
+            std::fs::write(dir.path().join(file), b"x").expect("write");
+        }
+        assert!(entry.checker.is_downloaded(dir.path()));
+
+        let position = entry
+            .model_files
+            .iter()
+            .position(|file| *file == COHERE_TRANSCRIBE_FP16_ENCODER);
+        let expected = cfg!(target_os = "windows").then_some(0);
+        assert_eq!(position, expected);
+    }
 }

@@ -18,7 +18,9 @@
 //!
 //! Digests sourced from `https://huggingface.co/api/models/<repo>/tree/main`
 //! (LFS oid = SHA256) on 2026-07-03. When a registry model is added or its
-//! revision changes, refresh the pins from the same API.
+//! revision changes, refresh the pins from the same API. An entry with a pinned
+//! `revision` (Cohere Transcribe 2 Nano) has its text files pinned as well: they
+//! cannot change under us, so their digests were computed from the files.
 
 use sha2::{Digest, Sha256};
 use std::io::Read;
@@ -93,6 +95,32 @@ const PINNED_DIGESTS: &[(&str, &str, &str)] = &[
         "andrewleech/qwen3-asr-0.6b-onnx",
         "tokenizer.json",
         "bd2a97b55c8f7f9c328c73ee9b9178771037e9f566dfca8e238a063d41cbac92",
+    ),
+    // cohere-transcribe-2-nano (revision 6ce832f, 2026-12-30)
+    (
+        "istupakov/cohere-transcribe-2.0-nano-onnx",
+        "encoder-model.fp16.onnx",
+        "70d47974de55cf7de246c4937fee8d99f558718cad954cd9630f37fa01abb953",
+    ),
+    (
+        "istupakov/cohere-transcribe-2.0-nano-onnx",
+        "encoder-model.int8.onnx",
+        "6dbf416a67c1fd426b4b14af46351da7ab04d6068db56160cd56c5e515dd9534",
+    ),
+    (
+        "istupakov/cohere-transcribe-2.0-nano-onnx",
+        "decoder-model.int8.onnx",
+        "294c0e8cbedd6e4a1dca5b35fb9a01e76ece91e398ca434f2ac2cbeef1a88598",
+    ),
+    (
+        "istupakov/cohere-transcribe-2.0-nano-onnx",
+        "config.json",
+        "eb91ef4310ed2d7d7e3ec712c4c36c8cd5ac4abe832db1d67e0c8b2f3529402e",
+    ),
+    (
+        "istupakov/cohere-transcribe-2.0-nano-onnx",
+        "vocab.txt",
+        "21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899",
     ),
     // t5-mini-grammar
     (

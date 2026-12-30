@@ -71,10 +71,7 @@ pub async fn download_model_update(
     let mut cumulative_downloaded: u64 = 0;
 
     for (i, file_path) in update.files.iter().enumerate() {
-        let url = format!(
-            "https://huggingface.co/{}/resolve/main/{}",
-            entry.repo_id, file_path
-        );
+        let url = entry.file_url(file_path);
         let final_path = model_dir.join(file_path);
         let freshly_downloaded = download_single_file(
             &client,
@@ -152,10 +149,7 @@ async fn download_registry_model(
     let mut cumulative_downloaded: u64 = 0;
 
     for (i, file_path) in registry_entry.model_files.iter().enumerate() {
-        let url = format!(
-            "https://huggingface.co/{}/resolve/main/{}",
-            registry_entry.repo_id, file_path
-        );
+        let url = registry_entry.file_url(file_path);
         let final_path = model_dir.join(file_path);
 
         let freshly_downloaded = download_single_file(
@@ -198,7 +192,7 @@ async fn download_registry_model(
 
     // Config files for Candle models
     if registry_entry.backend == crate::models::ModelBackend::Candle {
-        download_candle_config_files(&client, &registry_entry.repo_id, &model_dir).await;
+        download_candle_config_files(&client, registry_entry, &model_dir).await;
     }
 
     emit_download_complete(&app_handle, model_id, start_time.elapsed().as_secs());
@@ -237,15 +231,12 @@ fn build_hf_model_dir(repo_id: &str) -> Result<std::path::PathBuf, Box<dyn std::
 
 async fn download_candle_config_files(
     client: &reqwest::Client,
-    repo_id: &str,
+    registry_entry: &crate::models::ModelRegistryEntry,
     model_dir: &std::path::Path,
 ) {
     let config_files = ["config.json", "tokenizer.json", "preprocessor_config.json"];
     for config_file in &config_files {
-        let url = format!(
-            "https://huggingface.co/{}/resolve/main/{}",
-            repo_id, config_file
-        );
+        let url = registry_entry.file_url(config_file);
         let final_path = model_dir.join(config_file);
         if !final_path.exists() {
             log_debug(format!("📥 Downloading config: {}", config_file));
