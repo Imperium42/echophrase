@@ -37,6 +37,20 @@ fn may_lose_to_cpu(padded: Duration, unpadded: Duration) -> bool {
     padded > unpadded || padded > FAST_GPU
 }
 
+/// Time a clip padded and unpadded (`timed(true)` and `timed(false)`). A padded
+/// run that would bring the CPU into play is repeated once and the better time
+/// counts: one slow sample on a busy GPU must not decide the whole session.
+fn time_both_shapes(
+    mut timed: impl FnMut(bool) -> Result<Duration>,
+) -> Result<(Duration, Duration)> {
+    let padded = timed(true)?;
+    let unpadded = timed(false)?;
+    if !may_lose_to_cpu(padded, unpadded) {
+        return Ok((padded, unpadded));
+    }
+    Ok((padded.min(timed(true)?), unpadded))
+}
+
 /// Encoder output cut to the valid frames, as decoder inputs.
 pub struct EncodedAudio {
     pub embeddings: DynValue,
@@ -105,12 +119,11 @@ impl Encoder {
 
         let clip = tone(CALIBRATION_SAMPLES);
         encoder.timed(&clip).context("warm-up inference")?;
-        let padded = encoder.timed(&clip)?;
-        encoder.pad_frames = 0;
-        let unpadded = encoder.timed(&clip)?;
-        if padded <= unpadded {
-            encoder.pad_frames = pad_frames;
-        }
+        let (padded, unpadded) = time_both_shapes(|pad| {
+            encoder.pad_frames = if pad { pad_frames } else { 0 };
+            encoder.timed(&clip)
+        })?;
+        encoder.pad_frames = if padded <= unpadded { pad_frames } else { 0 };
         log::info!(
             "Cohere Transcribe: encoder on DirectML, fixed-shape padding {} \
              ({pad_frames} frames): padded {padded:?} vs unpadded {unpadded:?}",
@@ -270,6 +283,30 @@ mod tests {
         // No GPU: padding only costs time.
         assert!(may_lose_to_cpu(ms(4200), ms(700)));
         assert!(may_lose_to_cpu(ms(60), ms(40)));
+    }
+
+    #[test]
+    fn a_slow_padded_run_gets_one_second_chance() {
+        // Durations handed out in order, with the shape each was asked for.
+        let measure = |times: &[(bool, u64)]| {
+            let mut left = times.iter();
+            let (padded, unpadded) = time_both_shapes(|pad| {
+                let (expected, ms) = left.next().expect("one run too many");
+                assert_eq!(pad, *expected);
+                Ok(Duration::from_millis(*ms))
+            })
+            .unwrap();
+            assert!(left.next().is_none(), "one run too few");
+            may_lose_to_cpu(padded, unpadded)
+        };
+        // Fast GPU: two runs, as before.
+        assert!(!measure(&[(true, 47), (false, 285)]));
+        // One hiccup, slower than the limit or than the unpadded run.
+        assert!(!measure(&[(true, 200), (false, 285), (true, 48)]));
+        assert!(!measure(&[(true, 400), (false, 285), (true, 48)]));
+        // Slow twice: the CPU gets its chance. A slower repeat changes nothing.
+        assert!(measure(&[(true, 900), (false, 1100), (true, 880)]));
+        assert!(measure(&[(true, 160), (false, 285), (true, 500)]));
     }
 
     #[test]
