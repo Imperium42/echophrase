@@ -181,6 +181,8 @@ fn transcribe_chunked(model: &mut Qwen3AsrModel, samples: &[f32]) -> Result<Stri
         CHUNK_SECONDS as f32,
         SEARCH_WINDOW_SECONDS,
     );
+    // The model writes "Current." or "None" for a silent chunk.
+    let ranges = super::chunking::drop_silent_chunks(ranges, samples);
     let mut parts: Vec<String> = Vec::new();
 
     for range in ranges {
@@ -484,6 +486,30 @@ mod tests {
         let traditional = crate::transform::convert_chinese_script(text.clone(), "traditional");
         log::debug!("s2t -> {traditional:?}");
         assert!(crate::transform::opencc::contains_han(&traditional));
+    }
+
+    /// A silent stretch in long audio added "Current." or "None" to the text.
+    /// Ignored by default (needs the ~2GB model).
+    #[tokio::test]
+    #[ignore]
+    async fn silent_chunks_add_no_text() {
+        let Some(once) = transcribe_fixture("test-1-2.wav").await else {
+            return;
+        };
+        let path = fixture("test-1-2.wav").expect("fixture");
+        let clip = echo_audio::wav::read_wav_mono_16k(&path).expect("read fixture wav");
+        let gap = vec![0.0; 60 * SAMPLE_RATE];
+        let audio = [clip.clone(), gap, clip].concat();
+        let text = Qwen3AsrBackend::new("qwen3-asr-0.6b")
+            .transcribe(&echo_audio::AudioSource::from_samples_16k(audio))
+            .await
+            .expect("transcription");
+        println!("once {once:?}, around a gap {text:?}");
+        assert!(
+            !text.contains("Current") && !text.contains("None"),
+            "{text}"
+        );
+        assert_eq!(text.matches("one").count(), 2 * once.matches("one").count());
     }
 
     /// Reproduce the open-mic bug report: in auto-language mode, greedy
