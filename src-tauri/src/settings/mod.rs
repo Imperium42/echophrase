@@ -819,8 +819,12 @@ impl AppSettings {
         }
         let mut settings = from_yaml(&fs::read_to_string(path)?)?;
         settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
-        if settings.migrate() {
-            settings.write_to(path)?;
+        if settings.migrate()
+            && let Err(e) = settings.write_to(path)
+        {
+            // Eg a read-only file. The settings themselves are fine to use, and
+            // the migration runs again on the next start.
+            log::warn!("[settings] could not save migrated settings: {e}");
         }
         Ok(settings)
     }
@@ -1109,6 +1113,24 @@ mod tests {
             pick_english(&file);
             assert_eq!(start_app(&file).language, "en", "after {old}");
         }
+    }
+
+    #[test]
+    fn a_read_only_file_still_loads_when_the_migration_cannot_be_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: en\ntheme: light\n").unwrap();
+        let writable = fs::metadata(&file).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(&file, read_only).unwrap();
+
+        let loaded = AppSettings::load_from(&file);
+        // Before any assert, or Windows cannot delete the temp dir.
+        fs::set_permissions(&file, writable).unwrap();
+        let loaded = loaded.expect("load a read-only file");
+        assert_eq!(loaded.language, "auto");
+        assert_eq!(loaded.theme, "light");
     }
 
     #[test]
