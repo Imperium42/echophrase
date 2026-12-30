@@ -16,7 +16,7 @@
     {
       "guid": "echophrase",
       "name": "Echophrase",
-      "description": "Echophrase is a privacy-first desktop dictation app: press a hotkey, speak, and your words are typed into any app. All speech recognition runs locally on your own GPU or CPU with open models (Parakeet, Qwen3-ASR) through ONNX Runtime, so audio never leaves the machine. It is a free, open alternative to cloud dictation services, and it helps anyone who types less by choice or by necessity, including people with RSI, motor impairments or dyslexia. Built with Rust, Tauri 2 and Svelte. Official signed builds for Windows (DirectML, any DirectX 12 GPU) and Apple Silicon Macs (CoreML/Metal), with community Linux builds.",
+      "description": "Echophrase is a privacy-first desktop dictation app: press a hotkey, speak, and your words are typed into any app. All speech recognition runs locally on your own GPU or CPU with open models (Parakeet, Qwen3-ASR, Cohere Transcribe) through ONNX Runtime, so audio never leaves the machine. It is a free, open alternative to cloud dictation services, and it helps anyone who types less by choice or by necessity, including people with RSI, motor impairments or dyslexia. Built with Rust, Tauri 2 and Svelte. Official signed builds for Windows (DirectML, any DirectX 12 GPU) and Apple Silicon Macs (CoreML/Metal), with community Linux builds.",
       "webpageUrl": {
         "url": "https://echophrase.com",
         "wellKnown": "https://echophrase.com/.well-known/funding-manifest-urls"

@@ -2,6 +2,19 @@
 
 All notable changes to Echophrase will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS.
+- Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
+
+### Fixed
+- Japanese transcripts no longer have their kanji changed by the Chinese script setting.
+
+### Developers
+- A model in the registry can pin the Hugging Face revision it downloads from.
+- `scripts/bench/cohere_transcribe.py`: reference implementation and benchmark for the Cohere Transcribe backend.
+
 ## [v1.4.1] - 2026-12-21
 <!-- discord: command-line transcribe now works with relative file paths -->
 

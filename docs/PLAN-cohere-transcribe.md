@@ -4,6 +4,11 @@ Written 2026-12-30 on Windows 11 (RTX 5080), branch `feat/cohere-transcribe`.
 Audience: the agent implementing this, then the reviewer. Delete this file when the work
 has shipped; the durable parts move to `BENCHMARKS.md`, `KNOWN_ISSUES.md` and the docs site.
 
+**Status 2026-12-30: Phases 1 to 7 are implemented.** Where the work contradicted this plan, the
+text below was corrected and marked "(corrected)". The Rust numbers are in `BENCHMARKS.md`
+("Cohere Transcribe 2 Nano beside the other models"). Open: Phase 8, the Mac run (8.3), the
+manual checklist (8.4).
+
 Everything under "Measured" was run for this plan with ONNX Runtime 1.24.4 and DirectML
 1.15.4 (the versions `scripts/ensure-ort.mjs` pins). Everything under "Cohere's own claims"
 is copied from Cohere and was not checked.
@@ -263,8 +268,7 @@ from `config.json` (Phase 2), such an export would need a registry entry and no 
   cache on the first step"). Whether the encoder runs on CoreML, and whether it is faster
   than the CPU there, is unknown. A native CoreML conversion exists
   (`FluidInference/cohere-transcribe-2.0-nano-coreml`) but is not usable through ONNX Runtime.
-- Qwen3-ASR and Parakeet latency in the app on the same day (see the notes under 3.4).
-- The Rust port. Every number above is from Python.
+- (Resolved: the Rust port, and Qwen3-ASR and Parakeet on the same day. See `BENCHMARKS.md`.)
 - Cold DirectML shader compile time for this encoder on a new GPU.
 - Other GPUs (AMD, Intel, older NVIDIA), and DirectML on arm64.
 - Japanese accuracy of the int8 encoder beyond two clips.
@@ -302,7 +306,7 @@ Settled here (the implementer should not reopen these without a measurement):
 
 For the user (the plan does not block on these until the phase named):
 
-- **D1, before Phase 5: how to get a DirectML-capable encoder.** Options:
+- **D1: how to get a DirectML-capable encoder. Decided: option 1.** The options were:
   1. *(recommended)* The app applies the 139-byte patch in memory at load and loads the
      session from memory. Upstream stays the download source, and both hashes in 3.3 are
      asserted, so a changed upstream file fails loudly. Cost: a ~70-line protobuf field
@@ -403,13 +407,15 @@ second switch. Checked against the points raised:
   ("clean ... suits dictation") and what the toggle already promises.
 - **Where it applies.** The Rust backend reads `AppSettings::load().remove_filler_words`
   next to the language setting. The regex is applied only in the frontend today
-  (`useRecording.ts`), so the CLI, the MCP server and file transcription get no filler
-  removal with other models. With this model they will, because the mode is chosen inside
+  (`useRecording.ts`), for dictation, open mic and files transcribed in the app, so only the CLI
+  and the MCP server get no filler removal with other models (corrected: this said file
+  transcription too). With this model they will, because the mode is chosen inside
   `transcribe_source`. That is a behavior difference between models and goes in the docs.
 - **Skip the regex when the model did the work.** With a clean-capable model selected, the
-  frontend must not run `removeFillerWords`. Two reasons: it is English-only and its first
-  pattern deletes the word `er`, a common word in German and Dutch (both supported by this
-  model, and already wrong for Parakeet there, which is a separate existing bug: see 10),
+  frontend must not run `removeFillerWords`, on any path (dictation, open mic, files). Two
+  reasons: it is English-only and its first pattern deletes `um` and `er`, ordinary words in
+  several languages this model supports (already wrong for Parakeet there, which is a separate
+  existing bug: see 10),
   and a second pass can only damage text the model already cleaned.
 - **Live preview.** `useRealtimePreview.ts` is the Candle Whisper preview. ONNX models have
   no preview, so nothing to do.
@@ -443,6 +449,8 @@ Files:
   - `model_files`: `encoder-model.int8.onnx`, `decoder-model.int8.onnx`, `config.json`,
     `vocab.txt`, plus on Windows only (`#[cfg(target_os = "windows")]` on a const slice)
     `encoder-model.fp16.onnx`. `expected_size_mb`: 1256 on Windows, 489 elsewhere.
+    (Corrected: the fp16 file goes FIRST. Last, a download cancelled during it would read as
+    complete and the model would stay on the CPU with no way to fetch the rest.)
 - `src-tauri/src/models/checker.rs`: `ONNX_COHERE_TRANSCRIBE_2_NANO: OnnxChecker` requiring
   the four non-optional files. **Never the fp16 encoder** (same rule as Model Updates: the
   loader must work without it).
@@ -478,7 +486,8 @@ Mirror `qwen3_asr/` (module layout, statics, `preload`, `unload`, error style). 
 
 - `config.rs`: `CohereTranscribeConfig::load(model_dir)`, the fields listed in section 5,
   and the `model_type` check.
-- `mel.rs`: `pub fn log_mel_features(audio: &[f32], pad_frames: usize) -> (Array3<f32>, i64)`.
+- `mel.rs`: `MelFrontend::new(n_mels)` and `features(&self, audio, pad_frames) -> (Array3<f32>, usize)`
+  (corrected: a struct, so the window, filters and FFT plan are built once).
   The exact recipe is in the docstring of `mel()` in the script: preemphasis 0.97; zero-pad
   256 samples each side; frames of 512 at hop 160; a symmetric Hann window of 400 centered in
   the 512 frame; power spectrum; Slaney-scale, Slaney-normalized 128-bin filterbank over
@@ -520,9 +529,8 @@ Mirror `qwen3_asr/` (module layout, statics, `preload`, `unload`, error style). 
     "retry with the UI locale on empty output": empty here means the model saw no speech.
   - Clean: `remove_filler_words` setting (6.3).
   - Chunking: `chunking::plan_chunks_with(samples, 16_000, 28.0, 35.0, 5.0)`; one call for
-    clips up to 35 s. Join with `chunking::join_chunk_texts`, except join with no separator
-    when the language setting is `zh` or `ja` (check what `join_chunk_texts` does first and
-    follow Qwen3-ASR's handling if it already covers this).
+    clips up to 35 s. Join with a space, or with nothing between Chinese or Japanese texts
+    (corrected: decided from the characters, not the setting, so it also works with Auto).
   - Empty text (including `<|nospeech|>`) returns `silence::SILENCE_RESULT`.
 - Wiring:
   - `transcription/mod.rs`: `pub mod cohere_transcribe;` and a
@@ -573,11 +581,13 @@ Settings shows the model section.
   `<|clean|>` when `remove_filler_words` is true and `<|verbatim|>` when false.
 - Frontend: a small helper (eg in `src/lib/types/models.ts`) `modelCleansTranscripts(modelId)`
   reading `supportsCleanMode`. Use it in `useRecording.ts` at both `removeFillerWords` call
-  sites (~651 and ~1255): skip the regex when it returns true. Leave
+  sites (~651, shared by dictation and files, and ~1255, open mic): skip the regex when it
+  returns true (`applyFillerWordSetting` in `useTranscriptFormatter.ts`). Leave
   `useRealtimePreview.ts` alone.
 - `RecordingSection.svelte`: when the selected model has the flag, the toggle hint uses a
   new key. Suggested English, `recordingSettings.removeFillerWordsHintModel`: "This model
-  leaves out \"um\", \"uh\" and repeated words itself. Turn off to keep everything you say."
+  leaves out \"um\", \"uh\" and repeated words itself. Turn off to keep most of them."
+  (Corrected: verbatim mode drops some fillers too, see 6.2.)
   Add the zh-TW and zh-CN strings.
 - Settings search: add `clean`, `verbatim`, `disfluency`, `repeated words` to
   `settingsSearch.recording` in all three locales.
@@ -612,11 +622,13 @@ Assuming D1 option 1 (in-memory patch):
   `half` feature on the Windows dependency line, or read the tensor as raw `u16` and convert
   by hand if the ort feature pulls in anything unwanted. A `Cargo.lock` change means the
   attribution files regenerate in the pre-commit hook.
-- Fixed shape: pad the features to 3,500 frames (35 s, the chunk ceiling) with the true
-  `length`, and make the warm-up the FIRST inference at that shape. Then apply the same
+- Fixed shape: pad the features to 3,504 frames (35 s, the chunk ceiling, plus the extra frame
+  the front end produces, in whole encoder frames; at 3,500 a full 35 s chunk would miss the
+  shape) with the true `length`, and make the warm-up the FIRST inference at that shape. Then apply the same
   self-check Parakeet has (`keep_padding_if_faster`): time one short clip padded and
   unpadded and keep padding only if it is not slower, because DirectML can fall back to the
-  CPU silently. (Measured at 4,000 frames; 3,500 was not measured.)
+  CPU silently. If padding loses, the int8 CPU encoder is timed as well and the faster one is kept.
+  (Measured since: 3,504 and 4,000 frames take the same time and memory, and the text is as good.)
 - CPU and macOS never pad and never load the fp16 file.
 - `KNOWN_ISSUES.md`: new entry "DirectML: Reshape with allowzero=1 fails (Cohere Transcribe
   encoder)" with the error text, cause, the workaround and when to remove it.
@@ -721,7 +733,7 @@ Fixtures:
 | Test | Checks |
 |---|---|
 | `e2e_english_fixture` | `test-1-2.wav` gives "test one two" after lowercasing and removing punctuation |
-| `e2e_reference_transcripts` | en, zh, ja, de clips (8 files) against `samples.json` `outputs.verbatim.transcript`: normalized error rate of 2% or less per clip for the int8 encoder path. This is the fixture-transcript and the end-to-end mel check in one. |
+| `e2e_reference_transcripts` | en, zh, ja, de clips (8 files) against `samples.json` `outputs.verbatim.transcript`: normalized error rate of 5% or less per clip and 0.5% or less on average, all 28 clips, both encoders (corrected from 2% per clip: the int8 encoder writes "29" for "二十九" in one short clip, in Python too). This is the fixture-transcript and the end-to-end mel check in one. |
 | `e2e_auto_language` | the same zh and ja clips with language `auto` give the same script (CJK characters present, error rate 5% or less) |
 | `e2e_clean_mode` | `bcn_weather.mp3`: the exact verbatim and clean strings from 6.2 |
 | `long_audio_is_chunked` | the 25 s en clip concatenated 3 times (75 s) gives 3 chunks and a transcript whose word count is within 10% of 3 times the single clip |
@@ -790,11 +802,9 @@ see. Also confirm the app still launches and Parakeet on CoreML is unaffected.
 
 | Item | Blocks | Whose |
 |---|---|---|
-| D1: how to get a DirectML encoder (patch in app, host a copy, or wait for upstream) | Phase 5 | user |
 | Upstream issue to istupakov about `allowzero=1` on DirectML | nothing | user (write it by hand) |
 | CoreML steps in 8.3 | macOS GPU use only | user, on the Mac |
-| In-app latency for Qwen3-ASR and Parakeet beside Nano | D2, `BENCHMARKS.md` | implementer, Phase 6 |
-| D2: make Nano the automatic pick for the non-English locales it covers | nothing in this plan | user, after Phase 6 |
+| D2: make Nano the automatic pick for the non-English locales it covers | nothing in this plan | user (the timing it needed is in `BENCHMARKS.md`) |
 | Website model attribution entry | release | user |
 
 ## 10. Risks and things noticed
@@ -813,10 +823,17 @@ see. Also confirm the app still launches and Parakeet on CoreML is unaffected.
   The tooltip change in Phase 3 is the mitigation; do not silently override Auto.
 - **Punctuation differs from Parakeet** (`Test one two.`), and Chinese comes with ASCII
   commas. Not bugs; mention in the model description if testers ask.
-- **Existing bug, not introduced here:** the filler regex deletes the word `er`, which
-  corrupts German and Dutch dictation on Parakeet today. Not fixed in this plan (it would
+- **Existing bug, not introduced here:** the filler regex deletes real words in other
+  languages: German `er` (he) and `um` (at, around), Portuguese `um` (a, one), Dutch `er`
+  (there). It corrupts dictation in those languages on Parakeet and Qwen3-ASR today. Not fixed in this plan (it would
   change shipped behavior for the default model); it deserves its own small fix that makes
   the regex apply to English only.
+- **Existing bug, fixed here because it broke this model's Japanese:** the Chinese script
+  setting (default Traditional) also rewrote Japanese kanji (国 to 國). Text with kana is now
+  left alone, for Qwen3-ASR too.
+- **Existing bug, not fixed:** picking English as the spoken language does not survive a restart.
+  `AppSettings::load` turns `en` back into `auto` on every start (meant as a one-time
+  migration), which works against the "pick a language" advice in the tooltip.
 - **Existing gap:** language names in the language select are hardcoded English.
 - `tokenizers` 1.0 for Python removed `Tokenizer.decode`; the bench script pins
   `tokenizers<1`. The Rust crate (0.22) is unaffected, and the new backend does not use it.
