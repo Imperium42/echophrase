@@ -6,9 +6,31 @@ import { describe, it, expect } from 'vitest';
 import {
   appendTrailingSpace,
   appendTrailingSpaceIfIncomplete,
+  applyFillerWordSetting,
   convertSpokenPunctuation,
   fixBrandName,
 } from './useTranscriptFormatter';
+
+describe('applyFillerWordSetting', () => {
+  const parakeet = 'parakeet-tdt-0.6b-v3';
+  const cohere = 'cohere-transcribe-2-nano';
+
+  it('removes fillers unless the setting is off', () => {
+    expect(applyFillerWordSetting('So um hello', { model: parakeet })).toBe('So hello');
+    expect(applyFillerWordSetting('So um hello', null)).toBe('So hello');
+    expect(
+      applyFillerWordSetting('So um hello', { model: parakeet, remove_filler_words: false })
+    ).toBe('So um hello');
+  });
+
+  it('leaves the text of a model that cleans its own transcripts alone', () => {
+    // "um" and "er" are ordinary German words.
+    const german = 'Er kommt um acht.';
+    expect(applyFillerWordSetting(german, { model: cohere, remove_filler_words: true })).toBe(
+      german
+    );
+  });
+});
 
 describe('appendTrailingSpaceIfIncomplete', () => {
   it('appends a space when text lacks sentence-ending punctuation', () => {

@@ -436,6 +436,11 @@ export function getModelById(id: string): ModelDefinition | undefined {
   return MODEL_REGISTRY.find(m => m.id === id);
 }
 
+/** Whether the model removes filler words itself (see `supportsCleanMode`). */
+export function modelCleansTranscripts(id: string | undefined): boolean {
+  return id !== undefined && getModelById(id)?.supportsCleanMode === true;
+}
+
 /**
  * Get available models (excluding coming soon, respects ONNX_ONLY_MODE).
  *

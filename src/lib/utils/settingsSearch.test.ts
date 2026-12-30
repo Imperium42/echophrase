@@ -40,6 +40,15 @@ describe('matchesSettingsSection', () => {
     expect(matchesSettingsSection('GPU', 'gpu', '硬體加速')).toBe(true);
   });
 
+  it('finds the multilingual model and its clean mode', () => {
+    for (const query of ['cohere', 'multilingual', 'japanese', '韓語', '韩语']) {
+      expect(matchesSettingsSection(query, 'model', 'AI Model')).toBe(true);
+    }
+    for (const query of ['clean', 'verbatim', 'repeated words', '填充詞', '重复字词']) {
+      expect(matchesSettingsSection(query, 'recording', 'Recording')).toBe(true);
+    }
+  });
+
   it('matches the localized title', () => {
     expect(matchesSettingsSection('快捷', 'hotkeys', '快捷鍵')).toBe(true);
   });

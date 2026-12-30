@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+import { modelCleansTranscripts } from '#lib/types/models.ts';
 import type { TranscriptionResult } from '#lib/types/transcription.ts';
 
 /**
@@ -52,6 +53,21 @@ export function removeFillerWords(text: string): string {
     .trim();
 
   return cleaned;
+}
+
+/**
+ * Apply the "Remove Filler Words" setting to a transcript.
+ *
+ * Skipped for a model that does this itself (the Rust side passes it the
+ * setting): the patterns above are English-only and delete real words in other
+ * languages, eg German "er" and "um".
+ */
+export function applyFillerWordSetting(
+  text: string,
+  settings: { remove_filler_words?: boolean; model?: string } | null
+): string {
+  if (settings?.remove_filler_words === false) return text;
+  return modelCleansTranscripts(settings?.model) ? text : removeFillerWords(text);
 }
 
 /**

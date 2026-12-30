@@ -13,7 +13,7 @@ import { useOutputHandler, type OutputMode } from '#lib/composables/useOutputHan
 import { tauriSettings, type TauriSettings } from '#lib/composables/useTauriSettings.ts';
 import { defaultSettings } from '#lib/types/settings.ts';
 import {
-  removeFillerWords,
+  applyFillerWordSetting,
   convertNumberWordsToDigits,
   convertSpokenPunctuation,
   fixBrandName,
@@ -647,12 +647,9 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
         const settings = get(tauriSettings);
 
         // Apply filler word removal if enabled (default: true)
-        let cleanedText = transcribedText;
-        if (settings?.remove_filler_words !== false) {
-          cleanedText = removeFillerWords(transcribedText);
-          if (cleanedText !== transcribedText) {
-            console.log('🧹 Filler words removed from output');
-          }
+        let cleanedText = applyFillerWordSetting(transcribedText, settings);
+        if (cleanedText !== transcribedText) {
+          console.log('🧹 Filler words removed from output');
         }
 
         // Always spell the app's name right ("Echo phrase" -> "Echophrase")
@@ -1251,10 +1248,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       const settings = get(tauriSettings);
 
       // Apply filler word removal
-      let cleanedText = text;
-      if (settings?.remove_filler_words !== false) {
-        cleanedText = removeFillerWords(text);
-      }
+      let cleanedText = applyFillerWordSetting(text, settings);
 
       // Always spell the app's name right ("Echo phrase" -> "Echophrase")
       cleanedText = fixBrandName(cleanedText);
