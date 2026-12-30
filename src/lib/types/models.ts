@@ -290,7 +290,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     sizeBytes: 1_256_000_000,
     sizeCategory: 'medium',
     realtimeSpeed: '2-5x',
-    minVram: '2GB',
+    minVram: 'None (GPU optional)',
     gpuRecommendation: 'RTX 3060+',
     repoId: 'istupakov/cohere-transcribe-2.0-nano-onnx',
     parameters: '450M',
