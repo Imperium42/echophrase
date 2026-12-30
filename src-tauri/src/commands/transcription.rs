@@ -775,6 +775,21 @@ async fn preload_whisper_model_inner(app_handle: AppHandle) -> Result<(), String
         .await;
     }
 
+    // Cohere Transcribe: registered as Onnx with its own loader, like Qwen3-ASR.
+    if model_id.starts_with("cohere-transcribe") {
+        if !crate::is_onnx_runtime_available() {
+            let msg =
+                "ONNX Runtime is not available on this system - skipping Cohere Transcribe preload";
+            log_debug(msg.to_string());
+            return Err(msg.to_string());
+        }
+        let id = model_id.clone();
+        return preload_with_events(&app_handle, "cohere-transcribe", &model_id, move || {
+            crate::transcription::cohere_transcribe::preload(&id)
+        })
+        .await;
+    }
+
     // "custom" is a BYO sentinel, not a MODEL_REGISTRY entry, so
     // is_onnx_model's registry lookup never matches it even though BYO
     // import only accepts .onnx files - must mirror transcribe_source's
@@ -898,13 +913,15 @@ pub fn clear_whisper_model_cache() {
 /// Used by the "Reload model" debug button to profile cold-load times.
 #[tauri::command]
 pub fn unload_model() {
-    log_debug("🗑️ Unloading all model caches (Candle + ONNX + Qwen3)...".to_string());
+    log_debug("🗑️ Unloading all model caches (Candle + ONNX + Qwen3 + Cohere)...".to_string());
     crate::transcription::candle_whisper::clear_model_cache();
     crate::transcription::onnx_backend::clear_onnx_cache();
     // Qwen3-ASR keeps its own cache (CACHED_QWEN3), so clearing the generic
     // ONNX cache does not touch it - without this it stayed resident (~2GB)
     // after switching to another model.
     crate::transcription::qwen3_asr::Qwen3AsrBackend::unload();
+    // Same for Cohere Transcribe (CACHED_COHERE).
+    crate::transcription::cohere_transcribe::CohereTranscribeBackend::unload();
     // Nothing is resident any more, so the next preload must be a real cold
     // load rather than hitting the already-loaded fast path.
     if let Ok(mut loaded) = LOADED_MODEL.lock() {

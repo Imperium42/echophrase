@@ -6,6 +6,7 @@ pub mod backend;
 // pub mod ct2_whisper;  // Disabled - migrating to Candle backend
 pub mod candle_whisper;
 pub mod chunking;
+pub mod cohere_transcribe;
 pub mod execution_provider;
 pub mod idle;
 pub mod onnx_backend;
@@ -59,8 +60,8 @@ pub(crate) async fn resolve_file_source(
 /// High-level transcription router: resolve `source` (file OR in-memory
 /// buffer) and dispatch to the backend selected in settings.
 ///
-/// This is the single entry point commands use - the Qwen3/ONNX/Candle
-/// three-way dispatch lives here and nowhere else. Pass `app` to enable
+/// This is the single entry point commands use - the Qwen3/Cohere/ONNX/Candle
+/// dispatch lives here and nowhere else. Pass `app` to enable
 /// Candle's realtime preview events; `None` runs preview-less.
 pub async fn transcribe_source(
     source: &AudioSource,
@@ -100,6 +101,8 @@ pub async fn transcribe_source(
 
     let text = if model_id.starts_with("qwen3-asr") {
         transcribe_via_qwen3(source, model_id).await
+    } else if model_id.starts_with("cohere-transcribe") {
+        transcribe_via_cohere(source, model_id).await
     } else if model_id == "custom" || is_onnx_model(model_id) {
         // BYO custom models are ONNX-only (import only accepts .onnx files),
         // but "custom" is a sentinel, not a MODEL_REGISTRY entry - is_onnx_model's
@@ -141,6 +144,24 @@ async fn transcribe_via_qwen3(source: &AudioSource, model_id: &str) -> anyhow::R
         );
     }
     let backend = qwen3_asr::Qwen3AsrBackend::new(model_id);
+    log::info!(
+        "Using backend: {} (model: {})",
+        backend.backend_name(),
+        model_id
+    );
+    backend.transcribe(source).await
+}
+
+/// Cohere Transcribe backend (multilingual encoder-decoder with a clean mode).
+/// Sibling of the Qwen3-ASR path, guarded by ORT availability.
+async fn transcribe_via_cohere(source: &AudioSource, model_id: &str) -> anyhow::Result<String> {
+    if !crate::is_onnx_runtime_available() {
+        anyhow::bail!(
+            "ONNX Runtime is not available on this system. \
+             ONNX models require macOS 13.3+ or a compatible Linux/Windows system."
+        );
+    }
+    let backend = cohere_transcribe::CohereTranscribeBackend::new(model_id);
     log::info!(
         "Using backend: {} (model: {})",
         backend.backend_name(),
