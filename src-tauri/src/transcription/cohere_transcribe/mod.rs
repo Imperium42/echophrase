@@ -7,8 +7,10 @@
 //! 14 languages, automatic or fixed language, and a clean mode that leaves out
 //! "um", "uh" and repeated words. Runs the `istupakov/cohere-transcribe-2.0-nano-onnx`
 //! export (onnx-asr layout):
-//! - `encoder-model*.onnx` - log-mel features -> audio embeddings
-//! - `decoder-model.int8.onnx` - autoregressive decoder with one packed KV cache
+//! - `encoder-model*.onnx` - log-mel features -> audio embeddings. fp16 on DirectML
+//!   (Windows), int8 on the CPU everywhere else. CoreML is not used: not measured.
+//! - `decoder-model.int8.onnx` - autoregressive decoder with one packed KV cache,
+//!   always on the CPU
 //! - `config.json`, `vocab.txt`
 //!
 //! The model is an attention-based encoder-decoder, like Whisper.
@@ -16,8 +18,10 @@
 //! Cohere's own transcripts and is the cross-check when a result looks wrong.
 
 mod config;
+mod encoder;
 mod mel;
 mod model;
+mod onnx_patch;
 mod vocab;
 
 use anyhow::{Result, anyhow};
@@ -112,12 +116,14 @@ fn get_or_load_model(model_id: &str) -> Result<Arc<Mutex<CohereTranscribeModel>>
         .ok_or_else(|| anyhow!("Model '{model_id}' is not present on disk"))?;
 
     let started = std::time::Instant::now();
-    let mut model = CohereTranscribeModel::load(&model_dir)?;
+    let provider = crate::transcription::onnx_backend::get_preferred_provider();
+    let mut model = CohereTranscribeModel::load(&model_dir, provider)?;
     let loaded = started.elapsed();
     model.warm_up();
     log::info!(
-        "Cohere Transcribe '{model_id}' loaded in {:.1}s, warmed up in {:.1}s",
+        "Cohere Transcribe '{model_id}' loaded in {:.1}s (encoder on {}), warmed up in {:.1}s",
         loaded.as_secs_f32(),
+        model.encoder_provider(),
         (started.elapsed() - loaded).as_secs_f32()
     );
 
@@ -187,6 +193,14 @@ fn transcribe_chunked(
     } else {
         text
     })
+}
+
+/// A quiet 220 Hz tone, for warm-up and timing runs. Not silence: a backend may
+/// skip work on all-zero input.
+fn tone(samples: usize) -> Vec<f32> {
+    (0..samples)
+        .map(|i| 0.1 * (i as f32 / SAMPLE_RATE as f32 * 220.0 * std::f32::consts::TAU).sin())
+        .collect()
 }
 
 fn plan_chunks(samples: &[f32]) -> Vec<std::ops::Range<usize>> {

@@ -101,8 +101,9 @@ commands/               # Tauri command handlers
 transcription/          # ML backends (trait-based, swappable)
 ├── backend.rs          # TranscriptionBackend trait - interface for all backends
 ├── candle_whisper.rs   # Candle backend (Whisper safetensors; Metal on macOS, CPU elsewhere)
-├── onnx_backend.rs     # ONNX backend (generic ONNX models)
-└── parakeet.rs         # parakeet-rs backend (NVIDIA TDT with RNN-T decoding)
+├── onnx_backend.rs     # Parakeet (parakeet-rs, NVIDIA TDT) and custom ONNX models
+├── qwen3_asr/          # Qwen3-ASR (own ORT sessions, KV-cache decode)
+└── cohere_transcribe/  # Cohere Transcribe 2 (own ORT sessions, clean mode)
 
 cancel_hotkey.rs        # Global Esc cancel, registered only while Recording
                         #   (driven by tray_status::set; no-op on Linux; pattern from Handy)
@@ -128,7 +129,7 @@ model_detection/        # Auto model selection
 1. **Recording**: Rust `AudioRecorder` (echo-audio/cpal) captures 16 kHz mono f32 chunks in memory on every platform
 2. **VAD** (optional): Silero VAD V5 detects speech segments (self-implemented with ort)
 3. **Backend selection**: TranscriptionBackend trait dispatches to appropriate backend
-4. **Preprocessing**: Audio → 16kHz mono → mel spectrogram (128 bins for Parakeet and Qwen3-ASR; disabled Candle Whisper takes 80 or 128)
+4. **Preprocessing**: Audio → 16kHz mono → mel spectrogram (128 bins for Parakeet, Qwen3-ASR and Cohere Transcribe, each with its own recipe; disabled Candle Whisper takes 80 or 128)
 5. **Inference**: GPU-accelerated (DirectML on Windows, CoreML/Metal on macOS), CPU on Linux/WSL
 6. **Output**: Transcription → clipboard or paste-at-cursor
 
@@ -138,6 +139,7 @@ model_detection/        # Auto model selection
 |---------|--------|--------|--------------|------|
 | parakeet-rs | NVIDIA Parakeet-TDT 0.6B v3 (default), Parakeet Lite 120M | ONNX (TDT decode) | DirectML/CoreML/CPU | 2GB |
 | Qwen3-ASR | Qwen3-ASR 0.6B | ONNX | DirectML/CoreML/CPU | Varies |
+| Cohere Transcribe | Cohere Transcribe 2 Nano (450M, 14 languages) | ONNX (fp16 encoder on DirectML, int8 on CPU) | DirectML (encoder only)/CPU; no CoreML | ~1.3GB |
 | Candle | Whisper (disabled: `ONNX_ONLY_MODE = true` in `src/lib/types/models.ts`; registry entry kept as a template) | safetensors | Metal/CPU | 2-6GB |
 | ONNX (generic) | Any ONNX model | ONNX | DirectML/CoreML/CPU | Varies |
 
@@ -147,9 +149,11 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 
 **DirectML fixed-shape gotcha (Parakeet TDT)**: a DirectML session runs only the FIRST input shape it sees on its fast path; any other audio length costs ~200 ms more per call. So on DirectML `load_parakeet_tdt` calls `set_pad_frames` (zero-pads the encoder FEATURES to 40 s = `chunking::MAX_CHUNK_SECS`) BEFORE the warm-up, and `keep_padding_if_faster` turns it back off when it measures slower (CPU fallback, slow GPU). Never pad the audio instead (empty transcripts on real voice), never reorder the warm-up, and CPU/CoreML never pad. `set_pad_frames` is our patch: parakeet-rs is pinned to our fork (`Imperium42/parakeet-rs`, branch `echophrase-patches`, 0.4.4 + two commits) by git `rev` in `src-tauri/Cargo.toml` until upstream takes it. Details: KNOWN_ISSUES.md ("DirectML: only the first input shape is fast"), numbers: BENCHMARKS.md.
 
+**Cohere Transcribe (`transcription/cohere_transcribe/`)**: the decoder always runs on the CPU (4 threads) and takes most of the time; only the encoder can use DirectML. The published fp16 encoder fails there, so `onnx_patch.rs` flips 139 `allowzero` bytes in memory, with the SHA256 checked before and after (KNOWN_ISSUES.md, "DirectML: Reshape with allowzero=1 fails"). It has the same fixed-shape rule as Parakeet: features padded to 3,504 frames (35 s, its chunk limit), first inference at that shape, padding kept only if it measures faster, otherwise the int8 CPU encoder is timed too and the faster one wins. The fp16 file is Windows-only and optional: never add it to the checker, and keep it FIRST in the registry's file list, so a download cancelled during it does not read as installed. macOS runs this model on the CPU (CoreML not measured). "Remove Filler Words" selects the model's clean mode through the prompt, so the frontend regex is skipped for models with `supportsCleanMode` (`applyFillerWordSetting`). `scripts/bench/cohere_transcribe.py` is the reference implementation; the real-model tests are described in `tests/audio/CLAUDE.md`.
+
 **Model Updates + int8 decoder (Parakeet TDT)**: a Model Update is a file added to a model users already have (`src-tauri/src/models/updates.rs`). The file goes in the registry's `model_files` (new downloads get it) but NEVER in the model's checker, or every existing install reads as "not downloaded"; the loader must work without it. After the startup preload the frontend asks `get_model_update`, shows the "Model Update" prompt (`stores/modelUpdate.ts`, the shared `UpdateModal` with its own texts and notes from `modelUpdate.notes.<id>`), and on accept calls `apply_model_update` (downloads only the missing file, SHA256-pinned) then `modelStore.reloadModel()`. Never restart the app for one, and do not use the normal preload to pick the file up: it finds the model already loaded and does nothing. The first update is `decoder_joint-model.int8.onnx`: when present, `load_parakeet_tdt` runs the decoder from it on the CPU (2 threads) on DirectML and CPU providers, because the decoder runs once per token and the fp32 one costs a GPU round trip per call. CoreML is left alone (not measured), so the update is not offered on CoreML: `models::updates::int8_decoder_runs_on` is the one rule both the loader and `pending_update` use (an update's `used_on` decides where it is offered), and it reads the same saved provider preference the loader does. New Parakeet downloads on macOS still fetch the 18 MB file (it is in `model_files`); it sits unused there. Numbers: BENCHMARKS.md.
 
-**Memory guards (Parakeet TDT)**: encoder working memory grows much faster than clip length and ORT keeps the peak, so a single 300s call pushed a real Windows install to ~4.5 GB (2026-11-14). Two guards: `transcription/chunking.rs` splits audio over 40s into ~30s chunks cut at the quietest frame near each boundary (clips up to 40s are still one call, text untouched), and `transcription/idle.rs` can unload the model after N idle minutes (OPT-IN: Settings > Optimization, `idle_unload_enabled` default false, `idle_unload_minutes` default 10, clamped 1-120, local-only; never during Recording/Transcribing; the next recording start reloads it in the background, ~7s warm). Measured numbers and the repro method: `BENCHMARKS.md`. Qwen3-ASR chunks too (`qwen3_asr/mod.rs`, via `chunking::plan_chunks_with`) and Candle Whisper runs its own 30 s seek loop. File input is capped at 2 hours of decoded audio (`transcription::MAX_FILE_SAMPLES`) until decode streams into the chunked backends.
+**Memory guards (Parakeet TDT)**: encoder working memory grows much faster than clip length and ORT keeps the peak, so a single 300s call pushed a real Windows install to ~4.5 GB (2026-11-14). Two guards: `transcription/chunking.rs` splits audio over 40s into ~30s chunks cut at the quietest frame near each boundary (clips up to 40s are still one call, text untouched), and `transcription/idle.rs` can unload the model after N idle minutes (OPT-IN: Settings > Optimization, `idle_unload_enabled` default false, `idle_unload_minutes` default 10, clamped 1-120, local-only; never during Recording/Transcribing; the next recording start reloads it in the background, ~7s warm). Measured numbers and the repro method: `BENCHMARKS.md`. Qwen3-ASR and Cohere Transcribe chunk too (`qwen3_asr/mod.rs`, `cohere_transcribe/mod.rs`, via `chunking::plan_chunks_with`) and Candle Whisper runs its own 30 s seek loop. File input is capped at 2 hours of decoded audio (`transcription::MAX_FILE_SAMPLES`) until decode streams into the chunked backends.
 
 **Model Preload Baselines** (`from_pretrained` wall time, for spotting regressions):
 
@@ -321,7 +325,7 @@ the one switch point between disk and memory. Rules:
 - Live capture is IN-MEMORY on all platforms (cpal chunks -> `Vec<f32>` 16 kHz
   mono). There are no temp WAVs in the recording path; file input goes through
   `AudioSource::File` (still first-class for file-drop / `transcribe_audio`).
-- The Qwen3/ONNX/Candle dispatch lives ONLY in
+- The Qwen3/Cohere/ONNX/Candle dispatch lives ONLY in
   `src-tauri/src/transcription/mod.rs::transcribe_source`.
 - Open mic (VAD) runs on all platforms; the state machine consumes 256-sample
   chunks from `echo_audio::capture` (Silero v5 requirement).

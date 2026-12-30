@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::commands::transcription::unload_model;
-use crate::transcription::transcribe_source;
+use crate::transcription::{ExecutionProviderType, transcribe_source};
 use echo_audio::AudioSource;
 use std::path::PathBuf;
 
@@ -20,7 +20,7 @@ const FIXTURES_ENV: &str = "ECHOPHRASE_COHERE_FIXTURES";
 /// Runs one test at a time (settings and the model cache are process-wide) on
 /// settings in a temp dir, never the user's.
 struct Sandbox {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     _serial: tokio::sync::MutexGuard<'static, ()>,
 }
 
@@ -44,7 +44,7 @@ async fn sandbox() -> Option<Sandbox> {
         }
     });
     Some(Sandbox {
-        _dir: dir,
+        dir,
         _serial: serial,
     })
 }
@@ -80,6 +80,13 @@ fn fixture(name: &str) -> Option<AudioSource> {
 fn repo_fixture() -> AudioSource {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/audio/test-1-2.wav");
     AudioSource::from_path(path)
+}
+
+/// Where the loaded model's encoder runs.
+fn encoder_provider() -> ExecutionProviderType {
+    let model = get_or_load_model(MODEL_ID).expect("load");
+    let model = model.lock();
+    model.encoder_provider()
 }
 
 /// The backend alone: no silence check, no Chinese script conversion.
@@ -387,5 +394,160 @@ async fn switch_and_unload() {
         assert!(CACHED_COHERE.lock().is_none());
         // Nothing else keeps the sessions alive, so their memory is freed.
         assert!(model.is_none_or(|model| model.upgrade().is_none()));
+    }
+}
+
+/// DirectML really gets the encoder, and both paths agree on every clip.
+#[cfg(target_os = "windows")]
+#[tokio::test]
+#[ignore]
+async fn directml_matches_cpu() {
+    let Some(_sandbox) = sandbox().await else {
+        return;
+    };
+    let sources: Vec<(String, AudioSource)> = samples()
+        .iter()
+        .filter_map(|sample| Some((sample.name().to_string(), sample.source()?)))
+        .collect();
+    let mut texts: Vec<Vec<String>> = Vec::new();
+    for (provider, expected) in [
+        ("cpu", ExecutionProviderType::Cpu),
+        ("directml", ExecutionProviderType::DirectMl),
+    ] {
+        use_provider(provider);
+        assert_eq!(encoder_provider(), expected);
+        let mut of_provider = Vec::new();
+        for (_, source) in &sources {
+            of_provider.push(transcribe(source).await);
+        }
+        texts.push(of_provider);
+    }
+    let mut total = 0.0;
+    for (i, (name, _)) in sources.iter().enumerate() {
+        let error = error_rate(&texts[0][i], &texts[1][i]);
+        total += error;
+        if error > 0.0 {
+            println!(
+                "{name} {:.1}%\n  cpu {}\n  dml {}",
+                error * 100.0,
+                texts[0][i],
+                texts[1][i]
+            );
+        }
+    }
+    let mean = total / sources.len().max(1) as f64;
+    println!(
+        "mean difference {:.2}% over {} clips",
+        mean * 100.0,
+        sources.len()
+    );
+    assert!(mean <= 0.02);
+}
+
+/// Without the optional fp16 encoder, or with a damaged one, the model still
+/// works on the CPU.
+#[tokio::test]
+#[ignore]
+async fn missing_or_damaged_fp16_encoder_falls_back_to_the_cpu() {
+    let Some(sandbox) = sandbox().await else {
+        return;
+    };
+    let entry = crate::models::get_model_info(MODEL_ID).expect("registry entry");
+    let installed = entry.resolve_model_dir().expect("model dir");
+    let dir = sandbox.dir.path().join("model");
+    std::fs::create_dir(&dir).expect("create dir");
+    for file in entry.checker.required_files() {
+        std::fs::copy(installed.join(file), dir.join(file)).expect("copy");
+    }
+    assert!(entry.checker.is_downloaded(&dir));
+
+    let samples = repo_fixture().samples_mono_16k().expect("decode").to_vec();
+    for damaged in [false, true] {
+        if damaged {
+            let path = dir.join(crate::models::COHERE_TRANSCRIBE_FP16_ENCODER);
+            std::fs::write(path, b"not a model").expect("write");
+        }
+        let mut model =
+            CohereTranscribeModel::load(&dir, ExecutionProviderType::DirectMl).expect("load");
+        assert_eq!(model.encoder_provider(), ExecutionProviderType::Cpu);
+        let text = model.transcribe(&samples, None, true).expect("transcribe");
+        assert_eq!(normalized(&text), ["test", "one", "two"]);
+    }
+}
+
+/// Load time and latency of the three speech models on the same clips, through
+/// the app's own path (no capture, no paste). Prints a table for BENCHMARKS.md;
+/// build with `--release`. Clips: `ECHOPHRASE_BENCH_CLIPS`, a folder of WAVs.
+#[tokio::test]
+#[ignore]
+async fn bench_speech_models() {
+    const RUNS: usize = 7;
+    let Some(_sandbox) = sandbox().await else {
+        return;
+    };
+    let Some(dir) = std::env::var_os("ECHOPHRASE_BENCH_CLIPS").map(PathBuf::from) else {
+        println!("SKIP: set ECHOPHRASE_BENCH_CLIPS");
+        return;
+    };
+    let mut clips: Vec<PathBuf> = std::fs::read_dir(dir)
+        .expect("clip folder")
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|e| e == "wav"))
+        .collect();
+    clips.sort();
+
+    let only = std::env::var("ECHOPHRASE_BENCH_MODEL").ok();
+    for (model_id, provider) in [
+        (MODEL_ID, None),
+        (MODEL_ID, Some("cpu")),
+        (PARAKEET_ID, None),
+        ("qwen3-asr-0.6b", None),
+    ] {
+        let label = format!("{model_id} ({})", provider.unwrap_or("default provider"));
+        let downloaded =
+            crate::models::get_model_info(model_id).is_some_and(|entry| entry.is_downloaded());
+        if !downloaded || only.as_ref().is_some_and(|only| !label.contains(only)) {
+            println!("SKIP: {label}");
+            continue;
+        }
+        unload_model();
+        set(|s| {
+            s.model = model_id.to_string();
+            s.execution_provider = provider.map(str::to_string);
+        });
+        // The first call loads the model; the short clip adds little to it.
+        let started = std::time::Instant::now();
+        transcribe_in_app(&repo_fixture()).await;
+        println!("[{label}] load + first clip {:?}", started.elapsed());
+
+        for clip in &clips {
+            let samples = AudioSource::from_path(clip)
+                .samples_mono_16k()
+                .expect("decode")
+                .to_vec();
+            let seconds = samples.len() as f32 / SAMPLE_RATE as f32;
+            let source = AudioSource::from_samples_16k(samples);
+            let mut text = transcribe_in_app(&source).await;
+            let mut millis: Vec<f64> = Vec::new();
+            for _ in 0..RUNS {
+                let started = std::time::Instant::now();
+                text = transcribe_in_app(&source).await;
+                millis.push(started.elapsed().as_secs_f64() * 1000.0);
+            }
+            millis.sort_by(f64::total_cmp);
+            println!(
+                "[{label}] {} {seconds:.1}s: median {:.0} ms (min {:.0}, max {:.0}), {} words",
+                clip.file_name().unwrap_or_default().to_string_lossy(),
+                millis[RUNS / 2],
+                millis[0],
+                millis[RUNS - 1],
+                normalized(&text).len()
+            );
+        }
+        if let Ok(seconds) = std::env::var("ECHOPHRASE_BENCH_HOLD") {
+            // Time to read this process's memory from outside.
+            println!("[{label}] holding, pid {}", std::process::id());
+            std::thread::sleep(std::time::Duration::from_secs(seconds.parse().unwrap_or(0)));
+        }
     }
 }
