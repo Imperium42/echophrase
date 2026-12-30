@@ -256,7 +256,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
  */
 async function resetToDefaults(): Promise<void> {
   const defaultSettings: TauriSettings = {
-    language: 'en',
+    language: 'auto', // Detect it. Saving 'en' here would force English on everyone
     model: 'small',
     output_format: 'text',
     auto_copy: true, // Deprecated
