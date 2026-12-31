@@ -28,6 +28,8 @@ SPDX-License-Identifier: MPL-2.0
    *   <HintTooltip hint="This is the explanation" />
    */
 
+  import { placeTooltip } from '#lib/utils/tooltipPlacement.ts';
+
   let { hint }: { hint: string } = $props();
 
   /** Svelte action: move the element to <body> so no ancestor can clip it. */
@@ -48,27 +50,14 @@ SPDX-License-Identifier: MPL-2.0
   let arrowOffset = $state(0);
   let above = $state(false);
 
-  const EDGE_MARGIN = 8;
-
   function position() {
     if (!triggerEl || !tooltipEl) return;
-    const trigger = triggerEl.getBoundingClientRect();
-    const tooltipWidth = tooltipEl.offsetWidth;
-
-    const idealLeft = trigger.left + trigger.width / 2 - tooltipWidth / 2;
-    const clampedLeft = Math.min(
-      Math.max(idealLeft, EDGE_MARGIN),
-      window.innerWidth - tooltipWidth - EDGE_MARGIN
+    const placed = placeTooltip(
+      triggerEl.getBoundingClientRect(),
+      { width: tooltipEl.offsetWidth, height: tooltipEl.offsetHeight },
+      { width: window.innerWidth, height: window.innerHeight }
     );
-
-    left = clampedLeft;
-    // Open below; flip above when there's no room at the bottom of the window.
-    const below = trigger.bottom + 6;
-    above = below + tooltipEl.offsetHeight + EDGE_MARGIN > window.innerHeight;
-    top = above ? trigger.top - 6 - tooltipEl.offsetHeight : below;
-    // Keep the arrow pointing at the trigger even when the bubble itself
-    // had to shift to stay on screen.
-    arrowOffset = trigger.left + trigger.width / 2 - clampedLeft;
+    ({ left, top, above, arrowOffset } = placed);
   }
 
   function show() {
@@ -104,7 +93,7 @@ SPDX-License-Identifier: MPL-2.0
     />
   </svg>
   <span
-    class="hint-tooltip"
+    class="app-tooltip"
     class:visible
     class:above
     bind:this={tooltipEl}
@@ -134,51 +123,5 @@ SPDX-License-Identifier: MPL-2.0
     color: var(--color-hint-hover);
   }
 
-  /* Fixed to the viewport (not the trigger) so it can never be clipped by
-	   a scrolling ancestor - position comes from JS, not CSS offsets. */
-  .hint-tooltip {
-    position: fixed;
-    padding: 0.5rem 0.75rem;
-    background: rgba(39, 39, 42, 0.95);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 0.375rem;
-    font-size: 0.6875rem;
-    font-weight: 400;
-    color: #a1a1aa;
-    white-space: normal;
-    max-width: 280px;
-    min-width: 180px;
-    text-align: center;
-    line-height: 1.5;
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity 0.15s ease,
-      visibility 0.15s ease;
-    pointer-events: none;
-    z-index: 1000;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  }
-
-  .hint-tooltip::after {
-    content: '';
-    position: absolute;
-    bottom: 100%;
-    left: var(--arrow-offset, 50%);
-    transform: translateX(-50%);
-    border: 5px solid transparent;
-    border-bottom-color: rgba(39, 39, 42, 0.95);
-  }
-
-  .hint-tooltip.above::after {
-    bottom: auto;
-    top: 100%;
-    border-bottom-color: transparent;
-    border-top-color: rgba(39, 39, 42, 0.95);
-  }
-
-  .hint-tooltip.visible {
-    opacity: 1;
-    visibility: visible;
-  }
+  /* The bubble itself is `.app-tooltip` in app.css, shared with the tooltip action. */
 </style>

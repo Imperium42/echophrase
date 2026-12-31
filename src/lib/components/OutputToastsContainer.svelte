@@ -28,6 +28,7 @@ SPDX-License-Identifier: MPL-2.0
   import { demoChipsPinned } from '#lib/stores/demo.ts';
   import { rightProjection } from '#lib/stores/rightProjection.ts';
   import { pageStore } from '#lib/stores/pageStore.ts';
+  import { tooltip } from '#lib/actions/tooltip.ts';
   import { TEXT_RULE_SETTING_KEYS } from '#lib/composables/useTranscriptFormatter.ts';
   import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
   import { t } from '#lib/locales/index.ts';
@@ -505,11 +506,14 @@ SPDX-License-Identifier: MPL-2.0
               <button
                 type="button"
                 class="rule-tag"
+                use:tooltip={{
+                  text: t('lastRun.ruleTooltip', { setting: settingName }),
+                  prefer: 'above',
+                }}
                 onclick={() => pageStore.openSettingsWithSearch(settingName)}
                 aria-label={t('lastRun.ruleTooltip', { setting: settingName })}
               >
                 {t(`lastRun.rules.${rule}`)}
-                <span class="rule-tip">{t('lastRun.ruleTooltip', { setting: settingName })}</span>
               </button>
             {/each}
           </div>
@@ -726,7 +730,6 @@ SPDX-License-Identifier: MPL-2.0
 
   /* A text rule that changed the shown run: a small tag that opens its setting. */
   .rule-tag {
-    position: relative;
     padding: 0.125rem 0.375rem;
     border: 1px solid rgb(180 83 9 / 0.25); /* amber-700/25, like the chips */
     border-radius: 0.375rem;
@@ -742,28 +745,6 @@ SPDX-License-Identifier: MPL-2.0
   .rule-tag:focus-visible {
     background-color: rgb(120 53 15 / 0.3); /* amber-900/30, matches chip hover */
     color: rgb(253 230 138 / 0.9);
-  }
-
-  .rule-tip {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 6px);
-    padding: 0.25rem 0.5rem;
-    border: 1px solid rgb(63 63 70 / 0.6);
-    border-radius: 0.375rem;
-    background-color: rgb(24 24 27 / 0.95);
-    font-size: 0.6875rem;
-    color: rgb(228 228 231);
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 100ms;
-    z-index: 10;
-  }
-
-  .rule-tag:hover .rule-tip,
-  .rule-tag:focus-visible .rule-tip {
-    opacity: 1;
   }
 
   /* Speed of the shown run, left of the pager (dim, like the captions). */
