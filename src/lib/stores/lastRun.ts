@@ -26,6 +26,8 @@ export interface LastRun {
   actions: LastRunAction[];
   /** Text rules (not AI) that changed this transcript, eg number words to digits. */
   rules?: AppliedTextRule[];
+  /** Id of the model that was asked to leave filler words out itself, if one was. */
+  cleanedByModel?: string | null;
   /** Speed stats if show_transcription_speed is enabled; null otherwise. */
   speed: LastRunSpeed | null;
   /** When this run completed. */

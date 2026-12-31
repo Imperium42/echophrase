@@ -244,6 +244,11 @@ export interface TextRulesResult {
   text: string;
   /** The rules that changed this text, in the order they ran. */
   applied: AppliedTextRule[];
+  /**
+   * Id of the model that was asked to leave filler words out itself, else
+   * null. The app never sees what it left out, or whether it left out anything.
+   */
+  cleanedByModel: string | null;
 }
 
 /**
@@ -296,7 +301,12 @@ export function applyTextRules(
     });
   }
 
-  return { text: cleaned, applied };
+  const cleanedByModel =
+    settings?.remove_filler_words !== false && modelCleansTranscripts(settings?.model)
+      ? (settings?.model ?? null)
+      : null;
+
+  return { text: cleaned, applied, cleanedByModel };
 }
 
 export function useTranscriptFormatter() {

@@ -645,11 +645,11 @@ export function useRecording(
         const settings = get(tauriSettings);
 
         // Filler words, spoken punctuation, digits, trailing space
-        const { text: cleanedText, applied: appliedRules } = applyTextRules(
-          transcribedText,
-          settings,
-          { trailingSpace: source === 'mic' }
-        );
+        const {
+          text: cleanedText,
+          applied: appliedRules,
+          cleanedByModel,
+        } = applyTextRules(transcribedText, settings, { trailingSpace: source === 'mic' });
         if (appliedRules.length > 0) {
           console.log(`🧹 Text rules applied: ${appliedRules.map(rule => rule.id).join(', ')}`);
         }
@@ -696,6 +696,7 @@ export function useRecording(
           output: formattedOutput,
           actions: succeededActions,
           rules: appliedRules,
+          cleanedByModel,
           speed: lastRunSpeed,
           at: Date.now(),
           fileName: source === 'file' ? (get(transcribedFileName) ?? undefined) : undefined,
@@ -1224,7 +1225,11 @@ export function useRecording(
       const settings = get(tauriSettings);
 
       // Filler words, spoken punctuation, digits, trailing space
-      const { text: cleanedText, applied: appliedRules } = applyTextRules(text, settings, {
+      const {
+        text: cleanedText,
+        applied: appliedRules,
+        cleanedByModel,
+      } = applyTextRules(text, settings, {
         trailingSpace: true,
       });
 
@@ -1264,6 +1269,7 @@ export function useRecording(
         output: formattedOutput,
         actions,
         rules: appliedRules,
+        cleanedByModel,
         speed: lastRunSpeed,
         at: Date.now(),
       });
