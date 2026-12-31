@@ -295,6 +295,18 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Native dropdown lists are drawn by the webview, which assumes a light page
+   unless told otherwise: a white list under our light text. Scoped to selects,
+   not :root, so the see-through overlay window keeps its transparent canvas. */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: theme(colors.zinc.900);
+  color: theme(colors.zinc.200);
+}
+
 /* Main window backdrop. Essentially black, lifted by one soft blue-violet bloom
    centered on the record button so the light has an obvious source instead of
    washing the whole window. Deliberately near-threshold: it should register as

@@ -12,6 +12,7 @@ All notable changes to Echophrase will be documented in this file.
 - Choosing English as the spoken language is remembered after a restart. It used to go back to Auto-detect every time.
 - Qwen3-ASR no longer adds a stray "Current." or "None" for a silent part of a long recording or file.
 - Japanese transcripts no longer have their kanji changed by the Chinese script setting.
+- Dropdown lists in Settings are readable again: light text on dark, not on white.
 
 ### Developers
 - A model in the registry can pin the Hugging Face revision it downloads from.
