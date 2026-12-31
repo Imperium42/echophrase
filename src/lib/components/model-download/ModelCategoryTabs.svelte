@@ -302,8 +302,13 @@ SPDX-License-Identifier: MPL-2.0
     flex-shrink: 0;
   }
 
+  /* The select carries the padding, not the label around it: the dropdown list is as wide
+     as the select and takes its text inset from it, so a bare select gave a cramped list.
+     The negative margins lay that padding over the label's own and under the chevron. */
   .filter-select select {
     min-width: 0;
+    margin: -0.375rem -1.75rem -0.375rem -0.375rem;
+    padding: 0.375rem 1.75rem 0.375rem 0.375rem;
     background: transparent;
     border: none;
     font-size: 0.75rem;
@@ -316,6 +321,14 @@ SPDX-License-Identifier: MPL-2.0
 
   .filter-select select:focus {
     outline: none;
+  }
+
+  .filter-select option {
+    padding: 0.375rem 0.625rem;
+  }
+
+  .filter-select :global(.chevron) {
+    pointer-events: none;
   }
 
   .chevron {

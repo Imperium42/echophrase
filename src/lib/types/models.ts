@@ -122,6 +122,9 @@ export interface ModelDefinition {
   bundled?: boolean;
   /** Model consumes the `language` setting as a transcription hint (auto vs forced language). */
   supportsLanguageHint?: boolean;
+  /** Model copes with a switch of language inside one dictation (code-switching). When two or
+   *  more Spoken Languages are chosen on a model without it, the Language section says so. */
+  supportsMixedLanguages?: boolean;
   /** Model leaves out filler words and repeats itself, driven by the "Remove Filler Words"
    *  setting on the Rust side. The frontend's filler regex must not run on its output. */
   supportsCleanMode?: boolean;
@@ -292,6 +295,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     languagesFull:
       'Arabic, Chinese (Mandarin + 22 dialects incl. Cantonese, Hokkien, Sichuanese), Czech, Danish, Dutch, English (multiple accents), Filipino, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Macedonian, Malay, Persian, Polish, Portuguese, Romanian, Russian, Spanish, Swedish, Thai, Turkish, Vietnamese',
     supportsLanguageHint: true,
+    supportsMixedLanguages: true,
   },
 
   // ─────────────────────────────────────────────────────────────────────────

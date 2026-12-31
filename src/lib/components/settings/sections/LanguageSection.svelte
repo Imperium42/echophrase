@@ -92,6 +92,23 @@ SPDX-License-Identifier: MPL-2.0
     return t('languageSettings.spokenNoteSeveral');
   });
 
+  /**
+   * Two or more languages on a model that is weak at a switch inside one sentence. No note
+   * when the model's languages are unknown, or when every model handles it.
+   */
+  const weakAtMixing = $derived(
+    spoken.length >= 2 &&
+      model !== undefined &&
+      modelCodes !== null &&
+      !model.supportsMixedLanguages
+  );
+  /** A model that does handle it and knows every chosen language, if there is one. */
+  const betterAtMixing = $derived(
+    getAvailableModels().find(
+      other => other.supportsMixedLanguages && missingLanguages(other, spoken).length === 0
+    )
+  );
+
   function addLanguage(event: Event): void {
     const select = event.currentTarget as HTMLSelectElement;
     const code = select.value;
@@ -194,6 +211,17 @@ SPDX-License-Identifier: MPL-2.0
       <button class="choose-model-btn" onclick={onChangeModel}>
         {t('languageSettings.spokenChooseModel')}
       </button>
+    </p>
+  {:else if model && weakAtMixing}
+    <p class="spoken-note" role="status">
+      {betterAtMixing
+        ? t('languageSettings.spokenNoteMixed', { model: model.name, better: betterAtMixing.name })
+        : t('languageSettings.spokenNoteMixedNoBetter', { model: model.name })}
+      {#if betterAtMixing}
+        <button class="choose-model-btn plain" onclick={onChangeModel}>
+          {t('languageSettings.spokenChooseModel')}
+        </button>
+      {/if}
     </p>
   {:else}
     <p class="spoken-note">{note}</p>
@@ -336,6 +364,17 @@ SPDX-License-Identifier: MPL-2.0
   .choose-model-btn:focus-visible {
     background: rgba(245, 158, 11, 0.25);
     outline: none;
+  }
+
+  .choose-model-btn.plain {
+    background: rgba(255, 255, 255, 0.06);
+    color: #a1a1aa;
+  }
+
+  .choose-model-btn.plain:hover,
+  .choose-model-btn.plain:focus-visible {
+    background: rgba(255, 255, 255, 0.1);
+    color: #d4d4d8;
   }
 
   .select-arrow {
