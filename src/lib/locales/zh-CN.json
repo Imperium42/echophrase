@@ -688,7 +688,8 @@
     "learnMore": "了解更多系统需求"
   },
   "languageSettings": {
-    "title": "语言 (界面)",
+    "title": "语言",
+    "uiLanguage": "界面语言",
     "beta": "测试版",
     "en": "英文",
     "zh-TW": "繁体中文",

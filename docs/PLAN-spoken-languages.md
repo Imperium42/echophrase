@@ -5,7 +5,7 @@ Separate PR from the Cohere Transcribe one; that ships first.
 
 ## 1. The idea
 
-One new setting, **Languages I speak**, becomes the single source of truth for everything
+One new setting, **Spoken Languages**, becomes the single source of truth for everything
 language-related: what the model is told, which models the picker shows first, which model
 is recommended, and a warning when the current model does not cover a language.
 
@@ -50,11 +50,14 @@ Two requests fold into it:
 ### 3.1 Settings > Language
 
 ```
-App language         [ English                v ]
-Languages I speak    [ English x ] [ 中文 x ] [ + Add ]              (?)
+LANGUAGE
+UI Language          [ English                v ]
+Spoken Languages     [ English x ] [ 中文 x ] [ + Add ]              (?)
                      Detects any language when empty.
 ```
 
+- The section is named "Language" with a "UI Language" row (done 2026-12-31); this row
+  goes directly under it. Chips were approved by the user on 2026-12-31.
 - Chips with a searchable add list, names from `Intl.DisplayNames` in the UI language plus
   the native name ("Japanese (日本語)"). No hand-written language name tables.
 - The add list shows every language any installed-or-downloadable model knows, the current
@@ -80,7 +83,7 @@ Replaces the two checkboxes ("Hide incompatible", "Eastern languages"):
 Languages [ English, 中文  v ]    Hardware [ This PC: RTX 5080, 16 GB  v ]
 ```
 
-- **Languages**: multi-check popover, pre-filled from "Languages I speak". Changing it
+- **Languages**: multi-check popover, pre-filled from "Spoken Languages". Changing it
   here is a temporary view filter and does not change the setting.
 - **Hardware**: "This PC (detected)" by default, or "Show all". On a Mac the label is the
   chip and memory.

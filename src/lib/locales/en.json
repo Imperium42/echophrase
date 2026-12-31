@@ -688,7 +688,8 @@
     "learnMore": "Learn more about system requirements"
   },
   "languageSettings": {
-    "title": "Language (UI)",
+    "title": "Language",
+    "uiLanguage": "UI Language",
     "beta": "BETA",
     "en": "English",
     "zh-TW": "Chinese (Traditional)",
