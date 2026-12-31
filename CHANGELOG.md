@@ -7,7 +7,7 @@ All notable changes to Echophrase will be documented in this file.
 ### Added
 - New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS. On Windows it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU.
 - Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
-
+- History shows a small tag when a text rule changed your transcript, such as number words turned into digits. Hover it for the setting's name, click it to open that setting.
 - If the app closed unexpectedly while loading a model (a bad custom model, for example), it no longer loads that model again by itself. It asks first: Try Again or Choose Another Model.
 
 ### Improved
@@ -20,6 +20,7 @@ All notable changes to Echophrase will be documented in this file.
 - Qwen3-ASR no longer adds a stray "Current." or "None" for a silent part of a long recording or file.
 - Japanese transcripts no longer have their kanji changed by the Chinese script setting.
 - Dropdown lists in Settings are readable again: light text on dark, not on white.
+- Removing a filler word at the start of a sentence no longer leaves its comma behind (", we should go").
 
 ### Developers
 - New settings are searchable by name with no extra work: search reads the section's own locale texts, and a test fails for a setting it cannot find.

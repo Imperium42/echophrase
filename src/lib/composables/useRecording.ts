@@ -12,14 +12,7 @@ import {
 import { useOutputHandler, type OutputMode } from '#lib/composables/useOutputHandler.ts';
 import { tauriSettings, type TauriSettings } from '#lib/composables/useTauriSettings.ts';
 import { defaultSettings } from '#lib/types/settings.ts';
-import {
-  applyFillerWordSetting,
-  convertNumberWordsToDigits,
-  convertSpokenPunctuation,
-  fixBrandName,
-  appendTrailingSpace,
-  useTranscriptFormatter,
-} from '#lib/composables/useTranscriptFormatter.ts';
+import { applyTextRules, useTranscriptFormatter } from '#lib/composables/useTranscriptFormatter.ts';
 import { platformCache } from '#lib/stores/platformCache.ts';
 import { translate } from '#lib/locales/index.ts';
 import { promiseWithTimeout, TimeoutError } from '#lib/utils/promiseWithTimeout.ts';
@@ -651,38 +644,14 @@ export function useRecording(
       try {
         const settings = get(tauriSettings);
 
-        // Apply filler word removal if enabled (default: true)
-        let cleanedText = applyFillerWordSetting(transcribedText, settings);
-        if (cleanedText !== transcribedText) {
-          console.log('🧹 Filler words removed from output');
-        }
-
-        // Always spell the app's name right ("Echo phrase" -> "Echophrase")
-        cleanedText = fixBrandName(cleanedText);
-
-        // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true).
-        // Runs before the trailing-space step so a converted "?" ends the sentence.
-        if (settings?.convert_spoken_punctuation !== false) {
-          cleanedText = convertSpokenPunctuation(cleanedText);
-        }
-
-        // Apply number-to-digit conversion if enabled
-        if (settings?.use_numeric_digits === true) {
-          const beforeConversion = cleanedText;
-          cleanedText = convertNumberWordsToDigits(cleanedText);
-          if (cleanedText !== beforeConversion) {
-            console.log('🔢 Number words converted to digits');
-          }
-        }
-
-        // Trailing space so the next dictation flows naturally (separate
-        // settings for mid-sentence pauses and complete sentences).
-        // Files are one-off results, not part of a flowing dictation.
-        if (source === 'mic') {
-          cleanedText = appendTrailingSpace(cleanedText, {
-            incomplete: settings?.append_space_incomplete !== false,
-            complete: settings?.append_space_complete !== false,
-          });
+        // Filler words, spoken punctuation, digits, trailing space
+        const { text: cleanedText, applied: appliedRules } = applyTextRules(
+          transcribedText,
+          settings,
+          { trailingSpace: source === 'mic' }
+        );
+        if (appliedRules.length > 0) {
+          console.log(`🧹 Text rules applied: ${appliedRules.join(', ')}`);
         }
 
         // Update transcriptionResult with cleaned text
@@ -726,6 +695,7 @@ export function useRecording(
           transformed: originalTextBeforeTransform ? transcribedText : null,
           output: formattedOutput,
           actions: succeededActions,
+          rules: appliedRules,
           speed: lastRunSpeed,
           at: Date.now(),
           fileName: source === 'file' ? (get(transcribedFileName) ?? undefined) : undefined,
@@ -1253,26 +1223,9 @@ export function useRecording(
     try {
       const settings = get(tauriSettings);
 
-      // Apply filler word removal
-      let cleanedText = applyFillerWordSetting(text, settings);
-
-      // Always spell the app's name right ("Echo phrase" -> "Echophrase")
-      cleanedText = fixBrandName(cleanedText);
-
-      // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true)
-      if (settings?.convert_spoken_punctuation !== false) {
-        cleanedText = convertSpokenPunctuation(cleanedText);
-      }
-
-      // Apply number-to-digit conversion if enabled
-      if (settings?.use_numeric_digits === true) {
-        cleanedText = convertNumberWordsToDigits(cleanedText);
-      }
-
-      // Trailing space for incomplete text and/or complete sentences
-      cleanedText = appendTrailingSpace(cleanedText, {
-        incomplete: settings?.append_space_incomplete !== false,
-        complete: settings?.append_space_complete !== false,
+      // Filler words, spoken punctuation, digits, trailing space
+      const { text: cleanedText, applied: appliedRules } = applyTextRules(text, settings, {
+        trailingSpace: true,
       });
 
       // Format output
@@ -1310,6 +1263,7 @@ export function useRecording(
         transformed: null,
         output: formattedOutput,
         actions,
+        rules: appliedRules,
         speed: lastRunSpeed,
         at: Date.now(),
       });

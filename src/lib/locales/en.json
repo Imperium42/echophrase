@@ -709,7 +709,13 @@
     "older": "Older",
     "newer": "Newer",
     "latest": "Latest",
-    "oldest": "Oldest"
+    "oldest": "Oldest",
+    "ruleTooltip": "{setting} changed this text. Click to open the setting.",
+    "rules": {
+      "fillerWords": "-um",
+      "spokenPunctuation": "word→?!",
+      "numericDigits": "Abc→123"
+    }
   },
   "onboarding": {
     "welcome": "Welcome to Echophrase",

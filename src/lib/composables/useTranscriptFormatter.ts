@@ -52,6 +52,12 @@ function removeFillerWords(text: string): string {
     .replace(/\s{2,}/g, ' ') // Multiple spaces to single
     .replace(/\s+([.,!?])/g, '$1') // Remove space before punctuation
     .replace(/,\s*,/g, ',') // Remove double commas
+    // A filler that opened a sentence leaves its comma behind ("Um, we" -> ", we")
+    .replace(/^\s*,\s*(\S)/, (_, next: string) => next.toUpperCase())
+    .replace(
+      /([.!?])\s*,\s*(\S)/g,
+      (_, end: string, next: string) => `${end} ${next.toUpperCase()}`
+    )
     .trim();
 
   return cleaned;
@@ -205,6 +211,81 @@ export function convertNumberWordsToDigits(text: string): string {
  * Utility composable for transcript formatting
  * Handles different output formats including text and JSON
  */
+/**
+ * A text rule with its own setting that can change a transcript after the
+ * model is done. Plain rules only: a model's own clean mode is not one.
+ */
+export type TextRuleId = 'fillerWords' | 'spokenPunctuation' | 'numericDigits';
+
+/** The setting behind each rule: its name's locale key (also what Settings search finds it by). */
+export const TEXT_RULE_SETTING_KEYS: Record<TextRuleId, string> = {
+  fillerWords: 'recordingSettings.removeFillerWords',
+  spokenPunctuation: 'recordingSettings.convertSpokenPunctuation',
+  numericDigits: 'recordingSettings.normalizeNumbers',
+};
+
+export interface TextRuleSettings {
+  remove_filler_words?: boolean;
+  model?: string;
+  convert_spoken_punctuation?: boolean;
+  use_numeric_digits?: boolean;
+  append_space_incomplete?: boolean;
+  append_space_complete?: boolean;
+}
+
+export interface TextRulesResult {
+  text: string;
+  /** The rules that changed this text, in the order they ran. */
+  applied: TextRuleId[];
+}
+
+/**
+ * Run every text rule the settings ask for, in the one order all outputs use.
+ *
+ * `trailingSpace` is off for files: they are one-off results, not part of a
+ * flowing dictation.
+ */
+export function applyTextRules(
+  text: string,
+  settings: TextRuleSettings | null,
+  { trailingSpace }: { trailingSpace: boolean }
+): TextRulesResult {
+  const applied: TextRuleId[] = [];
+
+  // The filler rule also tidies spaces, so "did the text change" would over-report.
+  const hasFiller = FILLER_PATTERNS.some(pattern => text.search(pattern) >= 0);
+  let cleaned = applyFillerWordSetting(text, settings);
+  if (hasFiller && cleaned !== text) applied.push('fillerWords');
+
+  // Always spell the app's name right ("Echo phrase" -> "Echophrase")
+  cleaned = fixBrandName(cleaned);
+
+  // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true).
+  // Runs before the trailing-space step so a converted "?" ends the sentence.
+  if (settings?.convert_spoken_punctuation !== false) {
+    const converted = convertSpokenPunctuation(cleaned);
+    if (converted !== cleaned) applied.push('spokenPunctuation');
+    cleaned = converted;
+  }
+
+  if (settings?.use_numeric_digits === true) {
+    const converted = convertNumberWordsToDigits(cleaned);
+    if (converted !== cleaned) applied.push('numericDigits');
+    cleaned = converted;
+  }
+
+  // Trailing space so the next dictation flows naturally (separate settings
+  // for mid-sentence pauses and complete sentences).
+  if (trailingSpace) {
+    cleaned = appendTrailingSpace(cleaned, {
+      incomplete: settings?.append_space_incomplete !== false,
+      complete: settings?.append_space_complete !== false,
+    });
+  }
+
+  return { text: cleaned, applied };
+}
+
 export function useTranscriptFormatter() {
   /**
    * Apply template variables to JSON template

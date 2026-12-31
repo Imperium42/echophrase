@@ -709,7 +709,13 @@
     "older": "較舊",
     "newer": "較新",
     "latest": "最新",
-    "oldest": "最舊"
+    "oldest": "最舊",
+    "ruleTooltip": "「{setting}」修改了這段文字。點擊開啟此設定。",
+    "rules": {
+      "fillerWords": "-um",
+      "spokenPunctuation": "word→?!",
+      "numericDigits": "Abc→123"
+    }
   },
   "onboarding": {
     "welcome": "歡迎使用 Echophrase",

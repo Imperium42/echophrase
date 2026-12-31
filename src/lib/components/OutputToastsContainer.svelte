@@ -27,6 +27,8 @@ SPDX-License-Identifier: MPL-2.0
   import { splitExtension } from '#lib/stores/transcribedFile.ts';
   import { demoChipsPinned } from '#lib/stores/demo.ts';
   import { rightProjection } from '#lib/stores/rightProjection.ts';
+  import { pageStore } from '#lib/stores/pageStore.ts';
+  import { TEXT_RULE_SETTING_KEYS } from '#lib/composables/useTranscriptFormatter.ts';
   import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
   import { t } from '#lib/locales/index.ts';
   import { Icon, type IconName } from '#lib/icons/index.ts';
@@ -495,6 +497,23 @@ SPDX-License-Identifier: MPL-2.0
             {/if}
           </div>
         {/if}
+        {#if run?.rules?.length}
+          <!-- Text rules (not AI) that changed this transcript. Each opens its setting. -->
+          <div class="flex items-center gap-1.5">
+            {#each run.rules as rule (rule)}
+              {@const settingName = t(TEXT_RULE_SETTING_KEYS[rule])}
+              <button
+                type="button"
+                class="rule-tag"
+                onclick={() => pageStore.openSettingsWithSearch(settingName)}
+                aria-label={t('lastRun.ruleTooltip', { setting: settingName })}
+              >
+                {t(`lastRun.rules.${rule}`)}
+                <span class="rule-tip">{t('lastRun.ruleTooltip', { setting: settingName })}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
         {#each chips as chip (chip.key)}
           {@const justCopied = copiedChipKey === chip.key}
           <button
@@ -703,6 +722,48 @@ SPDX-License-Identifier: MPL-2.0
   .pager-btn:disabled {
     opacity: 0.3;
     cursor: default;
+  }
+
+  /* A text rule that changed the shown run: a small tag that opens its setting. */
+  .rule-tag {
+    position: relative;
+    padding: 0.125rem 0.375rem;
+    border: 1px solid rgb(180 83 9 / 0.25); /* amber-700/25, like the chips */
+    border-radius: 0.375rem;
+    background-color: rgb(69 26 3 / 0.3); /* amber-950/30 */
+    font-size: 0.6875rem;
+    color: rgb(251 191 36 / 0.7);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 75ms;
+  }
+
+  .rule-tag:hover,
+  .rule-tag:focus-visible {
+    background-color: rgb(120 53 15 / 0.3); /* amber-900/30, matches chip hover */
+    color: rgb(253 230 138 / 0.9);
+  }
+
+  .rule-tip {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 6px);
+    padding: 0.25rem 0.5rem;
+    border: 1px solid rgb(63 63 70 / 0.6);
+    border-radius: 0.375rem;
+    background-color: rgb(24 24 27 / 0.95);
+    font-size: 0.6875rem;
+    color: rgb(228 228 231);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms;
+    z-index: 10;
+  }
+
+  .rule-tag:hover .rule-tip,
+  .rule-tag:focus-visible .rule-tip {
+    opacity: 1;
   }
 
   /* Speed of the shown run, left of the pager (dim, like the captions). */

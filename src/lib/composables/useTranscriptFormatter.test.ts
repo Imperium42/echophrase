@@ -7,9 +7,15 @@ import {
   appendTrailingSpace,
   appendTrailingSpaceIfIncomplete,
   applyFillerWordSetting,
+  applyTextRules,
+  TEXT_RULE_SETTING_KEYS,
   convertSpokenPunctuation,
   fixBrandName,
 } from './useTranscriptFormatter';
+import { matchesSettingsSection } from '#lib/utils/settingsSearch.ts';
+import en from '#lib/locales/en.json';
+import zhTW from '#lib/locales/zh-TW.json';
+import zhCN from '#lib/locales/zh-CN.json';
 
 describe('applyFillerWordSetting', () => {
   const parakeet = 'parakeet-tdt-0.6b-v3';
@@ -29,6 +35,20 @@ describe('applyFillerWordSetting', () => {
     expect(applyFillerWordSetting(german, { model: cohere, remove_filler_words: true })).toBe(
       german
     );
+  });
+});
+
+describe('filler at the start of a sentence', () => {
+  const clean = (text: string) => applyFillerWordSetting(text, null);
+
+  it('takes the comma with it and keeps the sentence capitalized', () => {
+    expect(clean('Um, we should go.')).toBe('We should go.');
+    expect(clean('It works. Uh, we should go.')).toBe('It works. We should go.');
+    expect(clean('Really? Um, okay.')).toBe('Really? Okay.');
+  });
+
+  it('leaves a filler in the middle of a sentence as before', () => {
+    expect(clean('We should, um, go.')).toBe('We should, go.');
   });
 });
 
@@ -146,5 +166,59 @@ describe('fixBrandName', () => {
     expect(fixBrandName('echo phrases')).toBe('echo phrases');
     expect(fixBrandName('echo phrasebook')).toBe('echo phrasebook');
     expect(fixBrandName('the echo of a phrase')).toBe('the echo of a phrase');
+  });
+});
+
+describe('applyTextRules', () => {
+  const allOn = { use_numeric_digits: true };
+  const run = (text: string, settings: Parameters<typeof applyTextRules>[1] = allOn) =>
+    applyTextRules(text, settings, { trailingSpace: false });
+
+  it('reports each rule that changed the text, in the order they ran', () => {
+    const result = run('Um, I have twelve cats question mark');
+    expect(result.text).toBe('I have 12 cats?');
+    expect(result.applied).toEqual(['fillerWords', 'spokenPunctuation', 'numericDigits']);
+  });
+
+  it('reports nothing when no rule changed the text', () => {
+    expect(run('I have cats.')).toEqual({ text: 'I have cats.', applied: [] });
+  });
+
+  it('does not report the filler rule for spaces it only tidied', () => {
+    expect(run('Hello  there .').applied).toEqual([]);
+  });
+
+  it('does not report a rule that is turned off', () => {
+    const off = {
+      remove_filler_words: false,
+      convert_spoken_punctuation: false,
+      use_numeric_digits: false,
+    };
+    const text = 'Um, twelve cats question mark';
+    expect(run(text, off)).toEqual({ text, applied: [] });
+  });
+
+  it('does not report the filler rule for a model that cleans by itself', () => {
+    const result = run('Um, twelve cats', { ...allOn, model: 'cohere-transcribe-2-nano' });
+    expect(result.applied).toEqual(['numericDigits']);
+  });
+
+  it('adds the trailing space only when asked', () => {
+    const spaced = applyTextRules('Hello.', null, { trailingSpace: true });
+    expect(spaced.text).toBe('Hello. ');
+    expect(spaced.applied).toEqual([]);
+  });
+
+  it("finds each rule's setting when Settings is searched for its name", () => {
+    for (const locale of [en, zhTW, zhCN]) {
+      for (const key of Object.values(TEXT_RULE_SETTING_KEYS)) {
+        const [block, name] = key.split('.');
+        const settingName = (locale as unknown as Record<string, Record<string, string>>)[block][
+          name
+        ];
+        expect(settingName, key).toBeTruthy();
+        expect(matchesSettingsSection(settingName, 'recording', ''), settingName).toBe(true);
+      }
+    }
   });
 });
