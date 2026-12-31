@@ -140,10 +140,17 @@ pub async fn transcribe_source(
 
     // Optional Simplified <-> Traditional Chinese conversion, applied right
     // after ASR and before any grammar transform (which is English-only).
+    // "ja" also when Japanese is one of several spoken languages without
+    // Chinese: the language setting is "auto" then, but Han characters are kanji.
+    let spoken_language = if settings.speaks_japanese_not_chinese() {
+        "ja"
+    } else {
+        &settings.language
+    };
     Ok(crate::transform::convert_chinese_script(
         text,
         &settings.chinese_script,
-        &settings.language,
+        spoken_language,
     ))
 }
 

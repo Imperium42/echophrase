@@ -15,6 +15,7 @@
 import type { ModelDefinition, ModelCategory } from '#lib/types/models.ts';
 import type { GpuInfo } from '#lib/utils/GpuUtil.ts';
 import { isMac } from '#lib/utils/platform.ts';
+import { bareLanguageCode } from '#lib/utils/languageNames.ts';
 
 /**
  * Parse the `minVram` string on a `ModelDefinition` (e.g. `"4GB"`, `"512MB"`)
@@ -78,4 +79,19 @@ export function getGpuTooltip(
   if (category !== 'transformation') return t('models.gpuRecPotatoVoice');
   if (gpuRec === 'Newer Potato') return t('models.gpuRecPotatoTransformNewer');
   return t('models.gpuRecPotatoTransformOlder');
+}
+
+/**
+ * The chosen languages this model does not transcribe. Empty when it covers them all,
+ * and when its languages are not known (a custom model): no claim either way.
+ */
+export function missingLanguages(model: ModelDefinition, codes: string[]): string[] {
+  const known = model.languageCodes;
+  if (!known) return [];
+  return codes.filter(code => !known.includes(bareLanguageCode(code)));
+}
+
+/** Whether the model transcribes every one of the chosen languages. */
+export function coversLanguages(model: ModelDefinition, codes: string[]): boolean {
+  return missingLanguages(model, codes).length === 0;
 }

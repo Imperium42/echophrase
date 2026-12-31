@@ -220,7 +220,7 @@ async fn e2e_reference_transcripts() {
             let Some(source) = sample.source() else {
                 return;
             };
-            set(|s| s.language = sample.language.clone());
+            set(|s| s.set_spoken_languages(vec![sample.language.clone()]));
             let text = transcribe(&source).await;
             let error = error_rate(sample.verbatim(), &text);
             exact += usize::from(text == sample.verbatim());
@@ -387,7 +387,7 @@ async fn digital_silence_adds_no_text() {
     for provider in providers() {
         use_provider(provider);
         for language in ["en", "auto"] {
-            set(|s| s.language = language.to_string());
+            set(|s| s.set_spoken_languages(vec![language.to_string()]));
             let single = normalized(&transcribe(&speech).await).len();
             for (name, audio, clips) in &cases {
                 let source = AudioSource::from_samples_16k(audio.clone());
@@ -507,7 +507,7 @@ async fn chinese_script_setting_applies() {
     for language in ["zh", "zh-TW", "auto"] {
         for script in ["traditional", "simplified"] {
             set(|s| {
-                s.language = language.to_string();
+                s.set_spoken_languages(vec![language.to_string()]);
                 s.chinese_script = script.to_string();
             });
             let text = transcribe_in_app(&source).await;

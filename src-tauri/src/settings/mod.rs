@@ -305,6 +305,8 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub language: Option<String>,
     #[serde(default)]
+    pub spoken_languages: Option<Vec<String>>,
+    #[serde(default)]
     pub theme: Option<String>,
     #[serde(default)]
     pub output_format: Option<String>,
@@ -444,10 +446,18 @@ impl SettingsPatch {
             };
         }
 
+        // `spoken_languages` is the setting; `language` is kept in step with it
+        // (see `AppSettings::set_spoken_languages`). A patch with only the old
+        // key, eg an imported settings file, still works.
+        match (self.spoken_languages, self.language) {
+            (Some(list), _) => s.set_spoken_languages(list),
+            (None, Some(language)) => s.set_spoken_languages(languages_of(&language)),
+            (None, None) => {}
+        }
+
         // Plain fields.
         set!(
             model,
-            language,
             theme,
             output_format,
             auto_copy,
@@ -546,8 +556,17 @@ pub struct AppSettings {
     pub model: String,
     /// Transcription language hint: "auto" (model-side detection, default) or an
     /// ISO 639-1 / BCP-47 code (eg "en", "zh-TW") forced into multilingual models.
+    ///
+    /// Derived from `spoken_languages`: that code when exactly one language is
+    /// chosen, otherwise "auto". Kept in the file so everything that reads the
+    /// old key keeps working.
     #[serde(default = "default_language")]
     pub language: String,
+    /// The languages the user dictates in (Settings > Language), lowercase
+    /// codes. Empty = any language. No model can be limited to a set of
+    /// languages, so two or more still mean model-side detection.
+    #[serde(default)]
+    pub spoken_languages: Vec<String>,
     pub theme: String,
     pub output_format: String,
     pub hotkey: String,
@@ -715,6 +734,19 @@ fn default_language() -> String {
     "auto".to_string()
 }
 
+/// Most languages a user can choose. Far more than anyone dictates in.
+const MAX_SPOKEN_LANGUAGES: usize = 8;
+
+/// The spoken-languages list an old single `language` value stands for.
+fn languages_of(language: &str) -> Vec<String> {
+    let language = language.trim();
+    if language.is_empty() || language.eq_ignore_ascii_case("auto") {
+        Vec::new()
+    } else {
+        vec![language.to_string()]
+    }
+}
+
 fn default_chinese_script() -> String {
     "traditional".to_string()
 }
@@ -724,6 +756,7 @@ impl Default for AppSettings {
         Self {
             model: DEFAULT_MODEL_ID.to_string(),
             language: default_language(),
+            spoken_languages: Vec::new(),
             theme: "dark".to_string(),
             output_format: "text".to_string(),
             // macOS defaults to the dedicated Dictation (mic) key, remapped to
@@ -829,6 +862,44 @@ impl AppSettings {
         Ok(settings)
     }
 
+    /// Set the spoken languages (trimmed, lowercased, without repeats, capped)
+    /// and bring `language` in step: the one language, or "auto".
+    pub fn set_spoken_languages(&mut self, languages: Vec<String>) {
+        let mut list: Vec<String> = Vec::new();
+        for language in languages {
+            let code = language.trim().to_lowercase();
+            if !code.is_empty() && code != "auto" && !list.contains(&code) {
+                list.push(code);
+            }
+        }
+        list.truncate(MAX_SPOKEN_LANGUAGES);
+        self.language = match list.as_slice() {
+            [only] => only.clone(),
+            _ => default_language(),
+        };
+        self.spoken_languages = list;
+    }
+
+    /// Make `spoken_languages` and `language` agree when both arrive from
+    /// outside (a settings file, a whole-object save): the list is the setting,
+    /// and an empty list is filled from `language`.
+    fn reconcile_languages(&mut self) {
+        let list = if self.spoken_languages.is_empty() {
+            languages_of(&self.language)
+        } else {
+            std::mem::take(&mut self.spoken_languages)
+        };
+        self.set_spoken_languages(list);
+    }
+
+    /// True when Japanese is a spoken language and Chinese is not, so Han
+    /// characters in a transcript are kanji and must not be script-converted.
+    pub fn speaks_japanese_not_chinese(&self) -> bool {
+        let bare = |code: &String| code.split(['-', '_']).next().unwrap_or("").to_string();
+        let codes: Vec<String> = self.spoken_languages.iter().map(bare).collect();
+        codes.iter().any(|code| code == "ja") && !codes.iter().any(|code| code == "zh")
+    }
+
     /// Bring a file from an older version up to date. Returns whether anything
     /// changed and must be saved.
     fn migrate(&mut self) -> bool {
@@ -843,6 +914,13 @@ impl AppSettings {
                 self.language = default_language();
             }
             self.english_default_migrated = true;
+            migrated = true;
+        }
+        // Files from before `spoken_languages`: a picked language becomes a
+        // one-entry list. Also repairs a hand-edited file where the two disagree.
+        let before = (self.spoken_languages.clone(), self.language.clone());
+        self.reconcile_languages();
+        if before != (self.spoken_languages.clone(), self.language.clone()) {
             migrated = true;
         }
         // "as_is" was removed as an option; fold it into the Traditional default.
@@ -983,6 +1061,7 @@ pub async fn save_settings(settings: AppSettings) -> crate::error::CmdResult<()>
     // The frontend's own defaults lack this field. Without this, an English
     // saved after a reset would be migrated away on the next start.
     settings.english_default_migrated = true;
+    settings.reconcile_languages();
     if settings.ui_scale_mode != "manual" {
         settings.ui_scale_mode = "auto".to_string();
     }
@@ -1096,8 +1175,105 @@ mod tests {
     /// The user picks English in Settings.
     fn pick_english(file: &Path) {
         let mut settings = start_app(file);
-        settings.language = "en".to_string();
+        settings.set_spoken_languages(vec!["en".to_string()]);
         settings.write_to(file).expect("save settings");
+    }
+
+    fn patch(settings: &mut AppSettings, json: &str) {
+        let patch: SettingsPatch = serde_json::from_str(json).unwrap();
+        patch.apply_to(settings);
+    }
+
+    #[test]
+    fn an_old_file_with_one_language_becomes_a_one_entry_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: zh\nenglish_default_migrated: true\n").unwrap();
+        let loaded = start_app(&file);
+        assert_eq!(loaded.spoken_languages, ["zh"]);
+        assert_eq!(loaded.language, "zh");
+        // Saved, so the next start reads the same thing.
+        let saved = fs::read_to_string(&file).unwrap();
+        assert!(saved.contains("spoken_languages"), "{saved}");
+        assert_eq!(start_app(&file).spoken_languages, ["zh"]);
+    }
+
+    #[test]
+    fn an_old_file_on_auto_has_no_spoken_languages() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: auto\n").unwrap();
+        let loaded = start_app(&file);
+        assert!(loaded.spoken_languages.is_empty());
+        assert_eq!(loaded.language, "auto");
+    }
+
+    #[test]
+    fn the_list_wins_when_a_file_has_both_and_they_disagree() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: de\nspoken_languages: [en, zh]\n").unwrap();
+        let loaded = start_app(&file);
+        assert_eq!(loaded.spoken_languages, ["en", "zh"]);
+        assert_eq!(loaded.language, "auto");
+    }
+
+    #[test]
+    fn language_follows_the_number_of_spoken_languages() {
+        let mut settings = AppSettings::default();
+        patch(&mut settings, r#"{"spoken_languages":["en","zh"]}"#);
+        assert_eq!(settings.language, "auto", "two languages");
+        patch(&mut settings, r#"{"spoken_languages":["ja"]}"#);
+        assert_eq!(settings.language, "ja", "one language");
+        patch(&mut settings, r#"{"spoken_languages":[]}"#);
+        assert_eq!(settings.language, "auto", "none");
+        assert!(settings.spoken_languages.is_empty());
+    }
+
+    #[test]
+    fn a_patch_with_only_the_old_language_key_still_works() {
+        let mut settings = AppSettings::default();
+        patch(&mut settings, r#"{"language":"ko"}"#);
+        assert_eq!(settings.spoken_languages, ["ko"]);
+        assert_eq!(settings.language, "ko");
+        patch(&mut settings, r#"{"language":"auto"}"#);
+        assert!(settings.spoken_languages.is_empty());
+        assert_eq!(settings.language, "auto");
+        // With both keys, the list is the setting.
+        patch(
+            &mut settings,
+            r#"{"language":"ko","spoken_languages":["fr"]}"#,
+        );
+        assert_eq!(settings.spoken_languages, ["fr"]);
+    }
+
+    #[test]
+    fn spoken_languages_are_cleaned_up_and_capped() {
+        let mut settings = AppSettings::default();
+        let messy = [" EN ", "en", "auto", "", "zh-TW"]
+            .map(String::from)
+            .to_vec();
+        settings.set_spoken_languages(messy);
+        assert_eq!(settings.spoken_languages, ["en", "zh-tw"]);
+
+        let many = (0..20).map(|i| format!("l{i}")).collect();
+        settings.set_spoken_languages(many);
+        assert_eq!(settings.spoken_languages.len(), MAX_SPOKEN_LANGUAGES);
+    }
+
+    #[test]
+    fn japanese_without_chinese_is_told_apart() {
+        let speaks = |codes: &[&str]| {
+            let mut settings = AppSettings::default();
+            settings.set_spoken_languages(codes.iter().map(|c| c.to_string()).collect());
+            settings.speaks_japanese_not_chinese()
+        };
+        assert!(speaks(&["ja"]));
+        assert!(speaks(&["en", "ja-JP"]));
+        assert!(!speaks(&["ja", "zh"]));
+        assert!(!speaks(&["ja", "zh-TW"]));
+        assert!(!speaks(&["en"]));
+        assert!(!speaks(&[]));
     }
 
     #[test]

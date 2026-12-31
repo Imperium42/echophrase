@@ -20,9 +20,12 @@ SPDX-License-Identifier: MPL-2.0
     model: ModelDefinition;
     isSelected: boolean;
     isDownloaded: boolean;
+    /** The model the recommendation rule picks for this hardware and these languages. */
     isGpuRecommended: boolean;
     isIncompatible: boolean;
     gpuTooltip: string | null;
+    /** Why the row is not among the matches, eg "No Japanese". */
+    note?: string;
     onSelect: (modelId: string) => void;
   }
 
@@ -33,6 +36,7 @@ SPDX-License-Identifier: MPL-2.0
     isGpuRecommended,
     isIncompatible,
     gpuTooltip,
+    note = undefined,
     onSelect,
   }: Props = $props();
 </script>
@@ -46,9 +50,9 @@ SPDX-License-Identifier: MPL-2.0
   <div class="row-front flex items-center justify-between gap-3">
     <!-- Left: badges stacked above name so long names don't truncate -->
     <div class="min-w-0 flex-1">
-      {#if isGpuRecommended || model.isRecommended || model.isAlpha}
+      {#if isGpuRecommended || model.isAlpha}
         <div class="flex items-center gap-1 mb-0.5">
-          {#if isGpuRecommended || model.isRecommended}
+          {#if isGpuRecommended}
             <span class="badge-recommended">{t('model.recommended')}</span>
           {/if}
           {#if model.isAlpha}
@@ -62,6 +66,9 @@ SPDX-License-Identifier: MPL-2.0
           <span class="badge-langs" title={model.languagesFull}>{model.languages}</span>
         {/if}
       </span>
+      {#if note}
+        <span class="row-note">{note}</span>
+      {/if}
     </div>
 
     <!-- Right: GPU recommendation text + status icon -->
@@ -173,6 +180,13 @@ SPDX-License-Identifier: MPL-2.0
   .badge-langs:hover {
     background: rgba(96, 165, 250, 0.2);
     color: #93c5fd;
+  }
+
+  .row-note {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.6875rem;
+    color: #fcd34d;
   }
 
   .gpu-hint {

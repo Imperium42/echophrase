@@ -287,7 +287,9 @@ SPDX-License-Identifier: MPL-2.0
 				(model -> custom model -> transform -> gpu) -> output -> preferences ->
 				housekeeping.
 			-->
-        <div hidden={!sectionVisibility.language}><LanguageSection /></div>
+        <div hidden={!sectionVisibility.language}>
+          <LanguageSection onChangeModel={openModelDownloader} />
+        </div>
         <div hidden={!sectionVisibility.audio}><AudioInputSection /></div>
         <div hidden={!sectionVisibility.hotkeys}><HotkeysSection /></div>
         <div hidden={!sectionVisibility.recording}><RecordingSection /></div>

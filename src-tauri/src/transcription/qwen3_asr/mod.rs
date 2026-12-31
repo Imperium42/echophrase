@@ -160,15 +160,26 @@ fn get_or_load_model(model_id: &str) -> Result<Arc<Mutex<Qwen3AsrModel>>> {
 }
 
 /// Fallback hint retried once when auto-language decode collapses to an
-/// empty transcript (see the comment in `transcribe_chunked`). Derived from
-/// the user's UI locale rather than hardcoded: a zh-TW user whose zero-shot
-/// detection hiccups almost certainly spoke Chinese, not English. English
-/// remains the default when the locale gives no better signal.
-fn auto_detect_fallback_language() -> &'static str {
-    match crate::settings::AppSettings::load() {
-        Ok(s) if s.ui_locale.trim().starts_with("zh") => "Chinese",
+/// empty transcript (see the comment in `transcribe_chunked`).
+fn auto_detect_fallback_language() -> String {
+    let spoken = crate::settings::AppSettings::load()
+        .map(|settings| settings.spoken_languages)
+        .unwrap_or_default();
+    fallback_language(&spoken, sys_locale::get_locale().as_deref())
+}
+
+/// The first language the user said they speak; with none chosen, Chinese on a
+/// Chinese system, else English. The language of the app's UI plays no part: a
+/// person can read English menus and dictate Chinese.
+fn fallback_language(spoken_languages: &[String], system_locale: Option<&str>) -> String {
+    if let Some(first) = spoken_languages.first() {
+        return normalize_language(first).to_string();
+    }
+    match system_locale {
+        Some(locale) if locale.trim().to_ascii_lowercase().starts_with("zh") => "Chinese",
         _ => "English",
     }
+    .to_string()
 }
 
 /// Split audio into <= CHUNK_SECONDS chunks (cut at quiet frames) and join the per-chunk transcripts.
@@ -217,7 +228,7 @@ fn transcribe_chunked(model: &mut Qwen3AsrModel, samples: &[f32]) -> Result<Stri
                  retrying with fallback language {fallback:?}",
                 chunk.len() as f32 / SAMPLE_RATE as f32
             );
-            let retry_raw = model.transcribe(chunk, MAX_TOKENS, Some(fallback))?;
+            let retry_raw = model.transcribe(chunk, MAX_TOKENS, Some(&fallback))?;
             text = strip_language_prefix(&retry_raw).trim().to_string();
         }
 
@@ -244,9 +255,10 @@ fn language_hint_from_settings() -> Option<String> {
 /// Normalize a BCP-47 / ISO 639-1 code to the full English name the Qwen3-ASR
 /// prompt template expects. Full names and unknown codes pass through.
 fn normalize_language(code: &str) -> &str {
-    match code {
+    // Codes from the settings file are lowercase ("zh-tw"), typed ones may not be.
+    match code.to_ascii_lowercase().as_str() {
         "en" => "English",
-        "zh" | "zh-Hans" | "zh-Hant" | "zh-TW" | "zh-CN" => "Chinese",
+        "zh" | "zh-hans" | "zh-hant" | "zh-tw" | "zh-cn" => "Chinese",
         "ja" => "Japanese",
         "ko" => "Korean",
         "yue" => "Cantonese",
@@ -305,7 +317,7 @@ fn normalize_language(code: &str) -> &str {
         "eu" => "Basque",
         "af" => "Afrikaans",
         "mk" => "Macedonian",
-        other => other,
+        _ => code,
     }
 }
 
@@ -617,5 +629,30 @@ mod tests {
         assert_eq!(normalize_language("zh-TW"), "Chinese");
         assert_eq!(normalize_language("Chinese"), "Chinese");
         assert_eq!(normalize_language("xx"), "xx");
+    }
+
+    #[test]
+    fn language_codes_match_in_any_case() {
+        assert_eq!(normalize_language("zh-tw"), "Chinese");
+        assert_eq!(normalize_language("EN"), "English");
+        assert_eq!(normalize_language("mk"), "Macedonian");
+    }
+
+    #[test]
+    fn the_retry_language_is_a_spoken_one_before_the_system_one() {
+        let spoken = |codes: &[&str]| codes.iter().map(|c| c.to_string()).collect::<Vec<_>>();
+        // The first chosen language, whatever the system says.
+        assert_eq!(
+            fallback_language(&spoken(&["ja", "en"]), Some("zh-TW")),
+            "Japanese"
+        );
+        assert_eq!(
+            fallback_language(&spoken(&["zh-tw"]), Some("en-US")),
+            "Chinese"
+        );
+        // None chosen: the system language decides between Chinese and English.
+        assert_eq!(fallback_language(&[], Some("zh-Hant-TW")), "Chinese");
+        assert_eq!(fallback_language(&[], Some("de-DE")), "English");
+        assert_eq!(fallback_language(&[], None), "English");
     }
 }

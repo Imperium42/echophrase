@@ -1,5 +1,6 @@
 model: parakeet-tdt-0.6b-v3
 language: auto
+spoken_languages: []
 theme: dark
 output_format: text
 hotkey: ctrl+shift+space

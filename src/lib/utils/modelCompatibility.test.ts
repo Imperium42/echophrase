@@ -4,7 +4,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { getModelById, MODEL_REGISTRY, withPlatformSpecs } from '#lib/types/models.ts';
-import { getGpuTooltip, isModelCompatible } from './modelCompatibility';
+import {
+  coversLanguages,
+  getGpuTooltip,
+  isModelCompatible,
+  missingLanguages,
+} from './modelCompatibility';
+import { readFileSync } from 'node:fs';
 
 describe('isModelCompatible', () => {
   const onSmallGpu = (id: string) => isModelCompatible(getModelById(id)!, { vramMb: 1024 }, true);
@@ -42,5 +48,60 @@ describe('specs on a Mac', () => {
     expect(isModelCompatible(getModelById('qwen3-asr-0.6b')!, { vramMb: 1024 }, true, true)).toBe(
       true
     );
+  });
+});
+
+describe('language coverage', () => {
+  const model = (id: string) => getModelById(id)!;
+
+  it('names the chosen languages a model lacks', () => {
+    expect(missingLanguages(model('parakeet-tdt-0.6b-v3'), ['en', 'ja', 'zh'])).toEqual([
+      'ja',
+      'zh',
+    ]);
+    expect(missingLanguages(model('cohere-transcribe-2-nano'), ['en', 'ja', 'zh'])).toEqual([]);
+    expect(missingLanguages(model('cohere-transcribe-2-nano'), ['yue'])).toEqual(['yue']);
+  });
+
+  it('compares the language, not the region', () => {
+    expect(coversLanguages(model('qwen3-asr-0.6b'), ['zh-TW', 'en-US'])).toBe(true);
+  });
+
+  it('covers anything when no language is chosen', () => {
+    for (const m of MODEL_REGISTRY) expect(coversLanguages(m, []), m.id).toBe(true);
+  });
+
+  it('makes no claim about a model whose languages are not known', () => {
+    expect(model('custom').languageCodes).toBeUndefined();
+    expect(coversLanguages(model('custom'), ['ja'])).toBe(true);
+  });
+
+  // The backend picks the model from its own lists (first run, Recommended badge); the
+  // Settings warning and the picker's filter use `languageCodes`. They must say the same.
+  it('matches the lists the backend recommends from', () => {
+    const rust = readFileSync('src-tauri/src/model_detection/languages.rs', 'utf8');
+    const list = (name: string) => {
+      const body = rust.match(new RegExp(`pub const ${name}: &\\[&str\\] = &\\[([^;]*)\\];`));
+      expect(body, name).not.toBeNull();
+      return [...body![1].matchAll(/"([a-z]+)"/g)].map(match => match[1]).sort();
+    };
+    const lists: Record<string, string> = {
+      'parakeet-tdt-0.6b-v3': 'PARAKEET_TDT',
+      'parakeet-eou-120m': 'PARAKEET_EOU',
+      'qwen3-asr-0.6b': 'QWEN3_ASR',
+      'cohere-transcribe-2-nano': 'COHERE_NANO',
+    };
+    for (const [id, name] of Object.entries(lists)) {
+      expect([...model(id).languageCodes!].sort(), id).toEqual(list(name));
+    }
+    const voiceModels = MODEL_REGISTRY.filter(m => m.languageCodes).map(m => m.id);
+    expect(voiceModels.sort()).toEqual(Object.keys(lists).sort());
+  });
+
+  it('only lists languages Qwen3-ASR can be told', () => {
+    const rust = readFileSync('src-tauri/src/transcription/qwen3_asr/mod.rs', 'utf8');
+    for (const code of model('qwen3-asr-0.6b').languageCodes!) {
+      expect(rust, code).toMatch(new RegExp(`"${code}"[^\\n]*=> "`));
+    }
   });
 });

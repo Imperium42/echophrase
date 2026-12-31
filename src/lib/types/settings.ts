@@ -21,7 +21,10 @@ export type ChineseScript = 'traditional' | 'simplified';
 /** Main application settings interface - must match Rust AppSettings */
 export interface Settings {
   model: string;
+  /** Derived by the backend from `spoken_languages`: the one language, else "auto". Read-only here. */
   language: string;
+  /** Languages the user dictates in (lowercase codes). Empty = any language. */
+  spoken_languages?: string[];
   theme: 'light' | 'dark' | 'system';
   output_format: 'text' | 'json'; // TODO: 'vtt' not yet implemented
   hotkey: string;
@@ -106,6 +109,7 @@ export const DEFAULT_TRANSFORM_RULES =
 export const defaultSettings: Settings = {
   model: 'parakeet-tdt-0.6b-v3', // Default model (matches Rust DEFAULT_MODEL_ID)
   language: 'auto',
+  spoken_languages: [],
   theme: 'dark',
   output_format: 'text',
   hotkey: 'ctrl+shift+space', // lowercase hotkeys-js format (matches Rust default + DEFAULT_HOTKEY)
@@ -146,26 +150,6 @@ export const defaultSettings: Settings = {
   recording_overlay_enabled: true,
   recording_overlay_position: 'bottom-center',
 };
-
-/** Available language options for transcription */
-export const availableLanguages: OptionItem[] = [
-  { value: 'auto', label: 'Auto-detect' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'fr', label: 'French' },
-  { value: 'de', label: 'German' },
-  { value: 'it', label: 'Italian' },
-  { value: 'pt', label: 'Portuguese' },
-  { value: 'ru', label: 'Russian' },
-  { value: 'ja', label: 'Japanese' },
-  { value: 'ko', label: 'Korean' },
-  { value: 'zh', label: 'Chinese' },
-  { value: 'ar', label: 'Arabic' },
-  { value: 'nl', label: 'Dutch' },
-  { value: 'el', label: 'Greek' },
-  { value: 'pl', label: 'Polish' },
-  { value: 'vi', label: 'Vietnamese' },
-];
 
 /** Available Whisper model options */
 export const availableModels: OptionItem[] = [

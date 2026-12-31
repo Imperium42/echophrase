@@ -6,11 +6,14 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Added
 - New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS. On Windows it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU.
-- Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
-- History shows a small tag when a text rule changed your transcript, such as number words turned into digits. Hover it to see the text as it was, with the changed words marked, and click it to open that setting. Copied, Pasted and Saved now share one history chip ("Copied + Pasted"), since they hold the same text.
+- Spoken Languages in Settings > Language: pick the languages you dictate in, from every language the models know (39, up from 15). One language is always used as is; with several, the model works out the language by itself. You get a warning when the selected model does not know one of them.
+- The model list has a Languages filter, filled in from your Spoken Languages, and a Hardware filter. Models that do not match are folded away with the reason, and the Recommended badge follows the languages you picked.
+- History shows a small tag when a text rule changed your transcript, such as number words turned into digits, or when the model left out filler words itself. Hover a rule's tag to see the text as it was, with the changed words marked, and click a tag to open its setting.
 - If the app closed unexpectedly while loading a model (a bad custom model, for example), it no longer loads that model again by itself. It asks first: Try Again or Choose Another Model.
 
 ### Improved
+- Copied, Pasted and Saved share one history chip ("Copied + Pasted"), since they hold the same text.
+- Settings: the Language section now holds UI Language and Spoken Languages. The spoken language used to sit under Voice Model.
 - Settings search finds every setting by its name, so "show" lists all the Show options. It also knows more words, like "umm" for Remove Filler Words.
 - The Remove Filler Words tooltip says how the selected model does it.
 - On a Mac, the model list shows Apple chips and memory instead of NVIDIA cards and VRAM.
@@ -21,8 +24,15 @@ All notable changes to Echophrase will be documented in this file.
 - Japanese transcripts no longer have their kanji changed by the Chinese script setting.
 - Dropdown lists in Settings are readable again: light text on dark, not on white.
 - Removing a filler word at the start of a sentence no longer leaves its comma behind (", we should go").
+- New installs on a German, French, Polish or other European-language system get Parakeet when the graphics card can run it. They used to get the much slower Qwen3-ASR.
+- Remove Filler Words no longer deletes real words like German "er" and "um" when English is not one of your Spoken Languages.
+- About: the link tooltips stay inside the window.
 
 ### Developers
+- `use:tooltip` (`src/lib/actions/tooltip.ts`) and `placeTooltip` are the one way to show and place a tooltip.
+- `applyTextRules` is the one place the text rules run, and it reports which ones changed the text.
+- `languageCodes` on a model in `models.ts` lists its languages. The backend's lists are in `model_detection/languages.rs`; a test keeps the two the same.
+- The first-run model pick and the picker's Recommended badge use one rule (`select_optimal_model`), by languages and hardware.
 - New settings are searchable by name with no extra work: search reads the section's own locale texts, and a test fails for a setting it cannot find.
 - `mac` on a model in `models.ts` overrides its specs on Apple Silicon.
 - A model in the registry can pin the Hugging Face revision it downloads from.

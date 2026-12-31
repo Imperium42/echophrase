@@ -104,6 +104,10 @@ export interface ModelDefinition {
   /** Full supported-language list for the multi-language badge tooltip.
    *  Presence of this field renders the badge next to the model name. */
   languagesFull?: string;
+  /** The languages the model transcribes, as lowercase codes (ISO 639-1, or 639-3 where
+   *  there is no two-letter code: `yue`, `fil`). Absent = not known (custom models).
+   *  Must match the lists in Rust `model_detection/languages.rs` (a test compares them). */
+  languageCodes?: string[];
   /** NEW badge - recently added */
   isNew?: boolean;
   /** RECOMMENDED badge - best default choice */
@@ -116,8 +120,6 @@ export interface ModelDefinition {
   isDownloaded?: boolean;
   /** Ships in the app bundle - never deletable, always present. Mirrors Rust `ModelRegistryEntry::bundled`. */
   bundled?: boolean;
-  /** Model supports Eastern languages (Chinese, Japanese, Korean, etc). False/undefined = European/English only. */
-  supportsEasternLanguages?: boolean;
   /** Model consumes the `language` setting as a transcription hint (auto vs forced language). */
   supportsLanguageHint?: boolean;
   /** Model leaves out filler words and repeats itself, driven by the "Remove Filler Words"
@@ -228,10 +230,14 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     repoId: 'istupakov/parakeet-tdt-0.6b-v3-onnx',
     parameters: '600M',
     languages: '25 EU Languages',
+    // prettier-ignore
+    languageCodes: [
+      'bg', 'hr', 'cs', 'da', 'nl', 'en', 'et', 'fi', 'fr', 'de', 'el', 'hu', 'it',
+      'lv', 'lt', 'mt', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'es', 'sv', 'uk',
+    ],
     languagesFull:
       'Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian',
     isRecommended: true,
-    supportsEasternLanguages: false,
   },
   {
     id: 'parakeet-eou-120m',
@@ -251,7 +257,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     repoId: 'altunenes/parakeet-rs',
     parameters: '120M',
     languages: 'English',
-    supportsEasternLanguages: false,
+    languageCodes: ['en'],
   },
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -277,9 +283,14 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     repoId: 'andrewleech/qwen3-asr-0.6b-onnx',
     parameters: '0.6B',
     languages: '52 EU/APAC Languages',
+    // The 30 languages it is trained to name. The 22 Chinese dialects count as `zh`.
+    // prettier-ignore
+    languageCodes: [
+      'zh', 'yue', 'en', 'ar', 'de', 'fr', 'es', 'pt', 'id', 'it', 'ko', 'ru', 'th', 'vi', 'ja',
+      'tr', 'hi', 'ms', 'nl', 'sv', 'da', 'fi', 'pl', 'cs', 'fil', 'fa', 'el', 'hu', 'mk', 'ro',
+    ],
     languagesFull:
       'Arabic, Chinese (Mandarin + 22 dialects incl. Cantonese, Hokkien, Sichuanese), Czech, Danish, Dutch, English (multiple accents), Filipino, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Macedonian, Malay, Persian, Polish, Portuguese, Romanian, Russian, Spanish, Swedish, Thai, Turkish, Vietnamese',
-    supportsEasternLanguages: true,
     supportsLanguageHint: true,
   },
 
@@ -307,10 +318,13 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     repoId: 'istupakov/cohere-transcribe-2.0-nano-onnx',
     parameters: '450M',
     languages: '14 Languages',
+    // prettier-ignore
+    languageCodes: [
+      'ar', 'zh', 'nl', 'en', 'fr', 'de', 'el', 'it', 'ja', 'ko', 'pl', 'pt', 'es', 'vi',
+    ],
     languagesFull:
       'Arabic, Chinese (Mandarin), Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese',
     isNew: true,
-    supportsEasternLanguages: true,
     supportsLanguageHint: true,
     supportsCleanMode: true,
   },

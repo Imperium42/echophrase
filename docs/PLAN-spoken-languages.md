@@ -1,6 +1,13 @@
 # Plan: spoken languages and model filters
 
-Status: proposed 2026-12-31, not started. Delete this file when the work ships.
+Status: phases 1-3 implemented 2026-12-31 on `feat/cohere-transcribe` (not released yet).
+Phase 4 is still an open spike. Delete this file when the work ships.
+
+What differs from the text below: the picker's recommendation comes from the backend
+(`get_model_recommendation` takes the filter's languages), so there is no `recommendModel`
+in TypeScript; the rule's order is Parakeet, Parakeet Lite (English only), Nano, Qwen3-ASR,
+which keeps English on a 4-6 GB GPU on Parakeet Lite as before; chips show the name in the
+UI language with the native name in a tooltip; first run does not pre-fill the chips.
 Separate PR from the Cohere Transcribe one; that ships first.
 
 ## 1. The idea

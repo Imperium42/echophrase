@@ -10,8 +10,10 @@ import { defaultSettings, type Settings } from '#lib/types/settings.ts';
 
 export interface TauriSettings {
   model: string;
-  /** Spoken-language hint ("auto" or ISO code). Consumed by backends that support it (Qwen3-ASR, Cohere Transcribe). */
+  /** Derived by the backend from `spoken_languages`: the one language, else "auto". Change that instead. */
   language: string;
+  /** Languages the user dictates in (lowercase codes). Empty = any language. */
+  spoken_languages?: string[];
   output_format: string;
   hotkey: string;
   auto_copy: boolean; // Deprecated - replaced by output_to
@@ -257,6 +259,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 async function resetToDefaults(): Promise<void> {
   const defaultSettings: TauriSettings = {
     language: 'auto', // Detect it. Saving 'en' here would force English on everyone
+    spoken_languages: [],
     model: 'small',
     output_format: 'text',
     auto_copy: true, // Deprecated

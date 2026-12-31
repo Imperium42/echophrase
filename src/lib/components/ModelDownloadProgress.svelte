@@ -38,6 +38,8 @@ SPDX-License-Identifier: MPL-2.0
     getCustomModelDirPath,
   } from '#lib/services/customModelService.ts';
   import { t } from '#lib/locales/index.ts';
+  import { tauriSettings } from '#lib/composables/useTauriSettings.ts';
+  import { bareLanguageCode } from '#lib/utils/languageNames.ts';
   import ModelCategoryTabs from './model-download/ModelCategoryTabs.svelte';
   import DownloadingState from './model-download/DownloadingState.svelte';
   import ModelDescription from './model-download/ModelDescription.svelte';
@@ -175,10 +177,28 @@ SPDX-License-Identifier: MPL-2.0
   let errorType: 'download' | 'delete' = $state('download'); // Track what operation failed
   let partialDownloadSize = $state<number | null>(null); // Size of partial download in bytes
   let gpuInfo: GpuInfo = $state({ name: null, vramGb: null, vramMb: null, displayString: null });
-  let recommendation: ModelRecommendation | null = null;
+  let recommendation: ModelRecommendation | null = $state(null);
   let ortAvailable: boolean = true; // Whether ONNX Runtime can load (false on macOS < 13.3)
-  let hideIncompatible: boolean = $state(true); // Hide incompatible models by default
-  let easternOnly: boolean = $state(false); // Filter to Eastern-language-capable models (off by default)
+  // The picker's two view filters. Neither changes a setting.
+  // Languages: pre-filled from Settings > Language > Spoken Languages each time the dialog opens.
+  let filterLanguages: string[] = $state([]);
+  // Hardware: "This PC" (models it cannot run are folded away) or "Show all".
+  let showAllHardware: boolean = $state(false);
+  $effect(() => {
+    if (!isDownloading) return;
+    const spoken = get(tauriSettings)?.spoken_languages ?? [];
+    filterLanguages = [...new Set(spoken.map(bareLanguageCode))];
+  });
+  // The recommendation follows the language filter. The rule itself lives in Rust
+  // (`model_selector.rs`), the same one first-run detection uses.
+  $effect(() => {
+    if (!isDownloading || category !== 'transcription') return;
+    const languages = [...filterLanguages];
+    void mustInvoke<ModelRecommendation>('get_model_recommendation', { languages }).then(
+      result => (recommendation = result),
+      err => console.error('Failed to load the model recommendation:', err)
+    );
+  });
 
   // Local wrappers bind the pure utilities (in #lib/utils/modelCompatibility)
   // to the current component's reactive state, so the rest of the file (and
@@ -251,20 +271,11 @@ SPDX-License-Identifier: MPL-2.0
     })
   );
 
-  // Filtered models based on compatibility and optional Eastern language filter
-  let filteredModels = $derived.by(() => {
-    let models = hideIncompatible
-      ? availableModels.filter(m => isModelCompatible(m))
-      : availableModels;
-    if (easternOnly && category === 'transcription') {
-      models = models.filter(m => m.supportsEasternLanguages === true);
-    }
-    return models;
-  });
-
-  // Check if a model is the GPU-recommended one
-  function isRecommendedForGpu(modelId: string): boolean {
-    return recommendation?.model_id === modelId;
+  // The model the rule recommends: for voice models the backend's pick for this hardware
+  // and the filter's languages, otherwise the registry's fixed one.
+  function isRecommendedModel(modelId: string): boolean {
+    if (category === 'transcription' && recommendation) return recommendation.model_id === modelId;
+    return getModelById(modelId)?.isRecommended === true;
   }
 
   // Load downloaded status on mount
@@ -752,22 +763,22 @@ SPDX-License-Identifier: MPL-2.0
       {#if viewState === ModelDialogState.Selection}
         <ModelCategoryTabs
           {category}
-          {filteredModels}
+          models={availableModels}
           {downloadedModels}
           {selectedModel}
-          {hideIncompatible}
-          {easternOnly}
+          {filterLanguages}
+          {showAllHardware}
           hasVram={!!gpuInfo.vramMb}
           gpuDisplayString={gpuInfo.displayString}
-          onHideIncompatibleChange={v => {
-            hideIncompatible = v;
+          onFilterLanguagesChange={codes => {
+            filterLanguages = codes;
           }}
-          onEasternOnlyChange={v => {
-            easternOnly = v;
+          onShowAllHardwareChange={v => {
+            showAllHardware = v;
           }}
           onSelectModel={selectModel}
           {isModelCompatible}
-          {isRecommendedForGpu}
+          {isRecommendedModel}
           {getGpuTooltip}
         />
       {:else if viewState === ModelDialogState.Ready && tempSelectedModel === 'custom'}
