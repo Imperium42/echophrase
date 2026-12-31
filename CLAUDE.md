@@ -121,7 +121,10 @@ vad.rs                  # Voice Activity Detection
 
 model_detection/        # Auto model selection
 ├── vram_analyzer.rs    # GPU VRAM detection
-└── model_selector.rs   # Model recommendation logic
+├── languages.rs        # Which languages each model transcribes (same lists as
+│                       #   `languageCodes` in src/lib/types/models.ts; a test compares them)
+└── model_selector.rs   # One rule for first run and the picker's Recommended badge:
+                        #   the first model that knows the languages and fits the hardware
 ```
 
 ### Speech-to-Text Pipeline
@@ -202,6 +205,14 @@ This allows:
 - Loaded by `scripts/env/load.mjs` before Tauri starts (validated by `scripts/env/schema.ts`)
 
 **`src/lib/config/environment.ts`** - Frontend URL config (website/docs links only; there is no API server).
+
+### Spoken Languages
+
+`spoken_languages` (Settings > Language) is the one language setting. `language` stays in
+`settings.yaml` but is derived from it (`AppSettings::set_spoken_languages`: the one language,
+else `auto`); never write `language` directly. No model can be limited to a set of languages,
+so two or more still mean model-side detection: do not word the UI as if they narrowed it.
+The UI language plays no part in transcription. Design notes: `docs/PLAN-spoken-languages.md`.
 
 ### No tiers, no account
 
