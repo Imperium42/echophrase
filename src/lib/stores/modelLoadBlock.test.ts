@@ -52,8 +52,11 @@ describe('a model that closed the app last time', () => {
     showBlockedModelModal.set(false);
     expect(promptIfModelBlocked('some-other-model')).toBe(false);
     expect(get(showBlockedModelModal)).toBe(false);
+    expect(mustInvoke).not.toHaveBeenCalledWith('focus_main_window');
     expect(promptIfModelBlocked(SELECTED)).toBe(true);
     expect(get(showBlockedModelModal)).toBe(true);
+    // The hotkey works from the tray, where the prompt would not be seen.
+    expect(mustInvoke).toHaveBeenCalledWith('focus_main_window');
   });
 
   it('Try Again lifts the block first, then loads', async () => {

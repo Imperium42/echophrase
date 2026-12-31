@@ -17,6 +17,27 @@ pub fn quit_app() {
     crate::shutdown::force_exit(0);
 }
 
+/// Bring the main window up from the tray or behind other windows, for a
+/// question that a global hotkey raised. Does not move it, unlike
+/// `show_main_window`.
+#[tauri::command]
+pub fn focus_main_window(app: tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Call right before installing an update. On Windows the updater plugin ends
+/// the process itself, past every exit path of ours, so a model that is still
+/// loading would read as a crash on the next start.
+#[tauri::command]
+pub fn prepare_for_update_install() {
+    crate::transcription::crash_guard::clear_in_flight();
+}
+
 #[cfg(any(feature = "devtools", debug_assertions))]
 use tauri::AppHandle;
 

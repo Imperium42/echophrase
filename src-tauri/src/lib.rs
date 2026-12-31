@@ -421,6 +421,8 @@ pub fn run() {
       overlay::overlay_get_state,
       overlay::overlay_cancel,
       commands::window::quit_app,
+      commands::window::focus_main_window,
+      commands::window::prepare_for_update_install,
       commands::transcription::transcribe_audio,
       commands::transcription::get_audio_file_support,
       commands::transcription::check_whisper_model_exists,

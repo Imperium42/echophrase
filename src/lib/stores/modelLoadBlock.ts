@@ -9,6 +9,7 @@
  */
 
 import { get, writable } from 'svelte/store';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
 
 /** Start of the error Rust returns; mirrors `crash_guard::BLOCKED_ERROR`. */
 const BLOCKED_ERROR = 'MODEL_LOAD_BLOCKED';
@@ -33,10 +34,14 @@ export function clearBlockedModel(): void {
 
 /**
  * Before anything that would need `modelId`: true, and shows the prompt again,
- * when it is held back.
+ * when it is held back. Brings the window up, since the record hotkey also works
+ * while the app is in the tray.
  */
 export function promptIfModelBlocked(modelId: string): boolean {
   if (get(blockedModelId) !== modelId) return false;
   showBlockedModelModal.set(true);
+  mustInvoke('focus_main_window').catch(err =>
+    console.warn('[ModelLoadBlock] could not show the window:', err)
+  );
   return true;
 }

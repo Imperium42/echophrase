@@ -14,7 +14,7 @@
 //! *blocked* until the user picks "Try Again" ([`allow`]). Blocked models stay
 //! in the file, so ignoring the prompt and restarting is safe too.
 //!
-//! Every deliberate exit calls [`clear_in_flight`], so quitting while a model
+//! Every deliberate exit (and update install) calls [`clear_in_flight`], so quitting while a model
 //! loads does not count as a crash. A power cut or a killed process does; the
 //! prompt says "closed unexpectedly", not "crashed", for that reason.
 //!
