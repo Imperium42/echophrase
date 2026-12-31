@@ -38,6 +38,33 @@ describe('applyFillerWordSetting', () => {
   });
 });
 
+describe('the English filler rule and Spoken Languages', () => {
+  const parakeet = 'parakeet-tdt-0.6b-v3';
+  const german = 'Er kommt um acht.';
+  const withSpoken = (text: string, spoken_languages: string[]) =>
+    applyFillerWordSetting(text, { model: parakeet, spoken_languages });
+
+  it('is skipped when English is not a spoken language', () => {
+    expect(withSpoken(german, ['de'])).toBe(german);
+    expect(withSpoken('Um carro novo', ['pt', 'es'])).toBe('Um carro novo');
+  });
+
+  it('runs when English is one of them, or none is chosen', () => {
+    expect(withSpoken('So um hello', ['en'])).toBe('So hello');
+    expect(withSpoken('So um hello', ['de', 'en-US'])).toBe('So hello');
+    expect(withSpoken('So um hello', [])).toBe('So hello');
+  });
+
+  it('reports no filler rule for a skipped language', () => {
+    const result = applyTextRules(
+      german,
+      { model: parakeet, spoken_languages: ['de'] },
+      { trailingSpace: false }
+    );
+    expect(result.applied.map(rule => rule.id)).not.toContain('fillerWords');
+  });
+});
+
 describe('filler at the start of a sentence', () => {
   const clean = (text: string) => applyFillerWordSetting(text, null);
 

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { modelCleansTranscripts } from '#lib/types/models.ts';
+import { bareLanguageCode } from '#lib/utils/languageNames.ts';
 import type { TranscriptionResult } from '#lib/types/transcription.ts';
 
 /**
@@ -66,16 +67,25 @@ function removeFillerWords(text: string): string {
 /**
  * Apply the "Remove Filler Words" setting to a transcript.
  *
- * Skipped for a model that does this itself (the Rust side passes it the
- * setting): the patterns above are English-only and delete real words in other
- * languages, eg German "er" and "um".
+ * The patterns above are English and delete real words in other languages (German
+ * "er" and "um", Portuguese "um", Dutch "er"). So the rule is skipped:
+ * - for a model that leaves fillers out itself (the Rust side passes it the setting);
+ * - when the user chose Spoken Languages and English is not one of them. With none
+ *   chosen the language is not known, and the rule runs as it always did.
  */
 export function applyFillerWordSetting(
   text: string,
-  settings: { remove_filler_words?: boolean; model?: string } | null
+  settings: {
+    remove_filler_words?: boolean;
+    model?: string;
+    spoken_languages?: string[];
+  } | null
 ): string {
   if (settings?.remove_filler_words === false) return text;
-  return modelCleansTranscripts(settings?.model) ? text : removeFillerWords(text);
+  if (modelCleansTranscripts(settings?.model)) return text;
+  const spoken = settings?.spoken_languages ?? [];
+  if (spoken.length > 0 && !spoken.some(code => bareLanguageCode(code) === 'en')) return text;
+  return removeFillerWords(text);
 }
 
 /**
@@ -227,6 +237,7 @@ export const TEXT_RULE_SETTING_KEYS: Record<TextRuleId, string> = {
 export interface TextRuleSettings {
   remove_filler_words?: boolean;
   model?: string;
+  spoken_languages?: string[];
   convert_spoken_punctuation?: boolean;
   use_numeric_digits?: boolean;
   append_space_incomplete?: boolean;
