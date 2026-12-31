@@ -37,6 +37,7 @@ All notable changes to Echophrase will be documented in this file.
 - `mac` on a model in `models.ts` overrides its specs on Apple Silicon.
 - A model in the registry can pin the Hugging Face revision it downloads from.
 - `scripts/bench/cohere_transcribe.py`: reference implementation and benchmark for the Cohere Transcribe backend.
+- Vite 8.4.6 (security update).
 
 ## [v1.4.1] - 2026-12-21
 <!-- discord: command-line transcribe now works with relative file paths -->
