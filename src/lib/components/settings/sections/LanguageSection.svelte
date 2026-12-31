@@ -33,6 +33,7 @@ SPDX-License-Identifier: MPL-2.0
     sortByLanguageName,
   } from '#lib/utils/languageNames.ts';
   import { tooltip } from '#lib/actions/tooltip.ts';
+  import { Icon } from '#lib/icons/index.ts';
 
   /** Same cap as Rust `MAX_SPOKEN_LANGUAGES`. */
   const MAX_SPOKEN_LANGUAGES = 8;
@@ -208,6 +209,7 @@ SPDX-License-Identifier: MPL-2.0
   </div>
   {#if model && missing.length > 0}
     <p class="spoken-note missing" role="status">
+      <Icon name="warning" size={14} class="inline align-text-bottom text-amber-300" />
       {t('languageSettings.spokenWarningMissing', {
         model: model.name,
         languages: languageList(missing, locale.current),
@@ -218,6 +220,7 @@ SPDX-License-Identifier: MPL-2.0
     </p>
   {:else if model && weakAtMixing}
     <p class="spoken-note" role="status">
+      <Icon name="warning" size={14} class="inline align-text-bottom text-amber-300" />
       {betterAtMixing
         ? t('languageSettings.spokenNoteMixed', { model: model.name, better: betterAtMixing.name })
         : t('languageSettings.spokenNoteMixedNoBetter', { model: model.name })}
