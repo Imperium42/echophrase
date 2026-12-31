@@ -15,9 +15,9 @@
 //! # Usage
 //!
 //! ```rust,ignore
-//! use model_detection::{select_optimal_model, VramTier};
+//! use model_detection::{select_optimal_model, system_locale_group};
 //!
-//! let selection = select_optimal_model(Some(8192)); // 8GB VRAM
+//! let selection = select_optimal_model(Some(8192), true, system_locale_group()); // 8GB VRAM
 //! println!("Selected: {} ({})", selection.model_id, selection.reason);
 //! ```
 
@@ -26,7 +26,7 @@ mod vram_analyzer;
 
 #[allow(unused_imports)]
 pub use model_selector::{
-    ModelSelection, get_compatible_models, is_non_english_system_locale, model_ids,
-    select_optimal_model, system_prefers_simplified_chinese,
+    LocaleGroup, ModelSelection, get_compatible_models, model_ids, select_optimal_model,
+    system_locale_group, system_prefers_simplified_chinese,
 };
 pub use vram_analyzer::VramTier;

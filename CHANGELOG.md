@@ -5,7 +5,7 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS.
+- New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS. On Windows it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU.
 - Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
 
 - If the app closed unexpectedly while loading a model (a bad custom model, for example), it no longer loads that model again by itself. It asks first: Try Again or Choose Another Model.

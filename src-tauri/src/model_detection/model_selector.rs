@@ -19,23 +19,67 @@ pub mod model_ids {
     pub const PARAKEET_TDT: &str = "parakeet-tdt-0.6b-v3";
     pub const PARAKEET_EOU: &str = "parakeet-eou-120m";
     pub const QWEN3_ASR: &str = "qwen3-asr-0.6b";
+    pub const COHERE_NANO: &str = "cohere-transcribe-2-nano";
 }
 
-/// True when the OS locale is not English (e.g. `zh-TW`, `ja-JP`).
+/// What the OS locale says about the language the user most likely dictates in.
+/// Decides which multilingual model, if any, auto-detection prefers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocaleGroup {
+    /// English, or no locale configured: the Parakeet family covers it.
+    English,
+    /// Mandarin Chinese, Japanese, Korean, Arabic or Vietnamese: languages
+    /// Parakeet lacks and Cohere Transcribe 2 Nano covers, several times
+    /// faster than Qwen3-ASR and in about a fifth of the GPU memory
+    /// (BENCHMARKS.md, "Cohere Transcribe 2 Nano beside the other models").
+    NanoLanguage,
+    /// Any other non-English locale: Qwen3-ASR (52 languages).
+    OtherNonEnglish,
+}
+
+/// [`LocaleGroup`] of this system.
 ///
-/// Used as the auto-detection signal for recommending the multilingual
-/// Qwen3-ASR model: a non-English system very likely dictates in a language
-/// the Parakeet family (European-only / English-only) cannot transcribe.
-pub fn is_non_english_system_locale() -> bool {
-    sys_locale::get_locale()
-        .map(|locale| locale_is_non_english(&locale))
+/// Nano is only preferred on Windows, where its encoder runs on the GPU and
+/// its speed is measured. On macOS and Linux it runs on the CPU and was not
+/// measured, so those keep Qwen3-ASR.
+pub fn system_locale_group() -> LocaleGroup {
+    let group = sys_locale::get_locale()
+        .map(|locale| locale_group(&locale))
         // Unknown locale already means "assume English"; neutral locale agrees.
-        .unwrap_or(false)
+        .unwrap_or(LocaleGroup::English);
+    if group == LocaleGroup::NanoLanguage && !cfg!(target_os = "windows") {
+        return LocaleGroup::OtherNonEnglish;
+    }
+    group
+}
+
+/// Pure form of [`system_locale_group`] (without the platform rule), testable
+/// against each OS's tag shape (POSIX `ja_JP.UTF-8`, BCP-47 `zh-Hant-TW`).
+fn locale_group(locale: &str) -> LocaleGroup {
+    if !locale_is_non_english(locale) {
+        return LocaleGroup::English;
+    }
+    let locale = locale.to_ascii_lowercase();
+    let language = locale.split(['-', '_', '.']).next().unwrap_or("");
+    let nano_language = match language {
+        "ja" | "ko" | "ar" | "vi" => true,
+        // Nano knows Mandarin only. Hong Kong and Macau mostly speak
+        // Cantonese, which Qwen3-ASR covers.
+        "zh" => !["hk", "mo"].iter().any(|region| {
+            locale.contains(&format!("-{region}")) || locale.contains(&format!("_{region}"))
+        }),
+        _ => false,
+    };
+    if nano_language {
+        LocaleGroup::NanoLanguage
+    } else {
+        LocaleGroup::OtherNonEnglish
+    }
 }
 
 /// Decide whether a locale tag expresses a *detected* non-English preference.
 ///
-/// Split out from [`is_non_english_system_locale`] so the tag shapes every OS
+/// Split out from [`system_locale_group`] so the tag shapes every OS
 /// produces can be tested without a machine in that locale:
 /// - Linux/BSD: POSIX form from `LANG`/`LC_ALL` - `en_US.UTF-8`, `zh_TW.UTF-8`,
 ///   and the neutral `C` / `C.UTF-8` / `POSIX`
@@ -140,26 +184,40 @@ pub struct ModelSelection {
 /// # Arguments
 /// * `vram_mb` - Available VRAM in megabytes, None if unknown
 /// * `ort_available` - Whether ONNX Runtime can load on this system.
-/// * `non_english_locale` - OS locale is not English (see
-///   [`is_non_english_system_locale`]). With a capable GPU (4GB+), this
-///   selects the multilingual Qwen3-ASR over the Parakeet family.
+/// * `locale_group` - what the OS locale says about the spoken language (see
+///   [`system_locale_group`]). With a capable GPU (4GB+), a non-English
+///   system gets a multilingual model over the Parakeet family: Cohere
+///   Transcribe 2 Nano for the languages it covers, Qwen3-ASR for the rest.
 ///
 /// # Returns
 /// `ModelSelection` with chosen model and reasoning
 pub fn select_optimal_model(
     vram_mb: Option<u32>,
     ort_available: bool,
-    non_english_locale: bool,
+    locale_group: LocaleGroup,
 ) -> ModelSelection {
     let tier = VramTier::from_vram_mb(vram_mb);
+    let multilingual_tier = matches!(tier, VramTier::Medium | VramTier::High | VramTier::Premium);
+
+    // Chinese, Japanese, Korean, Arabic or Vietnamese system + GPU: Cohere
+    // Transcribe 2 Nano. Same 4GB+ gate as Qwen3-ASR below; Nano needs less,
+    // but no weaker machine has been measured yet.
+    if ort_available && locale_group == LocaleGroup::NanoLanguage && multilingual_tier {
+        return ModelSelection {
+            model_id: model_ids::COHERE_NANO.to_string(),
+            vram_tier: tier,
+            reason: format!(
+                "{} MB VRAM + system language covered by Cohere Transcribe 2 Nano (14 languages, faster than Qwen3-ASR)",
+                vram_mb.unwrap_or(0)
+            ),
+            vram_mb,
+        };
+    }
 
     // Non-English system + GPU with enough VRAM: prefer Qwen3-ASR (52
     // languages incl. Chinese/Japanese/Korean). The int4 build fits in ~4GB;
     // below that tier the CPU-friendly picks below stay in place.
-    if ort_available
-        && non_english_locale
-        && matches!(tier, VramTier::Medium | VramTier::High | VramTier::Premium)
-    {
+    if ort_available && locale_group != LocaleGroup::English && multilingual_tier {
         return ModelSelection {
             model_id: model_ids::QWEN3_ASR.to_string(),
             vram_tier: tier,
@@ -322,7 +380,7 @@ mod tests {
 
     #[test]
     fn test_select_no_gpu() {
-        let result = select_optimal_model(None, true, false);
+        let result = select_optimal_model(None, true, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
         assert_eq!(result.vram_tier, VramTier::None);
         assert!(result.reason.contains("No GPU"));
@@ -330,14 +388,14 @@ mod tests {
 
     #[test]
     fn test_select_insufficient_vram() {
-        let result = select_optimal_model(Some(1500), true, false);
+        let result = select_optimal_model(Some(1500), true, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
         assert_eq!(result.vram_tier, VramTier::Insufficient);
     }
 
     #[test]
     fn test_select_low_vram() {
-        let result = select_optimal_model(Some(3072), true, false);
+        let result = select_optimal_model(Some(3072), true, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
         assert_eq!(result.vram_tier, VramTier::Low);
     }
@@ -346,33 +404,33 @@ mod tests {
     fn test_select_medium_vram() {
         // 4-6GB tier: Parakeet TDT 0.6B needs 6GB minimum, falls back to
         // Parakeet Lite (the other ONNX option in ONNX_ONLY_MODE).
-        let result = select_optimal_model(Some(4096), true, false);
+        let result = select_optimal_model(Some(4096), true, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
         assert_eq!(result.vram_tier, VramTier::Medium);
     }
 
     #[test]
     fn test_select_high_vram() {
-        let result = select_optimal_model(Some(6144), true, false);
+        let result = select_optimal_model(Some(6144), true, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::PARAKEET_TDT);
         assert_eq!(result.vram_tier, VramTier::High);
     }
 
     #[test]
     fn test_select_premium_vram() {
-        let result = select_optimal_model(Some(8192), true, false);
+        let result = select_optimal_model(Some(8192), true, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::PARAKEET_TDT);
         assert_eq!(result.vram_tier, VramTier::Premium);
 
         // Also test 24GB - still Parakeet TDT, not Whisper Turbo
-        let result = select_optimal_model(Some(24576), true, false);
+        let result = select_optimal_model(Some(24576), true, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::PARAKEET_TDT);
     }
 
     #[test]
     fn test_select_premium_vram_no_ort() {
         // Without ORT: Whisper Turbo is the highest-quality fallback
-        let result = select_optimal_model(Some(8192), false, false);
+        let result = select_optimal_model(Some(8192), false, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::WHISPER_LARGE_V3_TURBO);
         assert_eq!(result.vram_tier, VramTier::Premium);
     }
@@ -395,7 +453,7 @@ mod tests {
     #[test]
     fn test_select_no_gpu_no_ort() {
         // macOS < 13.3 with no discrete GPU - should pick distil-large-v3
-        let result = select_optimal_model(None, false, false);
+        let result = select_optimal_model(None, false, LocaleGroup::English);
         assert_eq!(result.model_id, model_ids::DISTIL_LARGE_V3);
         assert!(result.reason.contains("No GPU"));
     }
@@ -512,25 +570,82 @@ mod tests {
     fn test_select_non_english_locale_with_gpu_prefers_qwen3() {
         // 4GB+ GPU + non-English system: Qwen3-ASR at every capable tier.
         for vram in [4096, 6144, 8192, 24576] {
-            let result = select_optimal_model(Some(vram), true, true);
+            let result = select_optimal_model(Some(vram), true, LocaleGroup::OtherNonEnglish);
             assert_eq!(result.model_id, model_ids::QWEN3_ASR, "vram={vram}");
             assert!(result.reason.contains("non-English"));
         }
     }
 
     #[test]
+    fn test_select_nano_language_with_gpu_prefers_nano() {
+        for vram in [4096, 6144, 8192, 24576] {
+            let result = select_optimal_model(Some(vram), true, LocaleGroup::NanoLanguage);
+            assert_eq!(result.model_id, model_ids::COHERE_NANO, "vram={vram}");
+        }
+        // Weak or no GPU, or no ORT: same picks as any other system.
+        let result = select_optimal_model(Some(3072), true, LocaleGroup::NanoLanguage);
+        assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
+        let result = select_optimal_model(None, true, LocaleGroup::NanoLanguage);
+        assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
+        let result = select_optimal_model(Some(8192), false, LocaleGroup::NanoLanguage);
+        assert_eq!(result.model_id, model_ids::WHISPER_LARGE_V3_TURBO);
+    }
+
+    #[test]
+    fn test_locale_group_across_os_tag_formats() {
+        for tag in ["en-US", "en_GB.UTF-8", "en", "C", "C.UTF-8", "POSIX"] {
+            assert_eq!(locale_group(tag), LocaleGroup::English, "{tag}");
+        }
+        for tag in [
+            "ja-JP",
+            "ja_JP.UTF-8",
+            "ko-KR",
+            "ko",
+            "ar-SA",
+            "ar_EG.UTF-8",
+            "vi-VN",
+            "zh-TW",
+            "zh-Hant-TW",
+            "zh-Hans-CN",
+            "zh_CN.UTF-8",
+            "zh-SG",
+            "zh",
+        ] {
+            assert_eq!(locale_group(tag), LocaleGroup::NanoLanguage, "{tag}");
+        }
+        // Cantonese regions, languages only Qwen3-ASR or Parakeet know, and
+        // language codes that merely start like a Nano one.
+        for tag in [
+            "zh-HK",
+            "zh-Hant-HK",
+            "zh_HK.UTF-8",
+            "zh-Hant-MO",
+            "yue-HK",
+            "de-DE",
+            "fr_FR.UTF-8",
+            "th-TH",
+            "hi-IN",
+            "ru-RU",
+            "arn-CL",
+            "kok-IN",
+        ] {
+            assert_eq!(locale_group(tag), LocaleGroup::OtherNonEnglish, "{tag}");
+        }
+    }
+
+    #[test]
     fn test_select_non_english_locale_without_gpu_keeps_default() {
         // No/weak GPU: Qwen3 is too heavy, keep the CPU-friendly pick.
-        let result = select_optimal_model(None, true, true);
+        let result = select_optimal_model(None, true, LocaleGroup::OtherNonEnglish);
         assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
-        let result = select_optimal_model(Some(3072), true, true);
+        let result = select_optimal_model(Some(3072), true, LocaleGroup::OtherNonEnglish);
         assert_eq!(result.model_id, model_ids::PARAKEET_EOU);
     }
 
     #[test]
     fn test_select_non_english_locale_without_ort_keeps_candle() {
         // ORT unavailable (macOS < 13.3): Qwen3 can't run, Candle fallback.
-        let result = select_optimal_model(Some(8192), false, true);
+        let result = select_optimal_model(Some(8192), false, LocaleGroup::OtherNonEnglish);
         assert_eq!(result.model_id, model_ids::WHISPER_LARGE_V3_TURBO);
     }
 

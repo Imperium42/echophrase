@@ -8,7 +8,7 @@
 
 use crate::commands::recording::get_system_info;
 use crate::error::ToCmdErr;
-use crate::model_detection::is_non_english_system_locale;
+use crate::model_detection::system_locale_group;
 use crate::model_detection::{ModelSelection, VramTier, select_optimal_model};
 use crate::models::is_onnx_model;
 use crate::settings::{AppSettings, DEFAULT_MODEL_ID};
@@ -100,7 +100,7 @@ pub async fn maybe_auto_detect_model() -> Result<Option<AutoDetectionResult>, St
     );
 
     // Run selection algorithm
-    let selection = select_optimal_model(vram_mb, ort_available, is_non_english_system_locale());
+    let selection = select_optimal_model(vram_mb, ort_available, system_locale_group());
 
     log::info!(
         "Model auto-detection: selected {} (tier: {:?}, reason: {})",
@@ -156,7 +156,7 @@ pub async fn force_auto_detect_model() -> Result<AutoDetectionResult, String> {
     );
 
     // Run selection algorithm
-    let selection = select_optimal_model(vram_mb, ort_available, is_non_english_system_locale());
+    let selection = select_optimal_model(vram_mb, ort_available, system_locale_group());
 
     log::info!(
         "Model auto-detection: selected {} (tier: {:?}, reason: {})",
@@ -185,7 +185,7 @@ pub async fn get_model_recommendation() -> Result<AutoDetectionResult, String> {
     let selection = select_optimal_model(
         system_info.gpu_vram_mb,
         crate::is_onnx_runtime_available(),
-        is_non_english_system_locale(),
+        system_locale_group(),
     );
 
     Ok(AutoDetectionResult {

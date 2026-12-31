@@ -291,7 +291,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
   {
     id: 'cohere-transcribe-2-nano',
     name: 'Cohere Transcribe 2 Nano',
-    description: 'Multilingual, optional "um" removal',
+    description: 'Multilingual, accurate but a bit slower, optional "um" removal',
     descriptionLink: { text: 'optional', settingsSearch: 'umm' },
     hint: "Cohere's multilingual ASR (Apache-2.0). 14 languages including Chinese, Japanese, Korean and Arabic. With Remove Filler Words on, it leaves out filler and repeated words itself. Download is up to 1.3 GB.",
     provider: 'cohere',
