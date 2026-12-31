@@ -21,6 +21,9 @@ SPDX-License-Identifier: MPL-2.0
     isOpen?: boolean;
     onConfirm: () => void;
     onCancel: () => void;
+    /** Closing without choosing (ESC, X, backdrop), when that is not the same as
+     * the cancel button. Adds the X. Default: `onCancel`, no X. */
+    onDismiss?: () => void;
     title?: string;
     message?: string;
     confirmText?: string;
@@ -38,6 +41,7 @@ SPDX-License-Identifier: MPL-2.0
     isOpen = false,
     onConfirm,
     onCancel,
+    onDismiss = undefined,
     title = 'Are you sure?',
     message = '',
     confirmText = 'Confirm',
@@ -48,7 +52,7 @@ SPDX-License-Identifier: MPL-2.0
   }: Props = $props();
 </script>
 
-<ModalWindow {isOpen} {fadeMs} onClose={onCancel} hideCloseButton>
+<ModalWindow {isOpen} {fadeMs} onClose={onDismiss ?? onCancel} hideCloseButton={!onDismiss}>
   <div class="confirm-modal">
     {#if icon}
       <div class="confirm-icon" class:danger>

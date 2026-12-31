@@ -223,7 +223,9 @@
     "new": "新",
     "speed": "速度",
     "minVram": "最低顯存",
+    "minMemory": "最低記憶體",
     "gpu": "GPU",
+    "chip": "晶片",
     "languages": "語言",
     "realtime": "即時",
     "partialDownload": "部分下載：{size}",
@@ -476,6 +478,7 @@
     "parakeetTinyHint": "NVIDIA 最小的 ASR 模型。僅限英語。專為低功耗裝置即時設計。有 GPU 用 GPU，沒有則用 CPU。",
     "customDesc": "自備 ONNX 模型",
     "gpuRecTierHint": "建議使用 {gpu} 或同級 GPU。較低階的 GPU 也可能可用，只是速度較慢",
+    "gpuRecMacHint": "任何 Apple 晶片（M1 或更新）皆可。晶片越新，速度越快",
     "gpuRecPotatoVoice": "任何 GPU（甚至 CPU）皆可執行此模型",
     "gpuRecPotatoTransformOlder": "任何 CPU 皆可即時運行",
     "gpuRecPotatoTransformNewer": "任何 GPU（以及多數現代 CPU）皆可即時運行",
@@ -633,6 +636,12 @@
     "metalUnavailable": "使用 CPU（此 macOS 版本不支援 Metal）",
     "unableToDetect": "無法偵測 GPU 設定"
   },
+  "modelLoadBlock": {
+    "title": "模型未載入",
+    "message": "Echophrase 上次在載入 {model} 時意外關閉，因此這次沒有載入。",
+    "tryAgain": "再試一次",
+    "chooseAnother": "選擇其他模型"
+  },
   "modelUpdate": {
     "title": "模型更新",
     "subtitle": "{model} - {size} MB",
@@ -784,7 +793,7 @@
     "accessibility": "無障礙, 輔助, 縮放, 字體大小, 文字大小",
     "data": "資料, 數據, 隱私, 刪除, 快取, 儲存空間, 重設, 清除",
     "debug": "除錯, 調試, 日誌, 記錄檔, 開發者, 診斷",
-    "about": "關於, 版本, 授權, 許可, 致謝, 更新, 支援, 贊助, 捐款",
+    "about": "版本說明, 關於, 版本, 授權, 許可, 致謝, 更新, 支援, 贊助, 捐款",
     "fileTranscription": "file, audio, transcribe, transcription, 檔案, 音訊, 轉錄, 拖放"
   },
   "fileTranscription": {

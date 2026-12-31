@@ -223,7 +223,9 @@
     "new": "New",
     "speed": "Speed",
     "minVram": "Min VRAM",
+    "minMemory": "Min Memory",
     "gpu": "GPU",
+    "chip": "Chip",
     "languages": "Languages",
     "realtime": "realtime",
     "partialDownload": "Partial download: {size}",
@@ -476,6 +478,7 @@
     "parakeetTinyHint": "NVIDIA's smallest ASR model. English only. Designed for real-time on low-power devices. Uses GPU if available, CPU otherwise.",
     "customDesc": "Bring your own ONNX model",
     "gpuRecTierHint": "Recommended: {gpu} or equivalent. Lower-tier GPUs may still work, just slower",
+    "gpuRecMacHint": "Any Apple Silicon chip (M1 or newer). Newer chips are faster",
     "gpuRecPotatoVoice": "Any GPU (or CPU) will support this model",
     "gpuRecPotatoTransformOlder": "Any CPU - runs instantly on any hardware",
     "gpuRecPotatoTransformNewer": "Any GPU (or modern CPU) will run this instantly",
@@ -633,6 +636,12 @@
     "metalUnavailable": "Using CPU (Metal unavailable on this macOS version)",
     "unableToDetect": "Unable to detect GPU configuration"
   },
+  "modelLoadBlock": {
+    "title": "Model Not Loaded",
+    "message": "Echophrase closed unexpectedly while loading {model} last time, so it was not loaded this time.",
+    "tryAgain": "Try Again",
+    "chooseAnother": "Choose Another Model"
+  },
   "modelUpdate": {
     "title": "Model Update",
     "subtitle": "{model} - {size} MB",
@@ -784,7 +793,7 @@
     "accessibility": "accessibility, zoom, scale, scaling, text size, a11y",
     "data": "data, privacy, delete, cache, storage, reset, clear",
     "debug": "debug, logs, developer, diagnostics, verbose",
-    "about": "about, version, license, credits, update, support, sponsor, donate",
+    "about": "release notes, about, version, license, credits, update, support, sponsor, donate",
     "fileTranscription": "file, audio, transcribe, transcription"
   },
   "fileTranscription": {

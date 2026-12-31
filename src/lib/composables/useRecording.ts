@@ -319,7 +319,12 @@ function getMaxRecordingTime(): number {
 /**
  * Recording functionality - extracted from +page.svelte
  */
-export function useRecording(getModelExists?: () => boolean, showDownloadDialog?: () => void) {
+export function useRecording(
+  getModelExists?: () => boolean,
+  showDownloadDialog?: () => void,
+  /** True (after showing its own prompt) when the selected model must not be loaded. */
+  promptIfBlocked?: () => boolean
+) {
   // Reactive state - exactly like the original variables
   const isRecording = writable(false);
   const isProcessing = writable(false);
@@ -754,6 +759,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       flashError(translate('fileTranscription.busy'));
       return;
     }
+    if (promptIfBlocked?.()) return;
     isProcessing.set(true);
     fileTranscribing = true;
     try {
@@ -1408,6 +1414,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
     } else {
       // Check microphone availability first
       // Check if model exists BEFORE starting recording
+      if (promptIfBlocked?.()) return false;
       const modelExists = getModelExists?.();
       console.log('🎙️ Toggle recording - model exists check:', modelExists);
       if (!modelExists) {

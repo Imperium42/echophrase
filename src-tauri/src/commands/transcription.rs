@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use crate::error::ToCmdErr;
+use crate::transcription::crash_guard::{self, ModelRef};
 use serde::{Deserialize, Serialize};
 use std::sync::{
     LazyLock, Mutex,
@@ -739,6 +740,12 @@ pub async fn preload_whisper_model(app_handle: AppHandle) -> Result<(), String> 
         return Ok(());
     }
 
+    let model_ref = ModelRef::from_settings(&model_id, &settings);
+    if crash_guard::is_blocked(&model_ref) {
+        log::warn!("Not loading {model_id}: the app closed unexpectedly while loading it");
+        return Err(crash_guard::BLOCKED_ERROR.to_string());
+    }
+
     let result = preload_whisper_model_inner(app_handle).await;
     if result.is_ok() {
         if let Ok(mut loaded) = LOADED_MODEL.lock() {
@@ -835,6 +842,9 @@ where
     F: FnOnce() -> anyhow::Result<()> + Send + 'static,
 {
     log_debug(format!("Preloading {} model: {}", backend, model_id));
+    let settings = crate::settings::AppSettings::load()
+        .map_err(|e| format!("Failed to load settings: {}", e))?;
+    let marker = crash_guard::begin(&ModelRef::from_settings(model_id, &settings))?;
     let started = std::time::Instant::now();
     let _ = app_handle.emit(
         "model-preload-started",
@@ -843,7 +853,11 @@ where
 
     let task_result = tokio::time::timeout(
         std::time::Duration::from_secs(PRELOAD_CEILING_SECS),
-        tokio::task::spawn_blocking(load),
+        // The marker moves into the task: after a timeout the load is still running.
+        tokio::task::spawn_blocking(move || {
+            let _marker = marker;
+            load()
+        }),
     )
     .await;
 
@@ -886,6 +900,23 @@ where
         Err(e) => log_debug(format!("{} preload failed: {}", backend, e)),
     }
     outcome
+}
+
+/// Whether `model_id` is the model a preload last put in memory.
+pub fn is_model_loaded(model_id: &str) -> bool {
+    LOADED_MODEL
+        .lock()
+        .is_ok_and(|loaded| loaded.as_deref() == Some(model_id))
+}
+
+/// "Try Again" for the selected model after the app closed while loading it.
+/// Only lifts the block; the caller then loads the model as usual.
+#[tauri::command]
+pub fn allow_blocked_model() -> Result<(), String> {
+    let settings = crate::settings::AppSettings::load()
+        .map_err(|e| format!("Failed to load settings: {}", e))?;
+    crash_guard::allow(&ModelRef::from_settings(&settings.model, &settings));
+    Ok(())
 }
 
 /// Clear the Whisper model cache (call before switching models).

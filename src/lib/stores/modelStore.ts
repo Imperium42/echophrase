@@ -11,6 +11,7 @@ import { DEFAULT_MODEL_ID, getRecommendedModel, getAvailableModels } from '../ty
 import { showModelAutoSwitchToast } from './modelAutoSwitchToast';
 import { appLog, appWarn } from '#lib/utils/appLog.ts';
 import { translate } from './locale.svelte';
+import { clearBlockedModel, isModelBlockedError, reportBlockedModel } from './modelLoadBlock';
 
 // ============================================================================
 // Preload progress stores (C5 - exposed for UI hint rendering)
@@ -422,6 +423,7 @@ function createModelStore() {
       await Promise.race([mustInvoke('preload_whisper_model'), timeoutPromise]);
       console.log('[ModelStore] Model preloaded successfully');
       update(state => ({ ...state, isPreloading: false }));
+      clearBlockedModel();
     } catch (err) {
       const isTimeout = err instanceof Error && err.message === 'PRELOAD_TIMEOUT';
       const errorMsg = isTimeout
@@ -429,7 +431,10 @@ function createModelStore() {
         : err instanceof Error
           ? err.message
           : String(err);
-      if (isTimeout) {
+      if (isModelBlockedError(errorMsg)) {
+        appWarn(`[ModelStore] not loading ${get(modelStore).selectedModel}: it crashed last time`);
+        reportBlockedModel(get(modelStore).selectedModel);
+      } else if (isTimeout) {
         console.warn(
           `[ModelStore] Preload timed out after ${PRELOAD_TIMEOUT_MS}ms - will load on first use`
         );
@@ -506,6 +511,19 @@ function createModelStore() {
 
 // Create and export the singleton store
 export const modelStore = createModelStore();
+
+/** "Try Again" on the prompt for a model that closed the app last time. */
+export async function retryBlockedModel(): Promise<void> {
+  clearBlockedModel();
+  modelStore.markPreloadQueued();
+  try {
+    await mustInvoke('allow_blocked_model');
+    await modelStore.reloadModel();
+  } catch (err) {
+    appWarn(`[ModelStore] retry of a blocked model failed: ${err}`);
+    modelStore.markPreloadAbandoned();
+  }
+}
 
 // Note: modelStore.initialize() is called explicitly by useAppInit.ts
 // Do NOT auto-init here - it races with the explicit call and doubles IPC load

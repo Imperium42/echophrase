@@ -122,6 +122,12 @@ pub fn run() {
     // Create VAD test state for audio input settings
     let vad_state = Arc::new(vad::VadTestState::new());
 
+    // Before anything can load a model: was one being loaded when the app last died?
+    match settings::AppSettings::config_dir() {
+        Ok(dir) => transcription::crash_guard::init(&dir),
+        Err(e) => eprintln!("Model crash guard is off: {e}"),
+    }
+
     // Warm the settings cache so commands get a cache hit on first call.
     let settings_cache = settings::cache::SettingsCache::init();
 
@@ -429,6 +435,7 @@ pub fn run() {
       commands::transcription::check_partial_download,
       commands::transcription::delete_partial_download,
       commands::transcription::preload_whisper_model,
+      commands::transcription::allow_blocked_model,
       commands::transcription::clear_whisper_model_cache,
       commands::transcription::unload_model,
       commands::transcription::get_audio_input_devices, // forwarder to audio_devices - see TODO in commands/mod.rs
@@ -519,6 +526,7 @@ pub fn run() {
       move |_app, event| {
         if matches!(event, tauri::RunEvent::ExitRequested { .. }) {
           exit_requested_seen = true;
+          transcription::crash_guard::clear_in_flight();
         }
         // An event loop torn down from outside the app (Windows logoff /
         // shutdown / Restart Manager) must end here, or tao panics on the

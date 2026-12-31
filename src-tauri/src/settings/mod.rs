@@ -938,6 +938,15 @@ impl AppSettings {
         settings.write_to_disk()
     }
 
+    /// The folder that holds `settings.yaml`.
+    pub fn config_dir() -> Result<PathBuf> {
+        let path = Self::config_path()?;
+        let dir = path
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("Config file has no parent folder"))?;
+        Ok(dir.to_path_buf())
+    }
+
     fn config_path() -> Result<PathBuf> {
         // Test/sandbox override so automated tests never touch the real user file.
         if let Some(dir) = std::env::var_os(CONFIG_DIR_ENV)

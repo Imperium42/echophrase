@@ -8,8 +8,12 @@ All notable changes to Echophrase will be documented in this file.
 - New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS.
 - Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
 
+- If the app closed unexpectedly while loading a model (a bad custom model, for example), it no longer loads that model again by itself. It asks first: Try Again or Choose Another Model.
+
 ### Improved
-- Searching Settings for "umm" or "uh" finds Remove Filler Words, and its tooltip now says how the selected model does it.
+- Settings search finds every setting by its name, so "show" lists all the Show options. It also knows more words, like "umm" for Remove Filler Words.
+- The Remove Filler Words tooltip says how the selected model does it.
+- On a Mac, the model list shows Apple chips and memory instead of NVIDIA cards and VRAM.
 
 ### Fixed
 - Choosing English as the spoken language is remembered after a restart. It used to go back to Auto-detect every time.
@@ -18,6 +22,8 @@ All notable changes to Echophrase will be documented in this file.
 - Dropdown lists in Settings are readable again: light text on dark, not on white.
 
 ### Developers
+- New settings are searchable by name with no extra work: search reads the section's own locale texts, and a test fails for a setting it cannot find.
+- `mac` on a model in `models.ts` overrides its specs on Apple Silicon.
 - A model in the registry can pin the Hugging Face revision it downloads from.
 - `scripts/bench/cohere_transcribe.py`: reference implementation and benchmark for the Cohere Transcribe backend.
 

@@ -7,6 +7,7 @@ pub mod backend;
 pub mod candle_whisper;
 pub mod chunking;
 pub mod cohere_transcribe;
+pub mod crash_guard;
 pub mod execution_provider;
 pub mod idle;
 pub mod onnx_backend;
@@ -98,6 +99,17 @@ pub async fn transcribe_source(
         }
     }
     crate::stop_timing::mark("silence_check");
+
+    // Refuses a model that took the app down last time, and marks this one while
+    // it could: until it is known to be loaded. A custom model always, since it
+    // loads on first use and its first inference is as likely to crash.
+    let model_ref = crash_guard::ModelRef::from_settings(model_id, &settings);
+    let _crash_marker =
+        if model_id == "custom" || !crate::commands::transcription::is_model_loaded(model_id) {
+            Some(crash_guard::begin(&model_ref).map_err(anyhow::Error::msg)?)
+        } else {
+            None
+        };
 
     let text = if model_id.starts_with("qwen3-asr") {
         transcribe_via_qwen3(source, model_id).await
