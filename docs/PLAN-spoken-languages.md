@@ -133,7 +133,9 @@ Each phase is shippable alone and keeps all checks green.
   model that covers every chosen language and fits the hardware, in the order Parakeet,
   Nano, Qwen3-ASR, Parakeet Lite. With no languages chosen, the OS locale stands in. This
   replaces `LocaleGroup` in `model_selector.rs` and fixes the European-system pick.
-- Open question for this phase: Nano below a 4 GB GPU and on a Mac. Needs one measurement
+- Decided 2026-12-31: the rule picks Nano on a Mac too, assumed from the other models'
+  Mac numbers, not measured (note on `NANO_IS_MEASURED`). Still open: Nano below a 4 GB GPU.
+  Original question: Nano below a 4 GB GPU and on a Mac. Needs one measurement
   on a weaker PC and one on a Mac before the rule may pick it there.
 
 **Phase 4 (spike first, may be dropped): detect only among the chosen languages**

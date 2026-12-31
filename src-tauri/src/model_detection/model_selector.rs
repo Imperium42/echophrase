@@ -92,8 +92,8 @@ pub struct ModelSelection {
 ///
 /// 1. `parakeet-tdt-0.6b-v3` - 25 European languages, the fastest. Needs 6GB+.
 /// 2. `parakeet-eou-120m` - English only, runs on any hardware.
-/// 3. `cohere-transcribe-2-nano` - 14 languages. Needs 4GB+ and Windows: it is
-///    not measured on a weaker GPU or on a Mac yet (see [`NANO_IS_MEASURED`]).
+/// 3. `cohere-transcribe-2-nano` - 14 languages. Needs 4GB+ (not measured on a
+///    weaker GPU yet) and Windows or macOS (see [`NANO_IS_MEASURED`]).
 /// 4. `qwen3-asr-0.6b` - 30 languages, the slowest. Needs 4GB+.
 ///
 /// When none of them does (a language no model lists, or a multilingual need on
@@ -116,10 +116,13 @@ pub fn select_optimal_model(
     select_model(vram_mb, ort_available, languages, NANO_IS_MEASURED)
 }
 
-/// Cohere Transcribe 2 Nano is only picked where its speed is measured: on
-/// Windows, where its encoder runs on the GPU. On macOS and Linux it runs on
-/// the CPU and was not measured.
-const NANO_IS_MEASURED: bool = cfg!(target_os = "windows");
+/// Where Cohere Transcribe 2 Nano may be picked. Windows is measured (its
+/// encoder runs on the GPU there). macOS is ASSUMED, not measured: it runs on
+/// the CPU there, and the maintainer decided on 2026-12-31 to treat it as
+/// measured because the other models' Mac numbers track the Windows ones.
+/// Replace this note with numbers in BENCHMARKS.md once a Mac run exists.
+/// Linux is CPU-only and neither measured nor assumed.
+const NANO_IS_MEASURED: bool = cfg!(any(target_os = "windows", target_os = "macos"));
 
 /// [`select_optimal_model`] with the platform rule as an argument, for tests.
 fn select_model(
