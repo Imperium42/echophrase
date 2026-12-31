@@ -178,7 +178,11 @@ SPDX-License-Identifier: MPL-2.0
           >
             <option value="" disabled hidden>{t('languageSettings.spokenAdd')}</option>
             {#if model && modelCodes && offeredElsewhere.length > 0}
-              <optgroup label={t('languageSettings.spokenGroupModel', { model: model.name })}>
+              <optgroup
+                label={t('languageSettings.spokenGroupModel', {
+                  model: model.shortName ?? model.name,
+                })}
+              >
                 {#each offeredByModel as code (code)}
                   <option value={code}>{languageLabel(code, locale.current)}</option>
                 {/each}

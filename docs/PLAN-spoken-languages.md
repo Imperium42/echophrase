@@ -7,7 +7,8 @@ What differs from the text below: the picker's recommendation comes from the bac
 (`get_model_recommendation` takes the filter's languages), so there is no `recommendModel`
 in TypeScript; the rule's order is Parakeet, Parakeet Lite (English only), Nano, Qwen3-ASR,
 which keeps English on a 4-6 GB GPU on Parakeet Lite as before; chips show the name in the
-UI language with the native name in a tooltip; first run does not pre-fill the chips.
+UI language with the native name in a tooltip. A new install pre-fills the chips from the
+system locale and the keyboard languages, English included (maintainer's call, 2026-12-31).
 Separate PR from the Cohere Transcribe one; that ships first.
 
 ## 1. The idea
@@ -79,8 +80,9 @@ Spoken Languages     [ English x ] [ 中文 x ] [ + Add ]              (?)
   Settings search: `spoken, speak, dictation language, bilingual, multilingual, mixed,
   code-switching` in all three locales.
 - Not offered: a "same as app language" option. It ties two unrelated choices together (a
-  person can prefer an English UI and dictate Chinese). Instead, first run pre-fills the
-  chips from the OS locale when it is not English, and the user can remove them.
+  person can prefer an English UI and dictate Chinese). Instead, a new install pre-fills the
+  chips from the OS locale and the installed keyboards (`languages::system_locales`), and
+  the user can remove them. Existing installs are not touched.
 
 ### 3.2 Model picker
 

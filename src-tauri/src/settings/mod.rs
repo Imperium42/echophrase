@@ -846,7 +846,7 @@ impl AppSettings {
     /// Does not touch `SETTINGS_CACHE`.
     fn load_from(path: &Path) -> Result<Self> {
         if !path.exists() {
-            let default = Self::default();
+            let default = Self::first_run(&crate::model_detection::languages::system_locales());
             default.write_to(path)?;
             return Ok(default);
         }
@@ -860,6 +860,17 @@ impl AppSettings {
             log::warn!("[settings] could not save migrated settings: {e}");
         }
         Ok(settings)
+    }
+
+    /// The settings of a new install: the defaults, with the languages of the
+    /// system and its keyboards as the Spoken Languages. Only here, never in
+    /// `migrate`: an existing install that left the language on automatic keeps it.
+    fn first_run(system_locales: &[String]) -> Self {
+        let mut settings = Self::default();
+        settings.set_spoken_languages(
+            crate::model_detection::languages::first_run_spoken_languages(system_locales),
+        );
+        settings
     }
 
     /// Set the spoken languages (trimmed, lowercased, without repeats, capped)
@@ -1297,6 +1308,28 @@ mod tests {
             assert_eq!(start_app(&file).language, old);
             pick_english(&file);
             assert_eq!(start_app(&file).language, "en", "after {old}");
+        }
+    }
+
+    #[test]
+    fn a_new_install_speaks_the_system_languages() {
+        let locales =
+            |list: &[&str]| -> Vec<String> { list.iter().map(|l| l.to_string()).collect() };
+
+        let japanese = AppSettings::first_run(&locales(&["ja-JP"]));
+        assert_eq!(japanese.spoken_languages, vec!["ja"]);
+        assert_eq!(japanese.language, "ja");
+
+        // An English system with a Chinese input method: both, nothing forced.
+        let bilingual = AppSettings::first_run(&locales(&["en-US", "en-US", "zh-TW"]));
+        assert_eq!(bilingual.spoken_languages, vec!["en", "zh"]);
+        assert_eq!(bilingual.language, "auto");
+
+        // No locale, or a language no model knows: left for the model to detect.
+        for list in [&[][..], &["C.UTF-8"], &["he-IL"]] {
+            let settings = AppSettings::first_run(&locales(list));
+            assert!(settings.spoken_languages.is_empty());
+            assert_eq!(settings.language, "auto");
         }
     }
 

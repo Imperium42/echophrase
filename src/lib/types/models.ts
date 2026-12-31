@@ -73,6 +73,8 @@ export interface ModelDefinition {
   id: string;
   /** Display name for UI */
   name: string;
+  /** The name where room is tight (a dropdown group label). Absent = use `name`. */
+  shortName?: string;
   /** Short description (non-redundant with stats) */
   description: string;
   /** Optional extra detail for (?) tooltip */
@@ -218,6 +220,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
   {
     id: 'parakeet-tdt-0.6b-v3',
     name: 'Parakeet-TDT 0.6B',
+    shortName: 'Parakeet',
     description: 'Auto language detection, ONNX runtime',
     hint: 'State-of-the-art ASR. Supports 25 European languages with automatic detection.',
     provider: 'nvidia',
@@ -245,6 +248,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
   {
     id: 'parakeet-eou-120m',
     name: 'Parakeet Lite 120M',
+    shortName: 'Parakeet Lite',
     description: 'Lightweight, runs on any hardware',
     hint: "NVIDIA's smallest ASR model. English only. Designed for real-time on low-power devices. Uses GPU if available, CPU otherwise.",
     provider: 'nvidia',
@@ -270,6 +274,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
   {
     id: 'qwen3-asr-0.6b',
     name: 'Qwen3-ASR 0.6B',
+    shortName: 'Qwen3-ASR',
     description: 'International: Chinese + 52 languages',
     hint: "Alibaba's multilingual ASR (Apache-2.0). 52 languages including Chinese dialects and mixed English/Chinese code-switching. int4-quantized decoder.",
     provider: 'qwen',
@@ -306,6 +311,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
   {
     id: 'cohere-transcribe-2-nano',
     name: 'Cohere Transcribe 2 Nano',
+    shortName: 'Nano',
     description: 'Multilingual, accurate but a bit slower, optional "um" removal',
     descriptionLink: { text: 'optional', settingsSearch: 'umm' },
     hint: "Cohere's multilingual ASR (Apache-2.0). 14 languages including Chinese, Japanese, Korean and Arabic. With Remove Filler Words on, it leaves out filler and repeated words itself. Download is up to 1.3 GB.",

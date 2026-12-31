@@ -212,7 +212,9 @@ This allows:
 `settings.yaml` but is derived from it (`AppSettings::set_spoken_languages`: the one language,
 else `auto`); never write `language` directly. No model can be limited to a set of languages,
 so two or more still mean model-side detection: do not word the UI as if they narrowed it.
-The UI language plays no part in transcription. Design notes: `docs/PLAN-spoken-languages.md`.
+The UI language plays no part in transcription. A new install (no `settings.yaml` yet) starts
+with the system's and its keyboards' languages (`languages::system_locales`, no permission
+needed); never do that in `migrate`, an existing install on automatic stays there. Design notes: `docs/PLAN-spoken-languages.md`.
 
 ### No tiers, no account
 

@@ -82,6 +82,75 @@ pub fn locale_language(locale: &str) -> String {
     language
 }
 
+/// The Spoken Languages of a new install, from the system's locales (see
+/// [`system_locales`]): each language some model here transcribes, once, in
+/// order. Empty leaves the choice to the model: no locale configured, or only
+/// languages no model knows.
+pub fn first_run_spoken_languages(system_locales: &[String]) -> Vec<String> {
+    let mut languages: Vec<String> = Vec::new();
+    for locale in system_locales {
+        let locale = locale.trim();
+        let language = locale_language(locale);
+        // `locale_language` reads the neutral locales as English; they say
+        // nothing about what the user speaks.
+        let neutral = language == "en" && bare(locale) != "en";
+        let known = [PARAKEET_TDT, PARAKEET_EOU, QWEN3_ASR, COHERE_NANO]
+            .iter()
+            .any(|list| list.contains(&language.as_str()));
+        if !neutral && known && !languages.contains(&language) {
+            languages.push(language);
+        }
+    }
+    languages
+}
+
+/// What the OS says about the user's languages, most telling first: the system
+/// locale, the languages of the installed keyboards and input methods (Windows;
+/// someone with a Chinese input method next to an English keyboard dictates in
+/// both), then the preferred-language list. None of it needs a permission.
+pub fn system_locales() -> Vec<String> {
+    let mut locales: Vec<String> = sys_locale::get_locale().into_iter().collect();
+    #[cfg(windows)]
+    locales.extend(keyboard_locales());
+    locales.extend(sys_locale::get_locales());
+    locales
+}
+
+/// The locale of every installed keyboard layout and input method, eg
+/// `["en-US", "zh-TW"]`.
+#[cfg(windows)]
+fn keyboard_locales() -> Vec<String> {
+    use windows_sys::Win32::Globalization::LCIDToLocaleName;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayoutList;
+
+    /// `LOCALE_NAME_MAX_LENGTH`, in UTF-16 units with the terminator.
+    const NAME_LEN: usize = 85;
+
+    // SAFETY: a null buffer with size 0 only asks for the count.
+    let count = unsafe { GetKeyboardLayoutList(0, std::ptr::null_mut()) };
+    let Ok(len) = usize::try_from(count) else {
+        return Vec::new();
+    };
+    let mut layouts = vec![std::ptr::null_mut(); len];
+    // SAFETY: `layouts` holds `count` handles, the size passed.
+    let filled = unsafe { GetKeyboardLayoutList(count, layouts.as_mut_ptr()) };
+    layouts.truncate(usize::try_from(filled).unwrap_or(0));
+
+    layouts
+        .into_iter()
+        .filter_map(|layout| {
+            // The low word of a layout handle is its language identifier.
+            let language_id = (layout as usize & 0xFFFF) as u32;
+            let mut name = [0u16; NAME_LEN];
+            // SAFETY: `name` is a writable buffer of the length passed.
+            let written =
+                unsafe { LCIDToLocaleName(language_id, name.as_mut_ptr(), NAME_LEN as i32, 0) };
+            let chars = usize::try_from(written).ok()?.checked_sub(1)?;
+            (chars > 0).then(|| String::from_utf16_lossy(&name[..chars]))
+        })
+        .collect()
+}
+
 /// The languages the model is picked for: the user's Spoken Languages, or with
 /// none chosen, the language of the system.
 pub fn dictation_languages(spoken: &[String], system_locale: Option<&str>) -> Vec<String> {
@@ -179,5 +248,43 @@ mod tests {
             assert_eq!(unique.len(), size);
             assert_eq!(list.len(), size);
         }
+    }
+
+    fn first_run(locales: &[&str]) -> Vec<String> {
+        let locales: Vec<String> = locales.iter().map(|locale| locale.to_string()).collect();
+        first_run_spoken_languages(&locales)
+    }
+
+    #[test]
+    fn first_run_takes_the_system_and_keyboard_languages() {
+        assert_eq!(first_run(&["en-US"]), vec!["en"]);
+        assert_eq!(first_run(&["ja_JP.UTF-8"]), vec!["ja"]);
+        assert_eq!(first_run(&["zh-HK"]), vec!["yue"]);
+        // System locale, two keyboards, the preferred list: each language once.
+        assert_eq!(
+            first_run(&["en-US", "en-US", "zh-TW", "en-US", "zh-Hant-TW"]),
+            vec!["en", "zh"]
+        );
+    }
+
+    #[test]
+    fn first_run_stays_empty_without_a_usable_system_language() {
+        assert!(first_run(&[]).is_empty());
+        assert!(first_run(&["", "C.UTF-8", "POSIX"]).is_empty());
+        // Hebrew: no model here transcribes it. The English keyboard next to it counts.
+        assert!(first_run(&["he-IL"]).is_empty());
+        assert_eq!(first_run(&["he-IL", "en-US"]), vec!["en"]);
+    }
+
+    /// Calls the real OS APIs: must not panic, whatever the machine reports.
+    #[test]
+    fn system_locales_reads_this_machine() {
+        let locales = system_locales();
+        println!("system locales: {locales:?}");
+        println!(
+            "first run would choose: {:?}",
+            first_run_spoken_languages(&locales)
+        );
+        assert!(locales.iter().all(|locale| locale.len() < 86));
     }
 }
