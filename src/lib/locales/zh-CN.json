@@ -710,6 +710,7 @@
     "newer": "较新",
     "latest": "最新",
     "oldest": "最旧",
+    "beforeRule": "应用前：{setting}",
     "ruleTooltip": "“{setting}”修改了这段文字。点击打开此设置。",
     "rules": {
       "fillerWords": "-um",

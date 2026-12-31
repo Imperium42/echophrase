@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { get, writable } from 'svelte/store';
-import type { TextRuleId } from '#lib/composables/useTranscriptFormatter.ts';
+import type { AppliedTextRule } from '#lib/composables/useTranscriptFormatter.ts';
 
 export type LastRunAction = 'copy_to_clipboard' | 'paste_at_cursor' | 'save_as_file';
 
@@ -25,7 +25,7 @@ export interface LastRun {
   /** Actions that were executed for this run, in the order they occurred. */
   actions: LastRunAction[];
   /** Text rules (not AI) that changed this transcript, eg number words to digits. */
-  rules?: TextRuleId[];
+  rules?: AppliedTextRule[];
   /** Speed stats if show_transcription_speed is enabled; null otherwise. */
   speed: LastRunSpeed | null;
   /** When this run completed. */

@@ -7,7 +7,7 @@ All notable changes to Echophrase will be documented in this file.
 ### Added
 - New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS. On Windows it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU.
 - Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
-- History shows a small tag when a text rule changed your transcript, such as number words turned into digits. Hover it for the setting's name, click it to open that setting. Copied, Pasted and Saved now share one history chip ("Copied + Pasted"), since they hold the same text.
+- History shows a small tag when a text rule changed your transcript, such as number words turned into digits. Hover it to see the text as it was, with the changed words marked, and click it to open that setting. Copied, Pasted and Saved now share one history chip ("Copied + Pasted"), since they hold the same text.
 - If the app closed unexpectedly while loading a model (a bad custom model, for example), it no longer loads that model again by itself. It asks first: Try Again or Choose Another Model.
 
 ### Improved

@@ -34,7 +34,11 @@ SPDX-License-Identifier: MPL-2.0
   import { rightProjection } from '#lib/stores/rightProjection.ts';
   import { pageStore } from '#lib/stores/pageStore.ts';
   import { tooltip } from '#lib/actions/tooltip.ts';
-  import { TEXT_RULE_SETTING_KEYS } from '#lib/composables/useTranscriptFormatter.ts';
+  import {
+    TEXT_RULE_SETTING_KEYS,
+    type TextRuleId,
+  } from '#lib/composables/useTranscriptFormatter.ts';
+  import { diffChangedWords, type WordDiff } from '#lib/utils/wordDiff.ts';
   import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
   import { t } from '#lib/locales/index.ts';
   import { Icon, type IconName } from '#lib/icons/index.ts';
@@ -173,6 +177,23 @@ SPDX-License-Identifier: MPL-2.0
     return out;
   });
 
+  /** One tag per text rule that changed the shown run, with what it changed. */
+  interface RuleTag {
+    id: TextRuleId;
+    settingName: string;
+    before: string;
+    diff: WordDiff;
+  }
+
+  let ruleTags = $derived(
+    (run?.rules ?? []).map((rule): RuleTag => ({
+      id: rule.id,
+      settingName: t(TEXT_RULE_SETTING_KEYS[rule.id]),
+      before: rule.before,
+      diff: diffChangedWords(rule.before, rule.after),
+    }))
+  );
+
   /** Speed stats for the shown run, on the pager row (not a chip - the stack got crowded). */
   let speedLabel = $derived.by((): string | null => {
     const s = run?.speed;
@@ -300,6 +321,18 @@ SPDX-License-Identifier: MPL-2.0
       projectClearTimer = null;
     }
     rightProjection.set({ label: chip.label, text: chip.text });
+  }
+  /** Show the text as it was before this rule, with the words it changed marked. */
+  function projectRule(tag: RuleTag): void {
+    if (projectClearTimer) {
+      clearTimeout(projectClearTimer);
+      projectClearTimer = null;
+    }
+    rightProjection.set({
+      label: t('lastRun.beforeRule', { setting: tag.settingName }),
+      text: tag.before,
+      segments: tag.diff.segments,
+    });
   }
   function projectOff(): void {
     if (projectClearTimer) clearTimeout(projectClearTimer);
@@ -496,22 +529,28 @@ SPDX-License-Identifier: MPL-2.0
             {/if}
           </div>
         {/if}
-        {#if run?.rules?.length}
+        {#if ruleTags.length > 0}
           <!-- Text rules (not AI) that changed this transcript. Each opens its setting. -->
           <div class="flex items-center gap-1.5">
-            {#each run.rules as rule (rule)}
-              {@const settingName = t(TEXT_RULE_SETTING_KEYS[rule])}
+            {#each ruleTags as tag (tag.id)}
               <button
                 type="button"
                 class="rule-tag"
                 use:tooltip={{
-                  text: t('lastRun.ruleTooltip', { setting: settingName }),
+                  text: t('lastRun.ruleTooltip', { setting: tag.settingName }),
                   prefer: 'above',
                 }}
-                onclick={() => pageStore.openSettingsWithSearch(settingName)}
-                aria-label={t('lastRun.ruleTooltip', { setting: settingName })}
+                onmouseenter={() => projectRule(tag)}
+                onmouseleave={projectOff}
+                onfocus={() => projectRule(tag)}
+                onblur={projectOff}
+                onclick={() => pageStore.openSettingsWithSearch(tag.settingName)}
+                aria-label={t('lastRun.ruleTooltip', { setting: tag.settingName })}
               >
-                {t(`lastRun.rules.${rule}`)}
+                {t(`lastRun.rules.${tag.id}`)}
+                {#if tag.diff.count > 1}
+                  <span class="rule-count">{tag.diff.count}</span>
+                {/if}
               </button>
             {/each}
           </div>
@@ -737,6 +776,15 @@ SPDX-License-Identifier: MPL-2.0
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 75ms;
+  }
+
+  /* How many places the rule changed, when more than one. */
+  .rule-count {
+    margin-left: 0.25rem;
+    padding: 0 0.25rem;
+    border-radius: 0.625rem;
+    background-color: rgb(245 158 11 / 0.25);
+    font-variant-numeric: tabular-nums;
   }
 
   .rule-tag:hover,

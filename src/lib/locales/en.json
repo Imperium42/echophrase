@@ -710,6 +710,7 @@
     "newer": "Newer",
     "latest": "Latest",
     "oldest": "Oldest",
+    "beforeRule": "Before: {setting}",
     "ruleTooltip": "{setting} changed this text. Click to open the setting.",
     "rules": {
       "fillerWords": "-um",

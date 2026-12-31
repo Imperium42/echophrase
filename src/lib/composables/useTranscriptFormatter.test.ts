@@ -173,11 +173,23 @@ describe('applyTextRules', () => {
   const allOn = { use_numeric_digits: true };
   const run = (text: string, settings: Parameters<typeof applyTextRules>[1] = allOn) =>
     applyTextRules(text, settings, { trailingSpace: false });
+  const ids = (text: string, settings?: Parameters<typeof applyTextRules>[1]) =>
+    run(text, settings).applied.map(rule => rule.id);
 
   it('reports each rule that changed the text, in the order they ran', () => {
     const result = run('Um, I have twelve cats question mark');
     expect(result.text).toBe('I have 12 cats?');
-    expect(result.applied).toEqual(['fillerWords', 'spokenPunctuation', 'numericDigits']);
+    expect(result.applied.map(rule => rule.id)).toEqual([
+      'fillerWords',
+      'spokenPunctuation',
+      'numericDigits',
+    ]);
+    expect(result.applied[0]).toEqual({
+      id: 'fillerWords',
+      before: 'Um, I have twelve cats question mark',
+      after: 'I have twelve cats question mark',
+    });
+    expect(result.applied[2].before).toBe('I have twelve cats?');
   });
 
   it('reports nothing when no rule changed the text', () => {
@@ -185,7 +197,7 @@ describe('applyTextRules', () => {
   });
 
   it('does not report the filler rule for spaces it only tidied', () => {
-    expect(run('Hello  there .').applied).toEqual([]);
+    expect(ids('Hello  there .')).toEqual([]);
   });
 
   it('does not report a rule that is turned off', () => {
@@ -200,7 +212,7 @@ describe('applyTextRules', () => {
 
   it('does not report the filler rule for a model that cleans by itself', () => {
     const result = run('Um, twelve cats', { ...allOn, model: 'cohere-transcribe-2-nano' });
-    expect(result.applied).toEqual(['numericDigits']);
+    expect(result.applied.map(rule => rule.id)).toEqual(['numericDigits']);
   });
 
   it('adds the trailing space only when asked', () => {

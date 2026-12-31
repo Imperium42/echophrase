@@ -651,7 +651,7 @@ export function useRecording(
           { trailingSpace: source === 'mic' }
         );
         if (appliedRules.length > 0) {
-          console.log(`🧹 Text rules applied: ${appliedRules.join(', ')}`);
+          console.log(`🧹 Text rules applied: ${appliedRules.map(rule => rule.id).join(', ')}`);
         }
 
         // Update transcriptionResult with cleaned text

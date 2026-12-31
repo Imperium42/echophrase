@@ -233,10 +233,17 @@ export interface TextRuleSettings {
   append_space_complete?: boolean;
 }
 
+/** A rule that changed the text, with the text just before and just after it. */
+export interface AppliedTextRule {
+  id: TextRuleId;
+  before: string;
+  after: string;
+}
+
 export interface TextRulesResult {
   text: string;
   /** The rules that changed this text, in the order they ran. */
-  applied: TextRuleId[];
+  applied: AppliedTextRule[];
 }
 
 /**
@@ -250,12 +257,14 @@ export function applyTextRules(
   settings: TextRuleSettings | null,
   { trailingSpace }: { trailingSpace: boolean }
 ): TextRulesResult {
-  const applied: TextRuleId[] = [];
+  const applied: AppliedTextRule[] = [];
 
   // The filler rule also tidies spaces, so "did the text change" would over-report.
   const hasFiller = FILLER_PATTERNS.some(pattern => text.search(pattern) >= 0);
   let cleaned = applyFillerWordSetting(text, settings);
-  if (hasFiller && cleaned !== text) applied.push('fillerWords');
+  if (hasFiller && cleaned !== text) {
+    applied.push({ id: 'fillerWords', before: text, after: cleaned });
+  }
 
   // Always spell the app's name right ("Echo phrase" -> "Echophrase")
   cleaned = fixBrandName(cleaned);
@@ -264,13 +273,17 @@ export function applyTextRules(
   // Runs before the trailing-space step so a converted "?" ends the sentence.
   if (settings?.convert_spoken_punctuation !== false) {
     const converted = convertSpokenPunctuation(cleaned);
-    if (converted !== cleaned) applied.push('spokenPunctuation');
+    if (converted !== cleaned) {
+      applied.push({ id: 'spokenPunctuation', before: cleaned, after: converted });
+    }
     cleaned = converted;
   }
 
   if (settings?.use_numeric_digits === true) {
     const converted = convertNumberWordsToDigits(cleaned);
-    if (converted !== cleaned) applied.push('numericDigits');
+    if (converted !== cleaned) {
+      applied.push({ id: 'numericDigits', before: cleaned, after: converted });
+    }
     cleaned = converted;
   }
 
