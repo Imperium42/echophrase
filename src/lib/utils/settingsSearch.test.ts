@@ -2,22 +2,16 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import en from '#lib/locales/en.json';
 import { MODEL_REGISTRY } from '#lib/types/models.ts';
-import { buildSearchIndex, matchesSettingsSection, parseTerms } from './settingsSearch';
+import { matchesSettingsSection, parseTerms } from './settingsSearch';
 
 describe('parseTerms', () => {
   it('splits, trims, lowercases and drops empties', () => {
     expect(parseTerms(' GPU, Custom Model ,, vram ')).toEqual(['gpu', 'custom model', 'vram']);
     expect(parseTerms(undefined)).toEqual([]);
-  });
-});
-
-describe('buildSearchIndex', () => {
-  it('merges tables and dedupes terms', () => {
-    const index = buildSearchIndex([{ gpu: 'gpu, vram' }, { gpu: 'GPU, 顯卡' }]);
-    expect(index.gpu).toEqual(['gpu', 'vram', '顯卡']);
   });
 });
 
@@ -68,6 +62,36 @@ describe('matchesSettingsSection', () => {
     }
   });
 
+  it('finds settings by a word in their name', () => {
+    expect(matchesSettingsSection('Show', 'customize', 'Customize')).toBe(true);
+    expect(matchesSettingsSection('minimize to', 'customize', 'Customize')).toBe(true);
+    expect(matchesSettingsSection('Show', 'recording', 'Recording')).toBe(false);
+  });
+
+  // Reads the section components, so a new setting that search cannot find fails here.
+  it('finds every setting by its full name', () => {
+    const folder = 'src/lib/components/settings/sections/';
+    const sectionOf: Record<string, string> = {
+      AudioInput: 'audio',
+      GpuAcceleration: 'gpu',
+      TransformModel: 'transform',
+    };
+    const nameOf = /(?:label=\{|label: |class="setting-label">\s*\{)t\('(\w+)\.(\w+)'\)/g;
+    let found = 0;
+    for (const file of readdirSync(folder).filter(f => f.endsWith('Section.svelte'))) {
+      const name = file.replace('Section.svelte', '');
+      const section = sectionOf[name] ?? name[0].toLowerCase() + name.slice(1);
+      for (const [, block, key] of readFileSync(folder + file, 'utf8').matchAll(nameOf)) {
+        // Button labels for screen readers, and the dev-only section.
+        if (/aria|tooltip/i.test(key) || block === 'common' || section === 'debug') continue;
+        const text = (en as unknown as Record<string, Record<string, string>>)[block][key];
+        expect(matchesSettingsSection(text, section, ''), `${file}: "${text}"`).toBe(true);
+        found++;
+      }
+    }
+    expect(found).toBeGreaterThan(25);
+  });
+
   it('matches the localized title', () => {
     expect(matchesSettingsSection('快捷', 'hotkeys', '快捷鍵')).toBe(true);
   });
@@ -78,8 +102,8 @@ describe('matchesSettingsSection', () => {
   });
 
   it('has a keyword entry for every section', () => {
-    const sections = Object.keys(en.settingsSearch);
-    const index = buildSearchIndex([en.settingsSearch]);
-    for (const section of sections) expect(index[section]?.length).toBeGreaterThan(0);
+    for (const [section, csv] of Object.entries(en.settingsSearch)) {
+      expect(parseTerms(csv).length, section).toBeGreaterThan(0);
+    }
   });
 });
