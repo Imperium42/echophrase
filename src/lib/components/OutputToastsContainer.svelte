@@ -23,7 +23,12 @@ SPDX-License-Identifier: MPL-2.0
     scheduleToastDismiss,
     type OutputToast,
   } from '#lib/stores/outputToasts.ts';
-  import { lastRun, lastRuns, historyPeekRequested } from '#lib/stores/lastRun.ts';
+  import {
+    lastRun,
+    lastRuns,
+    historyPeekRequested,
+    type LastRunAction,
+  } from '#lib/stores/lastRun.ts';
   import { splitExtension } from '#lib/stores/transcribedFile.ts';
   import { demoChipsPinned } from '#lib/stores/demo.ts';
   import { rightProjection } from '#lib/stores/rightProjection.ts';
@@ -106,6 +111,13 @@ SPDX-License-Identifier: MPL-2.0
     file?: { stem: string; ext: string };
   }
 
+  /** What each output action is called on the history chip, in display order. */
+  const ACTION_CHIPS: { id: LastRunAction; labelKey: string; icon: IconName }[] = [
+    { id: 'copy_to_clipboard', labelKey: 'toast.copied', icon: 'clipboard' },
+    { id: 'paste_at_cursor', labelKey: 'toast.pasted', icon: 'paste' },
+    { id: 'save_as_file', labelKey: 'toast.saved', icon: 'save' },
+  ];
+
   let chips = $derived.by((): Chip[] => {
     if (!run) return [];
     const out: Chip[] = [];
@@ -136,31 +148,17 @@ SPDX-License-Identifier: MPL-2.0
         clickable: true,
       });
     }
-    for (const a of run.actions) {
-      if (a === 'copy_to_clipboard')
-        out.push({
-          key: 'copied',
-          label: t('toast.copied'),
-          icon: 'clipboard',
-          text: run.output,
-          clickable: !!run.output,
-        });
-      if (a === 'paste_at_cursor')
-        out.push({
-          key: 'pasted',
-          label: t('toast.pasted'),
-          icon: 'paste',
-          text: run.output,
-          clickable: !!run.output,
-        });
-      if (a === 'save_as_file')
-        out.push({
-          key: 'saved',
-          label: t('toast.saved'),
-          icon: 'save',
-          text: run.output,
-          clickable: !!run.output,
-        });
+    // Every action delivered the same text, so they share one chip
+    // ("Copied + Pasted") instead of stacking copies of it.
+    const delivered = ACTION_CHIPS.filter(action => run.actions.includes(action.id));
+    if (delivered.length > 0) {
+      out.push({
+        key: 'delivered',
+        label: delivered.map(action => t(action.labelKey)).join(' + '),
+        icon: delivered[delivered.length - 1].icon,
+        text: run.output,
+        clickable: !!run.output,
+      });
     }
     // Nothing delivered (eg the clipboard write failed): keep the transcript reachable.
     if (!out.some(chip => chip.key !== 'file' && chip.clickable)) {
