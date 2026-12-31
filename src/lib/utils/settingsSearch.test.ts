@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import en from '#lib/locales/en.json';
+import { MODEL_REGISTRY } from '#lib/types/models.ts';
 import { buildSearchIndex, matchesSettingsSection, parseTerms } from './settingsSearch';
 
 describe('parseTerms', () => {
@@ -46,6 +47,24 @@ describe('matchesSettingsSection', () => {
     }
     for (const query of ['clean', 'verbatim', 'repeated words', '填充詞', '重复字词']) {
       expect(matchesSettingsSection(query, 'recording', 'Recording')).toBe(true);
+    }
+  });
+
+  it('finds Remove Filler Words by the sounds it removes', () => {
+    for (const query of ['um', 'umm', 'uh', 'uhh', 'filler', 'remove', '嗯']) {
+      expect(matchesSettingsSection(query, 'recording', 'Recording')).toBe(true);
+    }
+  });
+
+  it('every model description link points at real text and a real setting', () => {
+    const links = MODEL_REGISTRY.filter(m => m.descriptionLink);
+    expect(links.length).toBeGreaterThan(0);
+    for (const { description, descriptionLink } of links) {
+      expect(description).toContain(descriptionLink!.text);
+      const hits = Object.keys(en.settingsSearch).filter(section =>
+        matchesSettingsSection(descriptionLink!.settingsSearch, section, '')
+      );
+      expect(hits).toEqual(['recording']);
     }
   });
 

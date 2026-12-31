@@ -121,6 +121,8 @@ export interface ModelDefinition {
   /** Model leaves out filler words and repeats itself, driven by the "Remove Filler Words"
    *  setting on the Rust side. The frontend's filler regex must not run on its output. */
   supportsCleanMode?: boolean;
+  /** Turns `text` (a part of `description`) into a link that opens Settings searched for `settingsSearch`. */
+  descriptionLink?: { text: string; settingsSearch: string };
 }
 
 /** Model download progress interface */
@@ -281,7 +283,8 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
   {
     id: 'cohere-transcribe-2-nano',
     name: 'Cohere Transcribe 2 Nano',
-    description: 'Multilingual, leaves out "um" and repeats',
+    description: 'Multilingual, optional "um" removal',
+    descriptionLink: { text: 'optional', settingsSearch: 'umm' },
     hint: "Cohere's multilingual ASR (Apache-2.0). 14 languages including Chinese, Japanese, Korean and Arabic. With Remove Filler Words on, it leaves out filler and repeated words itself. Download is up to 1.3 GB.",
     provider: 'cohere',
     category: 'transcription',

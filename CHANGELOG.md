@@ -8,6 +8,9 @@ All notable changes to Echophrase will be documented in this file.
 - New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS.
 - Arabic, Dutch, Greek, Polish and Vietnamese can be picked as the spoken language for models that have that setting.
 
+### Improved
+- Searching Settings for "umm" or "uh" finds Remove Filler Words, and its tooltip now says how the selected model does it.
+
 ### Fixed
 - Choosing English as the spoken language is remembered after a restart. It used to go back to Auto-detect every time.
 - Qwen3-ASR no longer adds a stray "Current." or "None" for a silent part of a long recording or file.

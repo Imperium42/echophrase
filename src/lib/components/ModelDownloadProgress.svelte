@@ -9,7 +9,6 @@ SPDX-License-Identifier: MPL-2.0
   import { mustInvoke } from '#lib/ipc/invoke.ts';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import ModalCloseButton from './ModalCloseButton.svelte';
-  import HintTooltip from './settings/primitives/HintTooltip.svelte';
   import { modelStore } from '../stores/modelStore';
   import { get } from 'svelte/store';
   import {
@@ -40,6 +39,7 @@ SPDX-License-Identifier: MPL-2.0
   import { t } from '#lib/locales/index.ts';
   import ModelCategoryTabs from './model-download/ModelCategoryTabs.svelte';
   import DownloadingState from './model-download/DownloadingState.svelte';
+  import ModelDescription from './model-download/ModelDescription.svelte';
   import {
     isModelCompatible as _isModelCompatible,
     getGpuTooltip as _getGpuTooltip,
@@ -862,10 +862,7 @@ SPDX-License-Identifier: MPL-2.0
 
             <!-- Description + hint -->
             <p class="text-sm text-zinc-400 mb-3">
-              {tempModel.description}
-              {#if tempModel.hint}
-                <HintTooltip hint={tempModel.hint} />
-              {/if}
+              <ModelDescription model={tempModel} onLeave={closeModal} />
             </p>
 
             <div class="grid grid-cols-2 gap-2 text-xs">
@@ -1064,10 +1061,7 @@ SPDX-License-Identifier: MPL-2.0
 
             <!-- Description + hint -->
             <p class="text-sm text-zinc-400 mb-3">
-              {tempModel.description}
-              {#if tempModel.hint}
-                <HintTooltip hint={tempModel.hint} />
-              {/if}
+              <ModelDescription model={tempModel} onLeave={closeModal} />
               {#if tempModel?.bundled}
                 <span class="block text-xs text-zinc-500 italic mt-1"
                   >{t('modelDownload.bundledNote')}</span

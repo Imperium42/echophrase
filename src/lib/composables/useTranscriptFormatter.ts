@@ -36,9 +36,11 @@ const FILLER_PATTERNS = [
 
 /**
  * Remove filler words and sounds from text
- * Cleans up "um", "uh", "like", etc. and normalizes whitespace
+ * Cleans up "um", "uh", "you know", etc. and normalizes whitespace.
+ * Private on purpose: go through applyFillerWordSetting, which skips models
+ * that already did this themselves.
  */
-export function removeFillerWords(text: string): string {
+function removeFillerWords(text: string): string {
   let cleaned = text;
 
   for (const pattern of FILLER_PATTERNS) {
@@ -227,24 +229,17 @@ export function useTranscriptFormatter() {
   function formatOutput(
     result: TranscriptionResult,
     format: string,
-    options?: { removeFillers?: boolean; customTemplate?: string }
+    options?: { customTemplate?: string }
   ): string {
-    let text = result.text;
-
-    // Apply filler word removal if enabled
-    if (options?.removeFillers) {
-      text = removeFillerWords(text);
-    }
-
     switch (format) {
       case 'json':
         // Use custom template if provided, otherwise use default JSON
         if (options?.customTemplate) {
-          return applyTemplateVariables(options.customTemplate, { ...result, text });
+          return applyTemplateVariables(options.customTemplate, result);
         }
-        return JSON.stringify({ ...result, text }, null, 2);
+        return JSON.stringify(result, null, 2);
       default:
-        return text;
+        return result.text;
     }
   }
 
