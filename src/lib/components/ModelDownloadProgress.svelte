@@ -28,6 +28,7 @@ SPDX-License-Identifier: MPL-2.0
   import { fade } from 'svelte/transition';
   import { modalController } from '#lib/stores/modalController.ts';
   import { launchUrl } from '#lib/utils/launchUrl.ts';
+  import { isMac } from '#lib/utils/platform.ts';
   import { cmdOpenDirectory, cmdGetModelsDir } from '#lib/ipc/commands.ts';
   import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
   import {
@@ -873,11 +874,15 @@ SPDX-License-Identifier: MPL-2.0
                 >
               </div>
               <div class="stat-box">
-                <span class="text-zinc-500 block">{t('modelDownload.minVram')}</span>
+                <span class="text-zinc-500 block"
+                  >{t(isMac() ? 'modelDownload.minMemory' : 'modelDownload.minVram')}</span
+                >
                 <span class="text-zinc-200 font-medium">{tempModel.minVram}</span>
               </div>
               <div class="stat-box">
-                <span class="text-zinc-500 block">{t('modelDownload.gpu')}</span>
+                <span class="text-zinc-500 block"
+                  >{t(isMac() ? 'modelDownload.chip' : 'modelDownload.gpu')}</span
+                >
                 {#if getGpuTooltip(tempModel.gpuRecommendation)}
                   <span
                     class="text-zinc-200 font-medium gpu-hint"
@@ -1077,7 +1082,9 @@ SPDX-License-Identifier: MPL-2.0
                 >
               </div>
               <div class="stat-box">
-                <span class="text-zinc-500 block">{t('modelDownload.minVram')}</span>
+                <span class="text-zinc-500 block"
+                  >{t(isMac() ? 'modelDownload.minMemory' : 'modelDownload.minVram')}</span
+                >
                 {#if getGpuTooltip(tempModel.minVram)}
                   <span
                     class="text-zinc-200 font-medium gpu-hint"
@@ -1088,7 +1095,9 @@ SPDX-License-Identifier: MPL-2.0
                 {/if}
               </div>
               <div class="stat-box">
-                <span class="text-zinc-500 block">{t('modelDownload.gpu')}</span>
+                <span class="text-zinc-500 block"
+                  >{t(isMac() ? 'modelDownload.chip' : 'modelDownload.gpu')}</span
+                >
                 {#if getGpuTooltip(tempModel.gpuRecommendation)}
                   <span
                     class="text-zinc-200 font-medium gpu-hint"

@@ -14,6 +14,7 @@
 
 import type { ModelDefinition, ModelCategory } from '#lib/types/models.ts';
 import type { GpuInfo } from '#lib/utils/GpuUtil.ts';
+import { isMac } from '#lib/utils/platform.ts';
 
 /**
  * Parse the `minVram` string on a `ModelDefinition` (e.g. `"4GB"`, `"512MB"`)
@@ -35,22 +36,25 @@ export function parseVramMb(minVram: string): number {
  * - For local models with a known `minVram`, the user's reported VRAM must
  *   meet or exceed it. If VRAM is unknown, we permit (and let the runtime
  *   surface failure rather than gate optimistically here).
+ * - A Mac shares its memory with the GPU, so there is no VRAM size to check.
  */
 export function isModelCompatible(
   model: ModelDefinition,
   gpuInfo: Pick<GpuInfo, 'vramMb'>,
-  ortAvailable: boolean
+  ortAvailable: boolean,
+  mac: boolean = isMac()
 ): boolean {
   if (!ortAvailable && model.format === 'onnx') return false;
   // whisper-small is the CPU fallback for old Macs - always compatible
   if (!ortAvailable && model.id === 'whisper-small') return true;
-  if (!gpuInfo.vramMb) return true;
+  if (mac || !gpuInfo.vramMb) return true;
   return gpuInfo.vramMb >= parseVramMb(model.minVram);
 }
 
 /**
  * Tooltip copy explaining a GPU recommendation. "RTX ..." tiers get a
- * "recommended, or equivalent - lower tiers may still work" hint;
+ * "recommended, or equivalent - lower tiers may still work" hint; Apple chips
+ * ("M1+") say which Macs run it;
  * "Potato" tiers get category-specific copy; anything else returns `null`.
  *
  * The wording differs per category:
@@ -69,6 +73,7 @@ export function getGpuTooltip(
   if (gpuRec.startsWith('RTX')) {
     return t('models.gpuRecTierHint').replace('{gpu}', gpuRec.replace(/\+$/, ''));
   }
+  if (/^M\d/.test(gpuRec)) return t('models.gpuRecMacHint');
   if (!gpuRec.includes('Potato')) return null;
   if (category !== 'transformation') return t('models.gpuRecPotatoVoice');
   if (gpuRec === 'Newer Potato') return t('models.gpuRecPotatoTransformNewer');

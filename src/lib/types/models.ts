@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+import { isMac } from '#lib/utils/platform.ts';
+
 /**
  * AI Model Configuration Types and Registry
  * Centralized model definitions supporting multiple backends (Candle, ONNX)
@@ -121,6 +123,8 @@ export interface ModelDefinition {
   /** Model leaves out filler words and repeats itself, driven by the "Remove Filler Words"
    *  setting on the Rust side. The frontend's filler regex must not run on its output. */
   supportsCleanMode?: boolean;
+  /** What differs on Apple Silicon: a chip and shared memory, not a graphics card and VRAM. */
+  mac?: Partial<Pick<ModelDefinition, 'gpuRecommendation' | 'minVram' | 'sizeBytes'>>;
   /** Turns `text` (a part of `description`) into a link that opens Settings searched for `settingsSearch`. */
   descriptionLink?: { text: string; settingsSearch: string };
 }
@@ -176,7 +180,7 @@ export function getSizeBadgeColor(category: SizeCategory): string {
 // Model Registry
 // ============================================================================
 
-export const MODEL_REGISTRY: ModelDefinition[] = [
+const MODEL_DEFINITIONS: ModelDefinition[] = [
   // ─────────────────────────────────────────────────────────────────────────
   // Whisper template (Candle backend, safetensors) - disabled.
   //
@@ -220,6 +224,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: '12x',
     minVram: '6GB',
     gpuRecommendation: 'RTX 3060+',
+    mac: { gpuRecommendation: 'M1+', minVram: '8GB' },
     repoId: 'istupakov/parakeet-tdt-0.6b-v3-onnx',
     parameters: '600M',
     languages: '25 EU Languages',
@@ -242,6 +247,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: '2-5x',
     minVram: 'None (GPU optional)',
     gpuRecommendation: 'Potato',
+    mac: { minVram: '8GB' },
     repoId: 'altunenes/parakeet-rs',
     parameters: '120M',
     languages: 'English',
@@ -266,6 +272,8 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: '2-6x',
     minVram: '4GB',
     gpuRecommendation: 'RTX 3060+',
+    // Not measured on a Mac: it takes ~6 GB of GPU memory on Windows, and a Mac shares its memory.
+    mac: { gpuRecommendation: 'M1+', minVram: '16GB' },
     repoId: 'andrewleech/qwen3-asr-0.6b-onnx',
     parameters: '0.6B',
     languages: '52 EU/APAC Languages',
@@ -295,6 +303,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: '2-5x',
     minVram: 'None (GPU optional)',
     gpuRecommendation: 'RTX 3060+',
+    mac: { gpuRecommendation: 'M1+', minVram: '8GB', sizeBytes: 767_000_000 },
     repoId: 'istupakov/cohere-transcribe-2.0-nano-onnx',
     parameters: '450M',
     languages: '14 Languages',
@@ -324,6 +333,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: 'fast',
     minVram: 'Potato',
     gpuRecommendation: 'Any GPU',
+    mac: { gpuRecommendation: 'Any Mac' },
     repoId: 'visheratin/t5-efficient-mini-grammar-correction',
     parameters: '31M',
     languages: 'English',
@@ -372,6 +382,13 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     isAlpha: true,
   },
 ];
+
+/** `model` as shown on this platform: its `mac` values win on a Mac. */
+export function withPlatformSpecs(model: ModelDefinition, mac: boolean = isMac()): ModelDefinition {
+  return mac ? { ...model, ...model.mac } : model;
+}
+
+export const MODEL_REGISTRY: ModelDefinition[] = MODEL_DEFINITIONS.map(m => withPlatformSpecs(m));
 
 // ============================================================================
 // BYO Custom Model types - mirror Rust `commands::custom_model` /
