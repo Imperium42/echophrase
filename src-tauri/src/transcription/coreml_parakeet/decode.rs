@@ -433,10 +433,11 @@ impl Pipeline {
                     active = t < effective_len;
                 }
 
-                // A token whose duration runs past the end is NOT accepted
-                // here (`active` is already false). The flush below asks
-                // again near the end and recovers it.
-                if active && !is_blank {
+                // A token whose duration runs past the end: the recording's
+                // last window takes it, as the ONNX engine does. An interior
+                // window leaves it to the flush below and the next window.
+                let at_recording_end = options.is_last && decided_at < effective_len;
+                if (active || at_recording_end) && !is_blank {
                     accepted += 1;
                     if accepted > MAX_TOKENS_PER_WINDOW {
                         active = false;
@@ -478,7 +479,7 @@ impl Pipeline {
         }
 
         // Pending-token flush: ask the joint a few more times around the last
-        // frames, to recover a token predicted at the very end.
+        // frames, to recover a mark it held back (see `flush_accepts`).
         let readable = encoder_len.min(frame_count);
         let mut steps = 0usize;
         let mut blanks = 0usize;
@@ -496,11 +497,12 @@ impl Pipeline {
                 if token == BLANK {
                     blanks += 1;
                 } else {
-                    // An interior window flushes only what its pause left
-                    // pending: a mark, or the end of the word in progress. A
-                    // new word at its last frame is not in its audio.
                     let id = token as u32;
-                    if !options.is_last && !vocab.is_punctuation(id) && vocab.starts_word(id) {
+                    if !flush_accepts(
+                        options.is_last,
+                        vocab.is_punctuation(id),
+                        vocab.starts_word(id),
+                    ) {
                         stop = true;
                         return Ok(());
                     }
@@ -525,6 +527,16 @@ impl Pipeline {
         }
         Ok(decoded)
     }
+}
+
+/// Whether the flush may keep a token. It asks about frames that were already
+/// decoded, so any new word it gets is a guess at what would have come next.
+/// At the end of the recording only a mark is kept: accepting more made up
+/// words when a recording stopped mid-sentence ("The doctor" became "The
+/// doctors were a very"). An interior window may also finish the word in
+/// progress; the next window decodes the same audio.
+fn flush_accepts(is_last: bool, is_punctuation: bool, starts_word: bool) -> bool {
+    is_punctuation || (!is_last && !starts_word)
 }
 
 /// Whether an empty decode deserves a retry: at least 2 s, and not silence.
@@ -571,6 +583,18 @@ mod tests {
         assert!(!holds_sound(&vec![0.001; 32_000], 32_000), "silence");
         // Padding counts as audio when it is declared.
         assert!(!holds_sound(&vec![0.01; 2_000], 32_000));
+    }
+
+    #[test]
+    fn the_flush_never_adds_words_at_the_end_of_the_recording() {
+        let (mark, word_start) = (true, true);
+        assert!(flush_accepts(true, mark, false));
+        assert!(!flush_accepts(true, !mark, word_start));
+        assert!(!flush_accepts(true, !mark, !word_start));
+        // An interior window may finish its word, not start another.
+        assert!(flush_accepts(false, mark, false));
+        assert!(flush_accepts(false, !mark, !word_start));
+        assert!(!flush_accepts(false, !mark, word_start));
     }
 
     #[test]

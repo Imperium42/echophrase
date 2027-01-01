@@ -2,6 +2,12 @@
 
 All notable changes to Echophrase will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- macOS: with Parakeet on the GPU, stopping a recording mid-sentence no longer adds words you did not say.
+- macOS: with Parakeet on the GPU, a word could come out twice in recordings over 15 seconds.
+
 ## [v1.6.0] - 2027-01-01
 <!-- discord: new mac gpu support for parakeet and cohere nano (up to 4x faster), faster qwen3-asr on mac, removed custom onnx models -->
 
