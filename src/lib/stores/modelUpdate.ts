@@ -22,6 +22,30 @@ export interface ModelUpdateInfo {
   modelId: string;
   modelName: string;
   sizeMb: number;
+  /** The update adds a second copy of the model and keeps the first. */
+  keepsOriginal: boolean;
+}
+
+/** Mirrors Rust `OldModelInfo`: a copy of a model the GPU variant replaced. */
+export interface OldModelInfo {
+  modelId: string;
+  modelName: string;
+  sizeMb: number;
+}
+
+/** OS-appropriate wording for "show in the file manager". */
+export function revealLabelKey(platform: string | null | undefined): string {
+  if (platform === 'macos') return 'modelUpdate.showCurrentFinder';
+  if (platform === 'linux') return 'modelUpdate.showCurrentFiles';
+  return 'modelUpdate.showCurrentExplorer';
+}
+
+export async function revealModelFiles(modelId: string): Promise<void> {
+  try {
+    await mustInvoke('reveal_model_files', { modelId });
+  } catch (err) {
+    appWarn(`[ModelUpdate] could not show ${modelId}: ${err}`);
+  }
 }
 
 export type ModelUpdatePhase = 'idle' | 'downloading' | 'reloading' | 'failed';
@@ -90,6 +114,9 @@ export async function applyModelUpdate(): Promise<void> {
     modelUpdatePhase.set('reloading');
     // The normal preload would find the model already loaded and do nothing.
     await modelStore.reloadModel();
+    // An update can move the model to the GPU: the badge must say so right away.
+    const { executionProviderStore } = await import('#lib/stores/executionProvider.ts');
+    await executionProviderStore.refresh(info.modelId);
 
     appLog(`[ModelUpdate] ${info.id} applied to ${info.modelId}`);
     pendingModelUpdate.set(null);

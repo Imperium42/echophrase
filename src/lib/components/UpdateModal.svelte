@@ -25,6 +25,9 @@ SPDX-License-Identifier: MPL-2.0
     confirmLabel?: string;
     /** One muted line under the notes. */
     footnote?: string;
+    /** A text link under the footnote (eg "Show current model in Finder"). */
+    linkLabel?: string;
+    onLink?: () => void;
     /** While set, replaces the confirm button with this status text (work in progress). */
     busyLabel?: string;
     /** Shown in place of the footnote when the update failed. */
@@ -51,6 +54,8 @@ SPDX-License-Identifier: MPL-2.0
     subtitle,
     confirmLabel,
     footnote = '',
+    linkLabel = '',
+    onLink,
     busyLabel = '',
     errorText = '',
     managedUpgrade = null,
@@ -184,14 +189,20 @@ SPDX-License-Identifier: MPL-2.0
     {:else if footnote}
       <p class="update-footnote">{footnote}</p>
     {/if}
+    {#if linkLabel && onLink && !errorText}
+      <button type="button" class="text-link footnote-link" onclick={onLink}>{linkLabel}</button>
+    {/if}
 
     <div class="update-actions">
       {#if acknowledgeOnly}
         <button class="update-btn" onclick={onLater}>{confirmLabel ?? t('update.close')}</button>
       {:else}
-        <button class="later-btn" onclick={onLater}>
-          {managedUpgrade ? t('update.close') : t('update.later')}
-        </button>
+        <!-- Once the update has started there is nothing to postpone: only the status shows. -->
+        {#if !busyLabel}
+          <button class="later-btn" onclick={onLater}>
+            {managedUpgrade ? t('update.close') : t('update.later')}
+          </button>
+        {/if}
         {#if managedUpgrade}
           <!-- Nothing to install here: the package manager does it. -->
         {:else if busyLabel}
@@ -410,6 +421,11 @@ SPDX-License-Identifier: MPL-2.0
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+
+  .footnote-link {
+    align-self: flex-start;
+    font-size: 0.75rem;
   }
 
   .text-link:hover {

@@ -20,6 +20,7 @@
 mod config;
 mod dither;
 mod encoder;
+pub(crate) use encoder::has_gpu_encoder;
 mod mel;
 mod model;
 mod onnx_patch;

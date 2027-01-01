@@ -31,6 +31,7 @@ SPDX-License-Identifier: MPL-2.0
     initUpdater,
     openReleaseNotes,
     managedUpgrade,
+    endOfLife,
   } from '#lib/stores/updater.ts';
 
   let verboseLogs = $state(isVerboseLoggingEnabled());
@@ -64,6 +65,8 @@ SPDX-License-Identifier: MPL-2.0
   async function handleCheckUpdates() {
     const hasUpdate = await checkForUpdates(false);
     if (hasUpdate === true) return;
+    // An end-of-life OS gets its own note below, never "Latest".
+    if ($endOfLife && hasUpdate === false) return;
     // null = the check itself failed (offline, bad manifest). Never claim "Latest"
     // in that case - we have no idea whether this build is current.
     showLatest = hasUpdate === false;
@@ -229,6 +232,17 @@ SPDX-License-Identifier: MPL-2.0
       </div>
     </div>
   </div>
+
+  {#if $endOfLife}
+    <div class="managed-upgrade" role="status">
+      <p>
+        {t('about.endOfLife', {
+          version: $endOfLife.osVersion ?? '',
+          minimum: $endOfLife.minimumVersion ?? '',
+        })}
+      </p>
+    </div>
+  {/if}
 
   {#if $managedUpgrade}
     <div class="managed-upgrade" role="status">

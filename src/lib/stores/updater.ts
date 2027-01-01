@@ -68,6 +68,54 @@ export const showUpdateModal = writable(false);
  */
 export const managedUpgrade = writable<{ version: string; command: string | null } | null>(null);
 
+/**
+ * Set on an OS version that no newer release runs on (macOS 13 and older). The
+ * app then never offers an update: it shows the end-of-life notice once, when
+ * the first newer release appears, and stops checking on this machine.
+ */
+export const endOfLife = writable<{
+  osVersion: string | null;
+  minimumVersion: string | null;
+} | null>(null);
+
+/** The end-of-life notice, shown in place of the update prompt. */
+export const showEndOfLifeModal = writable(false);
+
+const UPDATE_CHECKS_STOPPED_KEY = 'echophrase_update_checks_stopped';
+
+function updateChecksStopped(): boolean {
+  return (
+    typeof localStorage !== 'undefined' && localStorage.getItem(UPDATE_CHECKS_STOPPED_KEY) === '1'
+  );
+}
+
+function setUpdateChecksStopped(stopped: boolean): void {
+  if (typeof localStorage === 'undefined') return;
+  if (stopped) localStorage.setItem(UPDATE_CHECKS_STOPPED_KEY, '1');
+  else localStorage.removeItem(UPDATE_CHECKS_STOPPED_KEY);
+}
+
+/**
+ * The check on an end-of-life OS. Read-only: nothing is downloaded or installed.
+ * Once a newer release exists, the notice is shown and no later check is made,
+ * so this machine stops contacting the update server.
+ */
+async function checkOnEndOfLifeOs(): Promise<boolean | null> {
+  state.update(s => ({ ...s, status: 'idle' }));
+  if (updateChecksStopped()) return false;
+  try {
+    const { check } = await import('@tauri-apps/plugin-updater');
+    const update = await check();
+    if (!update?.available) return false;
+    setUpdateChecksStopped(true);
+    showEndOfLifeModal.set(true);
+    return false;
+  } catch (error) {
+    console.error('[Updater] End-of-life check failed:', error);
+    return null;
+  }
+}
+
 /** Open the update modal (used by UpdateBanner). */
 export function openUpdateModal(): void {
   showUpdateModal.set(true);
@@ -132,6 +180,17 @@ export async function checkForUpdates(silent = false): Promise<boolean | null> {
   if (get(state).status === 'checking' || get(state).status === 'downloading') {
     return false;
   }
+
+  // An OS no newer release runs on: never offer an update it cannot launch.
+  const { getOsSupport } = await import('#lib/utils/osSupport.ts');
+  const os = await getOsSupport();
+  if (os.endOfLife) {
+    endOfLife.set({ osVersion: os.osVersion, minimumVersion: os.minimumVersion });
+    return checkOnEndOfLifeOs();
+  }
+  // The OS was updated since: check again as usual.
+  endOfLife.set(null);
+  setUpdateChecksStopped(false);
 
   // Package-manager installs (Scoop/winget/brew) are upgraded by the manager.
   // Guarding here - not just at the startup call site - also covers the manual
@@ -257,6 +316,14 @@ export async function downloadAndInstall(): Promise<void> {
   const { isManagedInstall } = await import('#lib/utils/managedInstall.ts');
   if (await isManagedInstall()) {
     console.log('[Updater] Managed install; refusing to self-install an update.');
+    state.update(s => ({ ...s, status: 'idle' }));
+    return;
+  }
+
+  // Same guard as checkForUpdates(): a newer release would not launch on this OS.
+  const { getOsSupport } = await import('#lib/utils/osSupport.ts');
+  if ((await getOsSupport()).endOfLife) {
+    console.log('[Updater] End-of-life OS; refusing to install an update.');
     state.update(s => ({ ...s, status: 'idle' }));
     return;
   }

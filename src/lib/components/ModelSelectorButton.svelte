@@ -61,6 +61,19 @@ SPDX-License-Identifier: MPL-2.0
 
   // Execution provider from centralized store
   let activeProvider = $derived($demoSession ? demoProvider() : $executionProviderStore.active);
+  // The model itself runs on the CPU here (eg Parakeet on a Mac): plain, not a warning.
+  let cpuByDesign = $derived(
+    $demoSession ? demoProvider() === 'cpu' : $executionProviderStore.cpuByDesign
+  );
+  // The provider depends on the model, so ask again when the model changes.
+  let providerShownFor: string | undefined;
+  $effect(() => {
+    const model = $modelStore.selectedModel;
+    if (!model || model === providerShownFor) return;
+    const first = providerShownFor === undefined;
+    providerShownFor = model;
+    if (!first) void executionProviderStore.refresh(model);
+  });
 
   // Short labels for display
   const providerShortLabels: Record<string, string> = {
@@ -149,13 +162,15 @@ SPDX-License-Identifier: MPL-2.0
       {#if activeProvider && ($demoSession || !$executionProviderStore.isLoading)}
         <button
           class="px-3 py-2 text-[10px] font-medium transition-colors duration-150 hover:bg-zinc-800/80 cursor-pointer {activeProvider ===
-          'cpu'
+            'cpu' && !cpuByDesign
             ? 'text-amber-400'
             : 'text-zinc-400 hover:text-zinc-200'}"
           onclick={openGpuSettings}
-          title={providerFullLabelKeys[activeProvider]
-            ? t(providerFullLabelKeys[activeProvider])
-            : activeProvider}
+          title={cpuByDesign
+            ? t('modelSelector.gpuCpuByDesign')
+            : providerFullLabelKeys[activeProvider]
+              ? t(providerFullLabelKeys[activeProvider])
+              : activeProvider}
         >
           {providerShortLabels[activeProvider] || activeProvider.toUpperCase()}
         </button>

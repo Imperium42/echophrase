@@ -150,6 +150,7 @@
   "about": {
     "title": "關於",
     "managedUpdateAvailable": "版本 {version} 已推出。要升級，請執行：",
+    "endOfLife": "這台 Mac 已停止更新：Echophrase 現在需要 macOS {minimum} 或更新版本，而這台 Mac 執行的是 macOS {version}。目前的版本仍可繼續使用。",
     "copied": "已複製",
     "copyCommand": "複製升級指令",
     "latest": "已是最新",
@@ -600,6 +601,7 @@
     "gpuDirectml": "GPU 加速：DirectML（Windows）",
     "gpuCpu": "GPU 加速：CPU（較慢 - 不建議使用）",
     "gpuCoreml": "GPU 加速：Apple CoreML",
+    "gpuCpuByDesign": "在 CPU 上執行：此模型在這台裝置上不使用 GPU",
     "transformEnabled": "Transform：後處理 LLM 鏈（已啟用）",
     "transformDisabled": "Transform：後處理 LLM 鏈（已停用）",
     "transformSetupNeeded": "需下載 Transform 模型 - 點擊以設定"
@@ -610,7 +612,12 @@
     "idleUnloadPrefix": "閒置",
     "idleUnloadSuffix": "分鐘",
     "idleUnloadHint": "預設關閉。開啟後，Echophrase 會在這麼多分鐘沒有錄音時釋放語音模型佔用的記憶體（包含 GPU 記憶體），在你玩遊戲而 Echophrase 縮在系統匣時特別有用。代價是：下次錄音需要重新載入模型，一般 GPU 約需 7 秒（較慢的電腦或新 GPU 第一次載入會更久），且會在你說話的同時載入。",
-    "idleUnloadMinutesAria": "卸載模型前的閒置分鐘數"
+    "idleUnloadMinutesAria": "卸載模型前的閒置分鐘數",
+    "oldModelLabel": "{model} 的舊版副本",
+    "oldModelHint": "目前使用的是 GPU 版本，這份較舊的 CPU 副本已不再載入。它會保留作為備援：GPU 版本發生問題，或你在「GPU 加速」中選擇 CPU 時才會用到。刪除可釋出空間；只有在你要求時才會重新下載。",
+    "oldModelDelete": "刪除",
+    "oldModelConfirmTitle": "要刪除舊的模型副本嗎？",
+    "oldModelConfirmMessage": "這會刪除 {model} 較舊的 CPU 副本（{size}）。GPU 版本仍可正常使用。沒有舊副本後，GPU 版本發生問題時就沒有備援，而選擇 CPU 時需要重新下載模型。"
   },
   "gpu": {
     "title": "GPU 加速",
@@ -630,7 +637,8 @@
     "providerCpuReason": "強制使用 CPU 給馬鈴薯設備 - 適合節省電力或 GPU 忙於其他工作時。",
     "tooltipAuto": "Echophrase 在執行時列出所有可用裝置並選擇最快的（DirectML > CoreML > NPU > CPU）。",
     "tooltipDirectml": "內建於 Windows。適用於任何 GPU（NVIDIA、AMD、Intel）。",
-    "tooltipCoreml": "原生 Apple Silicon 加速。Mac 上的最佳效能。",
+    "tooltipCoreml": "Apple Core ML 加速，適用於支援的模型。Parakeet TDT v3 安裝模型更新後會使用 GPU，在此之前以 CPU 執行。",
+    "cpuByDesign": "所選模型在這台裝置上以 CPU 執行，不受此處選項影響。",
     "tooltipCpu": "警告：不推薦。轉錄速度非常慢且準確度降低。老實說，如果你必須用 CPU，這個應用程式會讓你很抓狂 ;)",
     "metalRequiresMacos13": "Metal GPU 需要 macOS 13 (Ventura) 或更新版本。您的 Mac 使用 CPU 模式。",
     "metalUnavailable": "使用 CPU（此 macOS 版本不支援 Metal）",
@@ -651,8 +659,12 @@
     "reloading": "正在重新載入模型...",
     "failed": "模型更新失敗。下次啟動應用程式時會再次提供。",
     "notes": {
-      "parakeet-tdt-fast-decoder": "### 轉錄更快\n- 較長的語音輸入（約 30 秒）轉錄速度最多提升 15%，短的維持原本的速度。\n- 只為你已安裝的模型加入一個小檔案（18 MB），不會重新下載其他內容。"
-    }
+      "parakeet-tdt-fast-decoder": "### 轉錄更快\n- 較長的語音輸入（約 30 秒）轉錄速度最多提升 15%，短的維持原本的速度。\n- 只為你已安裝的模型加入一個小檔案（18 MB），不會重新下載其他內容。",
+      "parakeet-tdt-coreml": "### 使用 Mac 的 GPU\n- 轉錄速度約快 2.5 到 4 倍。此數據在 M5 Pro 上測得，實際提升依 Mac 機型而異。\n- 會從 Hugging Face 下載此模型專為 Apple GPU 與神經網路引擎打造的版本（483 MB）。\n- 你現有的模型會保留作為備援。開始使用 GPU 版本後，可以在「設定 > 最佳化」中刪除它。"
+    },
+    "showCurrentFinder": "在 Finder 中顯示目前的模型",
+    "showCurrentExplorer": "在檔案總管中顯示目前的模型",
+    "showCurrentFiles": "在檔案管理員中顯示目前的模型"
   },
   "update": {
     "managedLead": "請使用套件管理員升級：",
@@ -677,6 +689,12 @@
     "error": "更新失敗",
     "retry": "重試",
     "close": "關閉"
+  },
+  "endOfLife": {
+    "title": "這是適用於你的 Mac 的最後一個版本",
+    "subtitle": "已不再支援 macOS {version}",
+    "gotIt": "知道了",
+    "notes": "Echophrase 現在需要 **macOS {minimum} 或更新版本**。這台 Mac 執行的是 macOS {version}，因此這是它能使用的最後一個版本。\n\n- 目前的版本會照常運作。\n- Echophrase 不會再在這台 Mac 上檢查更新。\n- 若要取得新版本，請先更新 macOS，再到「設定 > 關於」使用「檢查更新」。"
   },
   "whatsNew": {
     "title": "新功能",
@@ -804,7 +822,7 @@
     "model": "模型, 語音模型, 下載, AI, 轉錄, 辨識, whisper, cohere, 多語言, 多語, 中文, 日文, 日語, 韓文, 韓語, 阿拉伯文, 阿拉伯語",
     "customModel": "自訂模型, 匯入, 導入, ONNX, huggingface",
     "gpu": "GPU, 顯示卡, 顯卡, 加速, 硬體加速, DirectML, VRAM, 顯存",
-    "optimization": "最佳化, 優化, 記憶體, 卸載, 閒置, 遊戲, 效能, VRAM",
+    "optimization": "最佳化, 優化, 記憶體, 卸載, 閒置, 遊戲, 效能, VRAM，舊模型，刪除模型，釋出空間，磁碟",
     "transform": "轉換, 文法, 語法, 改寫, 規則, 後處理, AI",
     "output": "輸出, 剪貼簿, 貼上, 複製, 檔案, 儲存",
     "audio": "音訊, 音頻, 麥克風, 輸入, 裝置, 錄音裝置",
