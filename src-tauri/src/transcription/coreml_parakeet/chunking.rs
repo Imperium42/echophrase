@@ -296,8 +296,9 @@ pub(super) fn plan_windows(samples: &[f32]) -> Vec<Window> {
 /// of per-frame RMS (digital-silence frames left out), kept between the floor
 /// and the ceiling. An absolute gate would never fire on a quiet recording.
 pub(super) fn adaptive_speech_threshold(samples: &[f32]) -> f32 {
-    let mut levels: Vec<f32> = samples
-        .chunks_exact(FRAME_SAMPLES)
+    let (frames, _) = samples.as_chunks::<FRAME_SAMPLES>();
+    let mut levels: Vec<f32> = frames
+        .iter()
         .filter_map(|frame| {
             let sum: f32 = frame.iter().map(|s| s * s).sum();
             (sum > 0.0).then(|| (sum / frame.len() as f32).sqrt())
@@ -319,8 +320,11 @@ pub(super) fn has_quiet_tail(window: &[f32], threshold: f32) -> bool {
     if window.len() < QUIET_TAIL_FRAMES * FRAME_SAMPLES {
         return false;
     }
-    window
-        .rchunks_exact(FRAME_SAMPLES)
+    // Whole frames counted from the end of the window.
+    let (_, frames) = window.as_rchunks::<FRAME_SAMPLES>();
+    frames
+        .iter()
+        .rev()
         .take(QUIET_TAIL_FRAMES)
         .all(|frame| rms(frame) < threshold)
 }
