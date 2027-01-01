@@ -563,10 +563,11 @@ One Apple M5 Pro (24 GB, macOS 27.0.1), release build, through the app's own loa
 |---|---:|---:|---:|
 | 5 s | 89 ms | 35 ms | 2.5x |
 | 15 s | 231 ms | 59 ms | 3.9x |
-| 30 s | 453 ms | 176 ms | 2.6x |
-| 60 s | 922 ms | 291 ms | 3.2x |
-| 3 min 54 s | 3606 ms | 1040 ms | 3.5x |
+| 30 s | 453 ms | 101 ms | 4.5x |
+| 60 s | 922 ms | 139 ms | 6.6x |
+| 3 min 54 s | 3606 ms | 467 ms | 7.7x |
 
+- The three longer Core ML rows were measured again on 2027-01-02, when windows started to be decoded in parallel (`PARALLEL_DECODERS`). One window at a time took 176, 291 and 1040 ms. The transcripts of 737 test clips did not change.
 - Load plus first clip: 3.2 s CPU, 4.6 s Core ML.
 - Peak process memory (`ri_lifetime_max_phys_footprint`): 2747 MB CPU, 198 MB Core ML. The Core ML figure may not count memory held on the GPU side.
 - Not measured: other Macs, real recorded speech, a cold first load, clips over 4 minutes.
