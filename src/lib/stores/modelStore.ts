@@ -238,10 +238,17 @@ function createModelStore() {
         if (shouldPreload) {
           appLog(`[ModelStore] swapping loaded model to ${modelId}`);
           markPreloadQueued();
-          void reloadModel().catch(err => {
-            appWarn(`[ModelStore] preload after switch failed: ${err}`);
-            markPreloadAbandoned();
-          });
+          void reloadModel()
+            .then(async () => {
+              // A Model Update is only ever offered for the model in use: at
+              // startup, and here when the user switches to one that has it.
+              const { checkForModelUpdate } = await import('#lib/stores/modelUpdate.ts');
+              await checkForModelUpdate();
+            })
+            .catch(err => {
+              appWarn(`[ModelStore] preload after switch failed: ${err}`);
+              markPreloadAbandoned();
+            });
         } else {
           // Caller preloads itself later. Still drop the stale model so the
           // previous selection isn't left resident holding VRAM.

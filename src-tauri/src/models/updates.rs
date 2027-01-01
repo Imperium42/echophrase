@@ -217,13 +217,14 @@ pub fn own_repo_dir(entry: &super::ModelRegistryEntry) -> Option<PathBuf> {
     Some(cache.join(super::utils::repo_to_cache_name(entry.repo_id)))
 }
 
-/// Old copies that can be deleted now. Empty unless a variant is in use.
+/// Old copies that can be deleted now. Empty unless a variant is loaded and
+/// running: files on disk are not enough, the variant must have proven it
+/// loads on this machine before the only other copy can go.
 pub fn old_models() -> Vec<OldModel> {
-    let provider = crate::transcription::onnx_backend::get_preferred_provider();
     MODEL_UPDATES
         .iter()
         .filter(|update| update.source.is_some())
-        .filter(|update| crate::transcription::accelerated::available(update.model_id, provider))
+        .filter(|update| crate::transcription::accelerated::is_active(update.model_id))
         .filter_map(|update| {
             let entry = super::get_model_info(update.model_id)?;
             let path = own_repo_dir(&entry)?;

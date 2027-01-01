@@ -83,6 +83,13 @@ fn ensure_loaded<'a>(slot: &'a mut Option<Loaded>, model_id: &str) -> Option<&'a
         *slot = None;
         return None;
     }
+    // Asked on every call, not only at load: when the user switches to the CPU
+    // the loaded variant must stop being used, or the badge and the loader
+    // would disagree until the next reload.
+    if !applies(model_id) {
+        *slot = None;
+        return None;
+    }
     if slot.as_ref().is_none_or(|l| l.model_id != model_id) {
         *slot = None;
         let started = std::time::Instant::now();
@@ -108,10 +115,40 @@ fn ensure_loaded<'a>(slot: &'a mut Option<Loaded>, model_id: &str) -> Option<&'a
     slot.as_mut()
 }
 
+/// Whether `model_id` has a variant that the chosen provider uses right now.
+fn applies(model_id: &str) -> bool {
+    #[cfg(test)]
+    if model_id == tests::FAKE_MODEL {
+        return true;
+    }
+    let provider = super::onnx_backend::get_preferred_provider();
+    crate::models::updates::installed_coreml_dir(model_id, provider).is_some()
+}
+
+/// Whether the model's own (CPU) files are on disk to fall back to.
+fn has_cpu_copy(model_id: &str) -> bool {
+    #[cfg(test)]
+    if model_id == tests::FAKE_MODEL {
+        return tests::FAKE_HAS_CPU_COPY.load(Ordering::SeqCst);
+    }
+    crate::models::get_model_info(model_id).is_some_and(|entry| entry.own_files_downloaded())
+}
+
 fn give_up(model_id: &str, step: &str, error: &anyhow::Error) {
-    FAILED.store(true, Ordering::SeqCst);
+    // With the model's own files deleted (Settings > Optimization) there is no
+    // CPU path to hand over to: keep the variant eligible, so the next call
+    // loads it again, where switching it off would end dictation for the session.
+    let has_fallback = has_cpu_copy(model_id);
+    if has_fallback {
+        FAILED.store(true, Ordering::SeqCst);
+    }
     log::warn!(
-        "[Accelerated] {model_id}: {step} failed, using the CPU for the rest of this session: {error:#}"
+        "[Accelerated] {model_id}: {step} failed ({}): {error:#}",
+        if has_fallback {
+            "using the CPU for the rest of this session"
+        } else {
+            "no CPU copy on disk, the GPU version is tried again next time"
+        }
     );
 }
 
@@ -145,9 +182,8 @@ pub fn available(model_id: &str, provider: super::ExecutionProviderType) -> bool
         && crate::models::updates::installed_coreml_dir(model_id, provider).is_some()
 }
 
-/// Whether `model_id` is running from its variant right now.
-#[cfg(test)]
-fn is_active(model_id: &str) -> bool {
+/// Whether `model_id` is loaded from its variant right now.
+pub fn is_active(model_id: &str) -> bool {
     LOADED
         .lock()
         .as_ref()
@@ -164,6 +200,9 @@ pub fn unload() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(super) const FAKE_MODEL: &str = "m";
+    pub(super) static FAKE_HAS_CPU_COPY: AtomicBool = AtomicBool::new(true);
 
     struct Fake(bool);
     impl Variant for Fake {
@@ -203,6 +242,15 @@ mod tests {
         unload();
         put(true);
         assert_eq!(transcribe("m", &[0.0]).as_deref(), Some("hello"));
+
+        // With the CPU copy deleted there is nothing to hand over to: the
+        // variant stays eligible and works again on the next call.
+        FAKE_HAS_CPU_COPY.store(false, Ordering::SeqCst);
+        put(false);
+        assert_eq!(transcribe("m", &[0.0]), None);
+        put(true);
+        assert_eq!(transcribe("m", &[0.0]).as_deref(), Some("hello"));
+        FAKE_HAS_CPU_COPY.store(true, Ordering::SeqCst);
         unload();
     }
 }

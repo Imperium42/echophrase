@@ -91,22 +91,25 @@ pub async fn reveal_model_files(model_id: String) -> Result<(), String> {
         .filter(|dir| dir.is_dir())
         .ok_or_else(|| format!("{model_id} has no files on disk"))?;
 
-    #[cfg(target_os = "macos")]
-    let shown = std::process::Command::new("open")
-        .arg("-R")
-        .arg(&dir)
-        .spawn();
-    #[cfg(target_os = "windows")]
-    let shown = std::process::Command::new("explorer")
-        .arg(format!("/select,{}", dir.display()))
-        .spawn();
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let shown: std::io::Result<()> = {
+    {
         // No "select" there: open the folder that holds it.
         let parent = dir.parent().unwrap_or(&dir).to_string_lossy().to_string();
-        return super::output::open_directory(parent).await;
-    };
-    shown
-        .map(drop)
-        .map_err(|e| format!("Could not show the model: {e}"))
+        super::output::open_directory(parent).await
+    }
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        #[cfg(target_os = "macos")]
+        let shown = std::process::Command::new("open")
+            .arg("-R")
+            .arg(&dir)
+            .spawn();
+        #[cfg(target_os = "windows")]
+        let shown = std::process::Command::new("explorer")
+            .arg(format!("/select,{}", dir.display()))
+            .spawn();
+        shown
+            .map(drop)
+            .map_err(|e| format!("Could not show the model: {e}"))
+    }
 }

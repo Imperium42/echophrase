@@ -95,6 +95,11 @@ impl ModelRegistryEntry {
         if crate::transcription::accelerated::available(self.id, provider) {
             return true;
         }
+        self.own_files_downloaded()
+    }
+
+    /// Whether the model's own files (not an accelerated variant's) are on disk.
+    pub fn own_files_downloaded(&self) -> bool {
         if self.bundled {
             return match resolve_bundled_resource_dir(self) {
                 Some(dir) => self.checker.is_downloaded(&dir),

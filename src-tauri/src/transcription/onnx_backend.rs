@@ -452,6 +452,11 @@ fn transcribe_parakeet_v3(model_id: &str, samples: &[f32]) -> Result<String> {
     // its own windowing for long audio. `None` falls through to ONNX below.
     if let Some(text) = super::accelerated::transcribe(model_id, samples) {
         crate::stop_timing::mark("inference");
+        // The variant took over mid-session (the user switched from CPU to
+        // GPU): do not keep the ONNX model (about 2.7 GB) loaded beside it.
+        if let Some(mut cache) = CACHED_PARAKEET_TDT.try_lock() {
+            *cache = None;
+        }
         return Ok(text);
     }
 

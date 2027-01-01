@@ -174,6 +174,12 @@ SPDX-License-Identifier: MPL-2.0
       // 'auto' clears the override; Rust translates it to execution_provider = None
       await invoke('set_preferred_execution_provider', { provider });
       selectError = null;
+      // On Mac the choice picks between two copies of the model (Core ML or
+      // CPU), so load the right one now instead of inside the next dictation.
+      if (isMac()) {
+        const { modelStore } = await import('#lib/stores/modelStore.ts');
+        void modelStore.reloadModel().catch(e => console.error('[GpuAcceleration] reload:', e));
+      }
       // Keep the main chip and the Active row in step with the new choice.
       await executionProviderStore.refresh();
       const fresh = await invoke<ExecutionProviderSelection>('get_execution_provider');
