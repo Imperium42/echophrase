@@ -80,7 +80,7 @@ To do only that step: `bun run setup:ort`.
 
 | Feature | Minimum macOS | Notes |
 |---------|--------------|-------|
-| App (supported minimum) | 14.0+ | ADR 0011. macOS 13 gets an end-of-life notice and no further updates |
+| App (supported minimum) | 14.0+ | ADR 0026. macOS 13 gets an end-of-life notice and no further updates |
 | App (still launches on) | 13.3+ | `minimumSystemVersion` in `tauri.conf.json5`: kept at 13.3 so an install on macOS 13 that updates can still start and show the notice |
 | Core ML Parakeet models | 14.0+ | The model files are Core ML spec version 8 (`availability.macOS = 14.0`) |
 | Tailwind v4 gradients (oklab) | 13.1+ | Safari 16.2 |

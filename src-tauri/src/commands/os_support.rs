@@ -4,7 +4,7 @@
 
 //! Whether this OS version still gets new releases.
 //!
-//! Newer releases need macOS 14 (ADR 0011). An install on an older macOS must
+//! Newer releases need macOS 14 (ADR 0026). An install on an older macOS must
 //! not be handed an update it cannot run, so the updater asks here first and
 //! shows an end-of-life notice instead (`src/lib/stores/updater.ts`).
 
