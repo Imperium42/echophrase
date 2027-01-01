@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.6.1] - 2027-01-02
+<!-- discord: fixed made-up and doubled words with parakeet on the mac gpu -->
 
 ### Fixed
 - macOS: with Parakeet on the GPU, stopping a recording mid-sentence no longer adds words you did not say.
