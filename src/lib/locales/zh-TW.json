@@ -517,7 +517,7 @@
     "gpuDirectml": "GPU 加速：DirectML（Windows）",
     "gpuCpu": "GPU 加速：CPU（較慢 - 不建議使用）",
     "gpuCoreml": "GPU 加速：Apple CoreML",
-    "gpuCpuByDesign": "在 CPU 上執行：此模型在這台裝置上不使用 GPU",
+    "gpuCpuByDesign": "以 CPU 執行：在目前的設定下，此模型不使用 GPU",
     "transformEnabled": "Transform：後處理 LLM 鏈（已啟用）",
     "transformDisabled": "Transform：後處理 LLM 鏈（已停用）",
     "transformSetupNeeded": "需下載 Transform 模型 - 點擊以設定"
@@ -554,7 +554,7 @@
     "tooltipAuto": "Echophrase 在執行時列出所有可用裝置並選擇最快的（DirectML > CoreML > NPU > CPU）。",
     "tooltipDirectml": "內建於 Windows。適用於任何 GPU（NVIDIA、AMD、Intel）。",
     "tooltipCoreml": "Apple Core ML 加速，適用於支援的模型。Parakeet TDT v3 安裝模型更新後會使用 GPU，在此之前以 CPU 執行。",
-    "cpuByDesign": "所選模型在這台裝置上以 CPU 執行，不受此處選項影響。",
+    "cpuByDesign": "使用此選項時，所選模型在這台裝置上以 CPU 執行。",
     "tooltipCpu": "警告：不推薦。轉錄速度非常慢且準確度降低。老實說，如果你必須用 CPU，這個應用程式會讓你很抓狂 ;)",
     "metalRequiresMacos13": "Metal GPU 需要 macOS 13 (Ventura) 或更新版本。您的 Mac 使用 CPU 模式。",
     "metalUnavailable": "使用 CPU（此 macOS 版本不支援 Metal）",

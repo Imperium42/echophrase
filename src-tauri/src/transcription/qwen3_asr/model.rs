@@ -269,10 +269,11 @@ impl Qwen3AsrModel {
 }
 
 /// Create an ORT session honoring the user's execution-provider preference,
-/// mirroring the policy in `onnx_backend.rs` (auto-device by default).
+/// mirroring the policy in `onnx_backend.rs` (auto-device by default, except
+/// where that is slower than the CPU: see `auto_means_cpu`).
 fn create_session(path: &Path) -> Result<Session> {
     use crate::transcription::execution_provider::{
-        ExecutionProviderType, build_execution_providers, parse_execution_provider,
+        ExecutionProviderType, auto_means_cpu, build_execution_providers, parse_execution_provider,
     };
     use ort::session::builder::AutoDevicePolicy;
 
@@ -286,6 +287,7 @@ fn create_session(path: &Path) -> Result<Session> {
     let env = crate::setup::ort_runtime::ort_environment()?;
     let b = Session::builder(&env).map_err(|e| anyhow!("session builder: {e}"))?;
     let b = match ep_preference {
+        None if auto_means_cpu("qwen3-asr-0.6b") => b,
         None => b
             .with_auto_device(AutoDevicePolicy::MaxPerformance)
             .map_err(|e| anyhow!("auto device: {e}"))?,

@@ -9,6 +9,7 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Improved
 - macOS: the welcome tour can no longer be skipped past the permissions step by accident. Skip appears once you have answered the microphone prompt and picked how transcripts are pasted.
+- macOS: Qwen3-ASR is faster, about 1.7x on a 30-second recording (measured on an M5 Pro). On Auto it now uses the CPU, which beats Core ML for this model, and the badge says CPU. You can still pick Core ML in Settings > GPU Acceleration.
 - macOS 13 is no longer supported, and this is the last version for it. It keeps working; when a newer version comes out, the app tells you once and stops checking for updates on that Mac. Update to macOS 14 or later to get new versions.
 
 ### Removed
