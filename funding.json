@@ -65,16 +65,6 @@
         "channels": ["bank-transfer", "github-sponsors"]
       },
       {
-        "guid": "bring-your-own-model",
-        "status": "active",
-        "name": "Bring-your-own-model out of beta",
-        "description": "Take custom ONNX speech models from beta to stable: an automated compatibility test suite and accuracy/latency benchmark harness, a public list of verified community models, clearer import errors, and docs for converting models from Hugging Face. This makes Echophrase a local test bed for new open speech models.",
-        "amount": 25000,
-        "currency": "USD",
-        "frequency": "one-time",
-        "channels": ["bank-transfer", "github-sponsors"]
-      },
-      {
         "guid": "languages-accessibility",
         "status": "active",
         "name": "Localization and accessibility",
