@@ -431,7 +431,6 @@ pub fn run() {
       commands::transcription::download_whisper_model,
       commands::transcription::cancel_model_download,
       commands::transcription::switch_model_download,
-      commands::transcription::get_debug_logs,
       commands::transcription::check_microphone_available, // forwarder to audio_devices - see TODO in commands/mod.rs
       commands::transcription::delete_model,
       commands::transcription::check_partial_download,

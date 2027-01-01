@@ -19,9 +19,6 @@ pub enum DownloadStatus {
     Complete,
 }
 
-// Global debug log to capture backend logs for frontend display
-pub static DEBUG_LOGS: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
 // Global download cancellation flag
 pub static DOWNLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
 
@@ -73,26 +70,6 @@ pub const PRELOAD_CEILING_SECS: u64 = 60;
 
 pub fn log_debug(message: String) {
     log::info!("{}", message);
-    if let Ok(mut logs) = DEBUG_LOGS.lock() {
-        logs.push(message);
-        if logs.len() > 50 {
-            let excess = logs.len() - 50;
-            logs.drain(0..excess);
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Debug logs
-// ---------------------------------------------------------------------------
-
-#[tauri::command]
-pub async fn get_debug_logs() -> Result<Vec<String>, String> {
-    if let Ok(logs) = DEBUG_LOGS.lock() {
-        Ok(logs.clone())
-    } else {
-        Err("Failed to read debug logs".to_string())
-    }
 }
 
 // ---------------------------------------------------------------------------
