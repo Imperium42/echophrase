@@ -36,6 +36,9 @@ const SEAM_TIMING_HEAD_GUARD_FRAMES: i64 = 6;
 /// Adjacent case-only duplicates are collapsed within this many frames (2 s).
 const SEAM_DUPLICATE_FRAMES: usize = 25;
 
+/// How early a window may time the words at its very end.
+const EARLY_EMISSION_FRAMES: usize = 2;
+
 /// One decoded token.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Token {
@@ -85,9 +88,11 @@ pub(super) fn merge_windows(
     let left_end = left_last.end();
     let right_start = right_first.start();
 
-    // No shared speech.
+    // No shared speech, unless both windows heard the same words there and the
+    // left one timed them early.
     if left_end <= right_start {
-        return join_at_pause(left, right, vocab);
+        let end = left.len() - repeated_at_seam(left, right, vocab, seam);
+        return join_at_pause(&left[..end], right, vocab);
     }
 
     // Only marks flushed at the left window's last frame reach into the right
@@ -140,6 +145,43 @@ pub(super) fn merge_windows(
         return merge_by_midpoint(left, right, left_end, right_start, vocab);
     }
     merge_using_matches(&to_original(lcs), left, right, vocab, seam)
+}
+
+/// How many tokens at the end of `left` are the same audio as the start of
+/// `right`, for windows whose timings do not overlap. Emission runs early in
+/// the tail of a window, so the left copy of a word can end right where the
+/// right copy starts. The two are one word when the right copy starts sooner
+/// after the left one than the word takes to say (give or take the timing
+/// error): someone who repeats a word has to finish it first.
+fn repeated_at_seam(left: &[Token], right: &[Token], vocab: &Vocab, seam: Option<Seam>) -> usize {
+    // The left window has to have heard where the right copy starts: two words
+    // there would have given it two.
+    if seam.is_none_or(|seam| right[0].frame >= seam.left_end_frame) {
+        return 0;
+    }
+    let marks = left
+        .iter()
+        .rev()
+        .take_while(|t| vocab.is_punctuation(t.id))
+        .count();
+    let words = &left[..left.len() - marks];
+    (1..=words.len().min(right.len()))
+        .rev()
+        .find(|&len| {
+            let (ours, theirs) = (&words[words.len() - len..], &right[..len]);
+            let last = theirs[len - 1];
+            let spoken = last.frame + usize::from(last.duration) - theirs[0].frame.min(last.frame);
+            vocab.starts_word(theirs[0].id)
+                && right
+                    .get(len)
+                    .is_none_or(|next| vocab.starts_word(next.id) || vocab.is_punctuation(next.id))
+                && theirs[0].frame.saturating_sub(ours[0].frame) < spoken + EARLY_EMISSION_FRAMES
+                && ours
+                    .iter()
+                    .zip(theirs)
+                    .all(|(a, b)| vocab.ids_match(a.id, b.id))
+        })
+        .map_or(0, |len| len + marks)
 }
 
 /// `left + right` for windows that share no speech. A mark both windows
@@ -540,6 +582,44 @@ mod tests {
         assert_eq!(merge_windows(&left, &[], &v, SEAM), left);
         assert_eq!(merge_windows(&[], &left, &v, SEAM), left);
         assert!(merge_windows(&[], &[], &v, SEAM).is_empty());
+    }
+
+    /// The left window's audio ends at frame 312, the right one's starts at 306.
+    const EARLY_SEAM: Option<Seam> = Some(Seam {
+        left_end_frame: 312,
+        right_decode_start_frame: 306,
+    });
+
+    #[test]
+    fn a_word_timed_early_by_the_left_window_is_kept_once() {
+        // From a real recording: "Thanks" at frame 304 in the left window and
+        // at 308 in the right one came out as "Thanks Thanks".
+        let left = tokens(&[("hotel", 301), (".", 303), ("x", 304), ("ly", 307)]);
+        let mut right = tokens(&[("x", 308), ("ly", 311), ("alpha", 313)]);
+        right[1].duration = 2;
+        let merged = merge_windows(&left, &right, &vocab(), EARLY_SEAM);
+        assert_eq!(text(&merged), "hotel. xly alpha");
+
+        // The same seam in a longer recording: one frame later, one shorter.
+        let later = tokens(&[("x", 309), ("ly", 312), ("alpha", 313)]);
+        let merged = merge_windows(&left, &later, &vocab(), EARLY_SEAM);
+        assert_eq!(text(&merged), "hotel. xly alpha");
+
+        // A mark the left window closed its copy with goes with it.
+        let mut marked = left;
+        marked.extend(tokens(&[(",", 307)]));
+        let merged = merge_windows(&marked, &right, &vocab(), EARLY_SEAM);
+        assert_eq!(text(&merged), "hotel. xly alpha");
+    }
+
+    #[test]
+    fn a_word_really_said_twice_at_a_seam_stays() {
+        // The second copy starts after the first one had time to be said.
+        let left = tokens(&[("hotel", 295), ("alpha", 300)]);
+        let mut right = tokens(&[("alpha", 306), ("bravo", 311)]);
+        right[0].duration = 4;
+        let merged = merge_windows(&left, &right, &vocab(), EARLY_SEAM);
+        assert_eq!(text(&merged), "hotel alpha alpha bravo");
     }
 
     #[test]
