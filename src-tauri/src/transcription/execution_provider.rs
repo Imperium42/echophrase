@@ -107,7 +107,8 @@ pub struct ExecutionProviderSelection {
     /// True if running on CPU fallback (should show warning)
     pub is_cpu_fallback: bool,
     /// True when the selected model runs on the CPU on this platform whatever
-    /// the setting says (see [`runs_on`]). Not a fallback, so no warning.
+    /// the setting says (see [`runs_on`]), or on Auto (see [`auto_means_cpu`]).
+    /// Not a fallback, so no warning.
     pub cpu_by_design: bool,
 }
 
@@ -154,16 +155,27 @@ fn runs_on_given(
     }
 }
 
+/// Whether `model_id` runs on the CPU when the user left the provider on Auto.
+///
+/// Qwen3-ASR on a Mac: ONNX Runtime would pick CoreML, which measured slower
+/// than the CPU (30 s clip on an M5 Pro: 4430 ms against 2550 ms). Choosing
+/// CoreML in Settings is still honoured. The loader and the label both ask this.
+pub fn auto_means_cpu(model_id: &str) -> bool {
+    cfg!(target_os = "macos") && model_id.starts_with("qwen3-asr")
+}
+
 impl ExecutionProviderSelection {
     /// The same selection, corrected for the model that is selected.
     pub fn for_model(mut self, model_id: &str) -> Self {
         if self.active != ExecutionProviderType::Cpu
-            && runs_on(model_id, self.active) == ExecutionProviderType::Cpu
+            && (runs_on(model_id, self.active) == ExecutionProviderType::Cpu
+                || (self.preferred.is_none() && auto_means_cpu(model_id)))
         {
             self.active = ExecutionProviderType::Cpu;
             self.is_cpu_fallback = false;
             self.cpu_by_design = true;
-            self.status_message = "Using CPU (this model does not use the GPU here)".to_string();
+            self.status_message =
+                "Using CPU (this model does not use the GPU with this setting)".to_string();
         }
         self
     }
@@ -605,9 +617,28 @@ mod tests {
         let parakeet = selection.clone().for_model("parakeet-eou-120m");
         assert_eq!(parakeet.active, ExecutionProviderType::Cpu);
         assert!(parakeet.cpu_by_design && !parakeet.is_cpu_fallback);
-        let qwen = selection.for_model("qwen3-asr-0.6b");
-        assert_eq!(qwen.active, ExecutionProviderType::CoreMl);
-        assert!(!qwen.cpu_by_design);
+        assert!(!selection.for_model("t5-mini-grammar").cpu_by_design);
+    }
+
+    #[test]
+    fn qwen_on_a_mac_uses_the_cpu_on_auto_and_coreml_only_when_chosen() {
+        let on = |preferred| {
+            ExecutionProviderSelection {
+                active: ExecutionProviderType::CoreMl,
+                preferred,
+                providers: Vec::new(),
+                status_message: String::new(),
+                is_cpu_fallback: false,
+                cpu_by_design: false,
+            }
+            .for_model("qwen3-asr-0.6b")
+        };
+        let auto = on(None);
+        assert_eq!(auto.cpu_by_design, cfg!(target_os = "macos"));
+        assert!(!auto.is_cpu_fallback);
+        let chosen = on(Some(ExecutionProviderType::CoreMl));
+        assert_eq!(chosen.active, ExecutionProviderType::CoreMl);
+        assert!(!chosen.cpu_by_design);
     }
 
     #[test]

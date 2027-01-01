@@ -601,7 +601,7 @@
     "gpuDirectml": "GPU Acceleration: DirectML (Windows)",
     "gpuCpu": "GPU Acceleration: CPU (slow - not recommended)",
     "gpuCoreml": "GPU Acceleration: Apple CoreML",
-    "gpuCpuByDesign": "Runs on the CPU: this model does not use the GPU on this device",
+    "gpuCpuByDesign": "Runs on the CPU: this model does not use the GPU with the current setting",
     "transformEnabled": "Transform: Post-processing LLM chain (enabled)",
     "transformDisabled": "Transform: Post-processing LLM chain (disabled)",
     "transformSetupNeeded": "Transform model needs to be downloaded - click to set up"
@@ -638,7 +638,7 @@
     "tooltipAuto": "Echophrase enumerates all available devices at runtime and picks the fastest one (DirectML > CoreML > NPU > CPU).",
     "tooltipDirectml": "Built into Windows. Works with any GPU (NVIDIA, AMD, Intel).",
     "tooltipCoreml": "Apple Core ML acceleration, for models that support it. Parakeet TDT v3 uses the GPU once its Model Update is installed; until then it runs on the CPU.",
-    "cpuByDesign": "The selected model runs on the CPU on this device, whichever option is chosen here.",
+    "cpuByDesign": "With this option, the selected model runs on the CPU on this device.",
     "tooltipCpu": "WARNING: Not recommended. Very slow transcription speed and reduced accuracy. In all honesty, if you have to use CPU, this app will frustrate you ;)",
     "metalRequiresMacos13": "Metal GPU requires macOS 13 (Ventura) or later. Your Mac uses CPU mode instead.",
     "metalUnavailable": "Using CPU (Metal unavailable on this macOS version)",

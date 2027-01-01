@@ -310,7 +310,9 @@ from static linking (pykeio/ort#361).
 - **Required system libraries**: none beyond the OS itself (DirectML and CoreML ship with it).
 - **EP selection**: ort's `with_auto_device(MaxPerformance)` enumerates devices at session
   creation time and picks the best one (DirectML > CoreML > NPU > CPU). The user can
-  override via Settings > GPU Acceleration radio buttons.
+  override via Settings > GPU Acceleration radio buttons. Exception: Qwen3-ASR on a Mac runs on
+  the CPU on Auto, because CoreML measured slower (`execution_provider::auto_means_cpu`, asked by
+  both the loader and the badge).
 - **Runtime selection (Windows)**: `select_ort_runtime()` in `setup/ort_runtime.rs` runs before any ORT
   API is touched and sets `ORT_DYLIB_PATH`. Precedence: dev override from env.yaml, else bundled DirectML.
 - **NPU auto-use**: Copilot+ PCs (Snapdragon X) and Intel Core Ultra get NPU acceleration
