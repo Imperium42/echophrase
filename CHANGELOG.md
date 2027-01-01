@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.5.0] - 2027-01-01
+<!-- discord: new optional cohere transcribe nano model, new spoken languages setting, new model filters, mac permissions asked when you press record -->
 
 ### Added
 - New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. On Windows and macOS it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU or an Apple chip. Fair warning: Nano wants a beefy rig with both a decent GPU+CPU. Even the bravest potatoes may not be able to handle it.
