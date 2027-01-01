@@ -107,7 +107,7 @@ export interface ModelDefinition {
    *  Presence of this field renders the badge next to the model name. */
   languagesFull?: string;
   /** The languages the model transcribes, as lowercase codes (ISO 639-1, or 639-3 where
-   *  there is no two-letter code: `yue`, `fil`). Absent = not known (custom models).
+   *  there is no two-letter code: `yue`, `fil`). Absent = not known.
    *  Must match the lists in Rust `model_detection/languages.rs` (a test compares them). */
   languageCodes?: string[];
   /** NEW badge - recently added */
@@ -116,8 +116,6 @@ export interface ModelDefinition {
   isRecommended?: boolean;
   /** Experimental maturity flag - shows an "Alpha" badge. */
   isAlpha?: boolean;
-  /** Coming soon - not yet available */
-  isComingSoon?: boolean;
   /** Runtime download status (set dynamically) */
   isDownloaded?: boolean;
   /** Ships in the app bundle - never deletable, always present. Mirrors Rust `ModelRegistryEntry::bundled`. */
@@ -363,48 +361,6 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     languages: 'English',
     isRecommended: true,
   },
-  {
-    id: 'custom-transform',
-    name: 'Custom ONNX Model',
-    description: 'Bring your own ONNX grammar/text model',
-    hint: 'Drop in a compatible T5-family ONNX file. Licensing is your call - same posture as LM Studio / Ollama: the runtime is generic, the model choice is yours.',
-    provider: 'custom',
-    category: 'transformation',
-    backend: 'onnx',
-    format: 'onnx',
-    sizeBytes: 0,
-    sizeCategory: 'tiny',
-    realtimeSpeed: 'varies',
-    minVram: 'varies',
-    gpuRecommendation: 'varies',
-    repoId: '',
-    isComingSoon: true,
-  },
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // Custom Models - BYO ONNX transcription model.
-  // Imported via Settings > Custom Model (local file or HuggingFace repo),
-  // validated + stored by the Rust `custom_model` commands, and run through
-  // OnnxRuntimeBackend's generic inference path.
-  // TODO(safetensors): accept .safetensors imports again once the Candle
-  // backend returns (ONNX_ONLY_MODE lifted).
-  // ─────────────────────────────────────────────────────────────────────────
-  {
-    id: 'custom',
-    name: 'Custom ONNX Models',
-    description: 'Bring your own ONNX model',
-    provider: 'custom',
-    category: 'transcription',
-    backend: 'onnx',
-    format: 'onnx',
-    sizeBytes: 0,
-    sizeCategory: 'medium',
-    realtimeSpeed: 'varies',
-    minVram: 'varies',
-    gpuRecommendation: 'varies',
-    repoId: '',
-    isAlpha: true,
-  },
 ];
 
 /** `model` as shown on this platform: its `mac` values win on a Mac. */
@@ -413,63 +369,6 @@ export function withPlatformSpecs(model: ModelDefinition, mac: boolean = isMac()
 }
 
 export const MODEL_REGISTRY: ModelDefinition[] = MODEL_DEFINITIONS.map(m => withPlatformSpecs(m));
-
-// ============================================================================
-// BYO Custom Model types - mirror Rust `commands::custom_model` /
-// `models::byo_validator`. Keep in sync.
-// ============================================================================
-
-/** Metadata for an imported BYO custom model (Rust `CustomModelInfo`). */
-export interface CustomModelInfo {
-  name: string;
-  /** "onnx" in v1. */
-  format: string;
-  sizeBytes: number;
-  /** "file" or a HuggingFace repo id like "org/repo". */
-  source: string;
-  originalFilename: string;
-  /** RFC3339 timestamp. */
-  importedAt: string;
-  isLoadable: boolean;
-  /** Canonical source file path for local imports (null/absent for HF imports
-   * and pre-existing models). Backend-only dedupe key, display never uses it. */
-  sourcePath?: string | null;
-}
-
-/** A discovered imported model + its managed directory (Rust `CustomModelEntry`).
- * The path is the stable identifier passed to select/remove. */
-export interface CustomModelEntry {
-  info: CustomModelInfo;
-  path: string;
-}
-
-/** One `.onnx` file found in a HuggingFace repo (Rust `HfOnnxCandidate`),
- * offered as an import choice when a repo has more than one. */
-export interface HfOnnxCandidate {
-  path: string;
-  sizeBytes: number;
-}
-
-/** Typed error codes from BYO import commands (Rust `ByoErrorCode`). */
-export type CustomModelErrorCode =
-  | 'UnsupportedFormat'
-  | 'FileTooLarge'
-  | 'CorruptOrInvalid'
-  | 'SymlinkRejected'
-  | 'HfRepoAmbiguous'
-  | 'HfRepoNotFound'
-  | 'NetworkError'
-  | 'PathTraversalRejected'
-  | 'NotImported'
-  | 'DuplicateSource'
-  | 'DownloadInProgress'
-  | 'Internal';
-
-/** Structured error thrown by BYO import commands. */
-export interface CustomModelError {
-  code: CustomModelErrorCode;
-  message: string;
-}
 
 // ============================================================================
 // Registry Helpers
@@ -486,7 +385,7 @@ export function modelCleansTranscripts(id: string | undefined): boolean {
 }
 
 /**
- * Get available models (excluding coming soon, respects ONNX_ONLY_MODE).
+ * Get available models (respects ONNX_ONLY_MODE).
  *
  * @param ortAvailable - Whether ONNX Runtime can load. On macOS < 13.3, ORT
  *   fails due to missing C++20 symbols, so ONNX models are excluded and
@@ -498,7 +397,7 @@ export function getAvailableModels(
   ortAvailable: boolean = true,
   category: ModelCategory = 'transcription'
 ): ModelDefinition[] {
-  let models = MODEL_REGISTRY.filter(m => !m.isComingSoon && m.category === category);
+  let models = MODEL_REGISTRY.filter(m => m.category === category);
 
   if (!ortAvailable) {
     // ORT unavailable (e.g. macOS < 13.3) - keep the full list rather than

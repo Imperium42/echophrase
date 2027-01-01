@@ -472,17 +472,6 @@ pub fn run() {
       settings::get_language_setting,
       settings::save_language_setting,
       settings::get_system_locale,
-      // BYO custom model commands
-      commands::custom_model::import_custom_model_from_file,
-      commands::custom_model::import_custom_model_from_url,
-      commands::custom_model::list_hf_onnx_files,
-      commands::custom_model::check_custom_model_partial_download,
-      commands::custom_model::delete_custom_model_partial_download,
-      commands::custom_model::get_custom_model_dir_path,
-      commands::custom_model::remove_custom_model,
-      commands::custom_model::get_custom_model_info,
-      commands::custom_model::list_custom_models,
-      commands::custom_model::select_custom_model,
       // Window management commands (devtools in staging + dev builds)
       #[cfg(any(feature = "devtools", debug_assertions))]
       commands::window::toggle_devtools,

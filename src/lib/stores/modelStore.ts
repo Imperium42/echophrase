@@ -185,10 +185,7 @@ function createModelStore() {
       // check is cheap and this failure mode was invisible to the user.
       const currentState = get(modelStore);
       appLog(`[ModelStore] selectModel requested: ${currentState.selectedModel} -> ${modelId}`);
-      // 'custom' keeps the same id across Replace imports, so "already
-      // selected" does NOT mean "already loaded" - always fall through to the
-      // reload path so the freshly imported file actually gets swapped in.
-      if (currentState.selectedModel === modelId && modelId !== 'custom') {
+      if (currentState.selectedModel === modelId) {
         const persistedModel = (await getSettings()).model;
         if (persistedModel === modelId) {
           appLog(`[ModelStore] already selected, skipping: ${modelId}`);
@@ -206,19 +203,7 @@ function createModelStore() {
       await updateSetting('model', modelId);
       appLog(`[ModelStore] model persisted: ${modelId}`);
 
-      // Check if the new model exists. Custom (BYO) models all collapse to
-      // the single cache key 'custom' in downloadedModels, so that cache
-      // can't distinguish between different imported models - it's stale
-      // the moment the user picks a different custom model. Ask the backend
-      // directly in that case; it re-reads settings.custom_model_path live.
-      let modelExists: boolean;
-      if (modelId === 'custom') {
-        modelExists = (await mustInvoke('check_selected_model_exists')) as boolean;
-      } else {
-        const state = get(modelStore);
-        modelExists = state.downloadedModels[modelId] || false;
-      }
-
+      const modelExists = get(modelStore).downloadedModels[modelId] || false;
       update(state => ({ ...state, modelExists }));
 
       console.log('[ModelStore] Model selected:', modelId, 'exists:', modelExists);

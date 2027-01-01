@@ -63,7 +63,7 @@ SPDX-License-Identifier: MPL-2.0
 
   const spoken = $derived($settings?.spoken_languages ?? []);
   const model = $derived(getModelById($modelStore.selectedModel));
-  /** Null when the model's languages are not known (a custom model, or none set up). */
+  /** Null when the model's languages are not known (or none is set up). */
   const modelCodes = $derived(model?.languageCodes ?? null);
 
   /** Every language some model in the picker knows, minus the chosen ones. */

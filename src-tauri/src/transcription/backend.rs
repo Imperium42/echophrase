@@ -24,13 +24,12 @@ impl BackendType {
     ///
     /// This matches the MODEL_REGISTRY in frontend's types/models.ts:
     /// - Candle backend: whisper-*, distil-* models (safetensors format)
-    /// - ONNX backend: parakeet-*, *-onnx models, custom models
+    /// - ONNX backend: parakeet-*, *-onnx models
     pub fn from_model_id(model_id: &str) -> Self {
-        // ONNX models (NVIDIA Parakeet, explicit ONNX, custom)
+        // ONNX models (NVIDIA Parakeet, explicit ONNX)
         if model_id.contains("parakeet")
             || model_id.contains("-onnx")
             || model_id.ends_with(".onnx")
-            || model_id == "custom"
         {
             return BackendType::Onnx;
         }
@@ -135,7 +134,6 @@ mod tests {
             BackendType::Onnx
         );
         assert_eq!(BackendType::from_model_id("model.onnx"), BackendType::Onnx);
-        assert_eq!(BackendType::from_model_id("custom"), BackendType::Onnx);
     }
 
     #[test]

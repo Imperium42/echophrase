@@ -38,8 +38,6 @@ export interface Settings {
   output_to: OutputMode[]; // Output destinations after transcription (array)
   show_timestamps: boolean;
   compute_type: 'auto' | 'int8' | 'float16' | 'float32';
-  custom_model_name: string | null;
-  custom_model_url: string | null;
   max_recording_time: number | null; // Max recording time in seconds (5-180)
   show_hotkey_changer: boolean; // Show/hide hotkey customization UI
   show_realtime_preview: boolean; // Show streaming transcription preview during recording
@@ -118,8 +116,6 @@ export const defaultSettings: Settings = {
   output_to: ['paste_at_cursor'], // Default to paste at cursor
   show_timestamps: false,
   compute_type: 'auto', // Auto-detect optimal compute type
-  custom_model_name: null,
-  custom_model_url: null,
   max_recording_time: 30, // Default 30 seconds
   show_hotkey_changer: true, // Show hotkey customization UI by default
   show_realtime_preview: true, // Show realtime transcription preview by default

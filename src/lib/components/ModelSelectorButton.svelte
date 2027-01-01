@@ -16,7 +16,6 @@ SPDX-License-Identifier: MPL-2.0
   import { t } from '#lib/locales/index.ts';
   import { executionProviderStore } from '#lib/stores/executionProvider.ts';
   import { demoSession, DEMO_MODEL_ID, demoProvider } from '#lib/stores/demo.ts';
-  import { customModelChanged, getCustomModelInfo } from '#lib/services/customModelService.ts';
 
   type Props = {
     /** Callback when model selector is clicked */
@@ -31,21 +30,6 @@ SPDX-License-Identifier: MPL-2.0
   // The scripted demo (DebugPanel > Demo) mocks a ready Parakeet 0.6B on GPU.
   let whisperModelExists = $derived($demoSession || $modelStore.modelExists);
   let currentSelectedModel = $derived($demoSession ? DEMO_MODEL_ID : $modelStore.selectedModel);
-
-  // Imported custom model's display name - the registry row is a generic
-  // "Custom Model" placeholder, the user knows their model by ITS name.
-  let customModelName = $state<string | null>(null);
-  $effect(() => {
-    void $customModelChanged;
-    if (currentSelectedModel !== 'custom') {
-      customModelName = null;
-      return;
-    }
-    void getCustomModelInfo().then(
-      info => (customModelName = info?.name ?? null),
-      () => (customModelName = null)
-    );
-  });
 
   // Reactive setting for model switcher
   let showModelSwitcher = $derived($tauriSettings?.show_model_switcher !== false);
@@ -139,11 +123,7 @@ SPDX-License-Identifier: MPL-2.0
         {#if whisperModelExists}
           <span class="w-1.5 h-1.5 rounded-full bg-lime-400 shadow-sm shadow-lime-400/50"></span>
           <span>
-            {#if currentSelectedModel === 'custom'}
-              <!-- Before the registry lookup: 'custom' IS a registry id, but its
-                   registry name is a generic placeholder, not the user's model -->
-              {customModelName ?? t('modelSelector.customModel')}
-            {:else if getModelById(currentSelectedModel)}
+            {#if getModelById(currentSelectedModel)}
               {getModelById(currentSelectedModel)?.name}
             {:else}
               {currentSelectedModel}

@@ -22,8 +22,7 @@ pub async fn download_model_with_progress(
     app_handle: AppHandle,
     model_type: Option<String>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    // Reject an overlapping download (registry or BYO custom-model import -
-    // see DOWNLOAD_SESSION_LOCK) instead of corrupting shared progress state.
+    // Reject an overlapping download (see DOWNLOAD_SESSION_LOCK) instead of corrupting shared progress state.
     let _guard = crate::commands::transcription::acquire_download_lock().await?;
 
     let model_id = resolve_model_id(&model_type)?;
@@ -692,14 +691,6 @@ fn resolve_legacy_model_info(
     use crate::error::ToCmdErr;
 
     let info = if let Some(model_type_str) = model_type {
-        // "custom" no longer routes through the download pipeline: BYO
-        // imports are handled by `commands::custom_model` (local file copy or
-        // HF import with validation). The old GGUF-era branch here is gone.
-        if model_type_str == "custom" {
-            return Err(
-                "Custom models are imported via Settings > Custom Model, not downloaded".into(),
-            );
-        }
         crate::models::get_legacy_model_info(model_type_str)
             .ok_or_else(|| format!("Unknown model: {}", model_type_str))?
     } else {

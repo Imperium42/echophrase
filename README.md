@@ -99,7 +99,6 @@ Method, per-stage numbers and how to reproduce:
 - **Open mic** - hands-free dictation that detects when you speak
 - **Local speech models** - auto-downloaded on first use, integrity-checked, [25+ languages](#models)
 - **Grammar cleanup** - optional, on-device, after transcription
-- **Bring your own model** - load any compatible ONNX speech model ([docs](https://docs.echophrase.com/features/custom-models))
 - **CLI and MCP server** - script it, or let AI agents record and transcribe ([CLI](https://docs.echophrase.com/cli), [MCP](https://docs.echophrase.com/mcp-server))
 - **JSON output** with timestamps and custom metadata
 - **App interface** in English and Chinese (Simplified and Traditional); more translations welcome
@@ -117,9 +116,6 @@ Each keeps its own license:
 | [NVIDIA Parakeet Realtime EOU 120M](https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1) ([ONNX](https://huggingface.co/altunenes/parakeet-rs)) | Speech-to-text (Parakeet Lite) | 0.5GB | English | NVIDIA Open Model License |
 | [T5-efficient-mini grammar correction](https://huggingface.co/visheratin/t5-efficient-mini-grammar-correction) | Grammar cleanup | 60MB | English | MIT |
 | [Silero VAD v5](https://github.com/snakers4/silero-vad) | Voice activity detection (bundled) | 2MB | any | MIT |
-
-**Bring your own model** ![Alpha](https://img.shields.io/badge/alpha-f59e0b?style=flat-square): you can also import your own ONNX speech-to-text model in
-Settings > Custom ONNX Models. See [Custom Models](https://docs.echophrase.com/features/custom-models).
 
 ## Privacy
 

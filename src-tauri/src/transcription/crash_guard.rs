@@ -4,7 +4,7 @@
 
 //! Do not auto-load a model that took the whole app down last time.
 //!
-//! A bad model (a custom import above all) can crash inside native ONNX Runtime
+//! A bad model can crash inside native ONNX Runtime
 //! or GPU driver code. No Rust error handling sees that: the process is gone,
 //! and the next start would load the same model and die again.
 //!
@@ -31,23 +31,15 @@ pub const BLOCKED_ERROR: &str = "MODEL_LOAD_BLOCKED";
 
 const MARKER_FILE: &str = "model-loading.json";
 
-/// A model by id and, for custom imports (which all share the id "custom"), by
-/// folder, so importing a different model is not blocked by the bad one.
+/// A model in the marker file. Older versions also wrote a `path`; it is ignored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelRef {
     pub id: String,
-    pub path: Option<String>,
 }
 
 impl ModelRef {
-    /// The model `id`, with the current custom import's folder if it is one.
-    pub fn from_settings(id: &str, settings: &crate::settings::AppSettings) -> Self {
-        Self {
-            id: id.to_string(),
-            path: (id == "custom")
-                .then(|| settings.custom_model_path.clone())
-                .flatten(),
-        }
+    pub fn new(id: &str) -> Self {
+        Self { id: id.to_string() }
     }
 }
 
@@ -184,17 +176,10 @@ pub fn clear_in_flight() {
 mod tests {
     use super::*;
 
-    fn model(id: &str, path: Option<&str>) -> ModelRef {
-        ModelRef {
-            id: id.to_string(),
-            path: path.map(str::to_string),
-        }
-    }
-
     #[test]
     fn a_load_that_ends_leaves_nothing_behind() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let bad = model("custom", Some("a"));
+        let bad = ModelRef::new("bad-model");
         let mut guard = Guard::open(dir.path());
         guard.begin(&bad).expect("not blocked");
         assert!(dir.path().join(MARKER_FILE).exists());
@@ -206,7 +191,7 @@ mod tests {
     #[test]
     fn a_load_that_never_ended_is_blocked_until_allowed() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let bad = model("custom", Some("a"));
+        let bad = ModelRef::new("bad-model");
         Guard::open(dir.path()).begin(&bad).expect("not blocked");
 
         // Restarting without answering the prompt keeps it blocked.
@@ -232,24 +217,20 @@ mod tests {
     #[test]
     fn other_models_still_load_and_do_not_unblock_the_bad_one() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let bad = model("custom", Some("a"));
+        let bad = ModelRef::new("bad-model");
         Guard::open(dir.path()).begin(&bad).expect("not blocked");
 
         let mut guard = Guard::open(dir.path());
-        for good in [
-            model("parakeet-tdt-0.6b-v3", None),
-            model("custom", Some("b")),
-        ] {
-            guard.begin(&good).expect("a different model");
-            guard.end(&good);
-        }
+        let good = ModelRef::new("parakeet-tdt-0.6b-v3");
+        guard.begin(&good).expect("a different model");
+        guard.end(&good);
         assert!(Guard::open(dir.path()).begin(&bad).is_err());
     }
 
     #[test]
     fn quitting_mid_load_is_not_a_crash() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let slow = model("qwen3-asr-0.6b", None);
+        let slow = ModelRef::new("qwen3-asr-0.6b");
         let mut guard = Guard::open(dir.path());
         guard.begin(&slow).expect("not blocked");
         guard.clear_in_flight();
@@ -263,6 +244,21 @@ mod tests {
         assert!(Guard::open(dir.path()).blocked.is_empty());
     }
 
+    #[test]
+    fn a_marker_from_an_older_version_still_blocks() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::write(
+            dir.path().join(MARKER_FILE),
+            br#"[{"id":"qwen3-asr-0.6b","path":null}]"#,
+        )
+        .expect("write");
+        assert!(
+            Guard::open(dir.path())
+                .begin(&ModelRef::new("qwen3-asr-0.6b"))
+                .is_err()
+        );
+    }
+
     const CRASH_DIR_ENV: &str = "ECHOPHRASE_CRASH_GUARD_TEST_DIR";
 
     /// Not a test by itself: the process `a_real_process_abort_is_detected` kills.
@@ -272,7 +268,7 @@ mod tests {
             return;
         };
         init(Path::new(&dir));
-        let _marker = begin(&model("custom", Some("a"))).expect("not blocked");
+        let _marker = begin(&ModelRef::new("bad-model")).expect("not blocked");
         std::process::abort();
     }
 
@@ -293,7 +289,7 @@ mod tests {
         assert!(!status.success());
         assert!(
             Guard::open(dir.path())
-                .begin(&model("custom", Some("a")))
+                .begin(&ModelRef::new("bad-model"))
                 .is_err()
         );
     }

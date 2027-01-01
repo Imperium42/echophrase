@@ -9,17 +9,13 @@ SPDX-License-Identifier: MPL-2.0
    * Whole-window drop target for file transcription (main window only).
    *
    * Listens at the webview layer: HTML5 drop events in Tauri webviews carry no
-   * filesystem paths. Stands down while the custom-model import modal is open,
-   * since that modal has its own drop zone on the same webview. Not registered
-   * on WSL, where cross-OS drops never arrive (same rule as the import modal).
+   * filesystem paths. Not registered on WSL, where cross-OS drops never arrive.
    */
 
   import { onMount } from 'svelte';
-  import { get } from 'svelte/store';
   import { Icon } from '#lib/icons/index.ts';
   import { t } from '#lib/locales/index.ts';
   import { platformCache } from '#lib/stores/platformCache.ts';
-  import { showImportCustomModelModal } from '#lib/stores/pageStore.ts';
 
   interface Props {
     /** Called with every dropped path; validation happens in the caller. */
@@ -47,10 +43,6 @@ SPDX-License-Identifier: MPL-2.0
     (async () => {
       const { getCurrentWebview } = await import('@tauri-apps/api/webview');
       const stop = await getCurrentWebview().onDragDropEvent(event => {
-        if (get(showImportCustomModelModal)) {
-          dragActive = false;
-          return;
-        }
         const { type } = event.payload;
         if (type === 'enter' || type === 'over') {
           dragActive = true;

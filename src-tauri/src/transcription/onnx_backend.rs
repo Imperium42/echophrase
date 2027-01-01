@@ -11,7 +11,6 @@
 //! - NVIDIA Parakeet-TDT 0.6B v3 (3-model pipeline via parakeet-rs)
 //! - NVIDIA Parakeet-TDT 0.6B v2 (deprecated, single model)
 //! - Whisper ONNX exports
-//! - Custom ONNX models
 
 use anyhow::{Result, anyhow};
 use ort::{
@@ -71,14 +70,12 @@ pub enum OnnxModelType {
     ParakeetEOU,
     /// Whisper ONNX export (encoder-decoder)
     WhisperOnnx,
-    /// Custom user-provided model
-    Custom,
 }
 
 impl OnnxModelType {
-    /// Get model type from model ID string
-    pub fn from_model_id(model_id: &str) -> Self {
-        if model_id.contains("eou") {
+    /// Get model type from model ID string. `None` for a model this backend cannot run.
+    pub fn from_model_id(model_id: &str) -> Option<Self> {
+        let model_type = if model_id.contains("eou") {
             OnnxModelType::ParakeetEOU
         } else if model_id.contains("parakeet") {
             if model_id.contains("v3") {
@@ -90,8 +87,9 @@ impl OnnxModelType {
         } else if model_id.contains("whisper") && model_id.contains("onnx") {
             OnnxModelType::WhisperOnnx
         } else {
-            OnnxModelType::Custom
-        }
+            return None;
+        };
+        Some(model_type)
     }
 }
 
@@ -823,12 +821,13 @@ pub struct OnnxRuntimeBackend {
 
 impl OnnxRuntimeBackend {
     /// Create a new ONNX Runtime backend for a specific model
-    pub fn new(model_id: &str) -> Self {
-        let model_type = OnnxModelType::from_model_id(model_id);
-        Self {
+    pub fn new(model_id: &str) -> Result<Self> {
+        let model_type = OnnxModelType::from_model_id(model_id)
+            .ok_or_else(|| anyhow!("Unknown ONNX model ID: {}", model_id))?;
+        Ok(Self {
             model_id: model_id.to_string(),
             model_type,
-        }
+        })
     }
 
     /// Create backend for NVIDIA Parakeet model
@@ -1041,43 +1040,6 @@ impl OnnxRuntimeBackend {
         let text = decode_output(output, tokenizer)?;
         Ok(text)
     }
-
-    /// Generic transcription for custom models
-    fn transcribe_generic(
-        &self,
-        session: &mut Session,
-        tokenizer: Option<&Tokenizer>,
-        samples: &[f32],
-    ) -> Result<String> {
-        // Collect input names to owned Strings
-        let input_names: Vec<String> = session
-            .inputs()
-            .iter()
-            .map(|i| i.name().to_string())
-            .collect();
-
-        log::debug!("🔍 Model inputs: {:?}", input_names);
-
-        // Try common input names
-        let input_name = input_names
-            .iter()
-            .find(|n| n.contains("audio") || n.contains("input") || n.contains("mel"))
-            .cloned()
-            .unwrap_or_else(|| "input".to_string());
-
-        // Create tensor and run session
-        let audio_tensor = Value::from_array(([1, samples.len()], samples.to_vec()))?;
-        let outputs = session.run(ort::inputs![input_name.as_str() => audio_tensor])?;
-
-        // Get first output
-        let output = outputs
-            .values()
-            .next()
-            .ok_or_else(|| anyhow!("No outputs from model"))?;
-
-        let text = decode_output(output, tokenizer)?;
-        Ok(text)
-    }
 }
 
 /// Run blocking Parakeet inference on tokio's blocking pool.
@@ -1135,13 +1097,6 @@ impl TranscriptionBackend for OnnxRuntimeBackend {
                     &normalized,
                 )
             }
-            OnnxModelType::Custom => {
-                self.get_or_create_session()?;
-                let mut cache = CACHED_ONNX_SESSION.lock();
-                let cached = cache.as_mut().ok_or_else(|| anyhow!("No session"))?;
-                let normalized = normalize_audio(samples);
-                self.transcribe_generic(&mut cached.session, cached.tokenizer.as_ref(), &normalized)
-            }
         }
     }
 
@@ -1153,7 +1108,6 @@ impl TranscriptionBackend for OnnxRuntimeBackend {
             #[allow(deprecated)]
             OnnxModelType::ParakeetV2 => "Parakeet v2 (deprecated)",
             OnnxModelType::WhisperOnnx => "Whisper ONNX",
-            OnnxModelType::Custom => "Custom ONNX",
         }
     }
 }
@@ -1164,23 +1118,6 @@ impl TranscriptionBackend for OnnxRuntimeBackend {
 
 /// Get the model path from HuggingFace cache
 fn get_model_path(model_id: &str) -> Result<PathBuf> {
-    // BYO custom model: resolved via settings to the managed import
-    // directory (`custom-models/<name>/` with a fixed `model.onnx` inside),
-    // never via the registry or directory scanning.
-    if model_id == "custom" {
-        let settings = crate::settings::AppSettings::load()
-            .map_err(|e| anyhow!("Could not load settings: {}", e))?;
-        return settings
-            .custom_model_path
-            .map(PathBuf::from)
-            .filter(|p| p.join("model.onnx").exists())
-            .ok_or_else(|| {
-                anyhow!(
-                    "No custom model imported. Re-import your model in Settings > Custom Model."
-                )
-            });
-    }
-
     let home_dir = dirs::home_dir().ok_or_else(|| anyhow!("Could not find home directory"))?;
     let cache_dir = home_dir.join(".cache").join("huggingface").join("hub");
 
@@ -1389,7 +1326,8 @@ pub fn preload_onnx_model(model_id: &str, app: &AppHandle) -> Result<()> {
         ));
     }
 
-    let model_type = OnnxModelType::from_model_id(model_id);
+    let model_type = OnnxModelType::from_model_id(model_id)
+        .ok_or_else(|| anyhow!("Unknown ONNX model ID: {}", model_id))?;
 
     match model_type {
         OnnxModelType::ParakeetV3 => {
@@ -1702,27 +1640,24 @@ mod tests {
     fn test_model_type_detection() {
         assert_eq!(
             OnnxModelType::from_model_id("parakeet-tdt-0.6b-v3"),
-            OnnxModelType::ParakeetV3
+            Some(OnnxModelType::ParakeetV3)
         );
         assert_eq!(
             OnnxModelType::from_model_id("parakeet-eou-120m"),
-            OnnxModelType::ParakeetEOU
+            Some(OnnxModelType::ParakeetEOU)
         );
         #[allow(deprecated)]
         {
             assert_eq!(
                 OnnxModelType::from_model_id("parakeet-tdt-0.6b-v2"),
-                OnnxModelType::ParakeetV2
+                Some(OnnxModelType::ParakeetV2)
             );
         }
         assert_eq!(
             OnnxModelType::from_model_id("whisper-large-v3-onnx"),
-            OnnxModelType::WhisperOnnx
+            Some(OnnxModelType::WhisperOnnx)
         );
-        assert_eq!(
-            OnnxModelType::from_model_id("custom-model"),
-            OnnxModelType::Custom
-        );
+        assert_eq!(OnnxModelType::from_model_id("not-a-model"), None);
     }
 
     // normalize/resample/WAV-read tests live in the echo-audio crate now

@@ -20,7 +20,7 @@ SPDX-License-Identifier: MPL-2.0
   import { locale, t } from '#lib/locales/index.ts';
   import type { ModelCategory } from '#lib/types/models.ts';
   import ModelDownloadRow from './ModelDownloadRow.svelte';
-  import { MODEL_REGISTRY, type ModelDefinition } from '#lib/types/models.ts';
+  import { type ModelDefinition } from '#lib/types/models.ts';
   import { missingLanguages } from '#lib/utils/modelCompatibility.ts';
   import { languageLabel, languageList, sortByLanguageName } from '#lib/utils/languageNames.ts';
 
@@ -103,7 +103,7 @@ SPDX-License-Identifier: MPL-2.0
   </svg>
 {/snippet}
 
-<!-- min-h reserves space for ~2 cards + separator + coming-soon card so toggling filters
+<!-- min-h reserves space for ~2 cards so toggling filters
      doesn't collapse the modal body height -->
 <div class="space-y-2 min-h-[280px] max-h-[400px] overflow-y-auto pr-1 model-list">
   {#if filtersLanguages || hasVram}
@@ -195,35 +195,6 @@ SPDX-License-Identifier: MPL-2.0
       {/each}
     {/if}
   {/if}
-
-  <!-- Separator -->
-  <div class="border-t border-zinc-700/50 my-3"></div>
-
-  <!-- Coming-soon entries (same category only) -->
-  {#each MODEL_REGISTRY.filter(m => m.isComingSoon && m.category === category) as model (model.id)}
-    <div class="model-card-coming-soon w-full px-4 py-3 rounded-xl text-left">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap mb-1">
-            <span class="font-semibold text-zinc-500">{model.name}</span>
-            <span class="badge-coming-soon">{t('badges.comingSoon')}</span>
-          </div>
-          <p class="text-xs text-zinc-600 mt-1">{model.description}</p>
-        </div>
-        <div class="flex-shrink-0 mt-1">
-          <div class="w-6 h-6 rounded-full bg-zinc-800/50 flex items-center justify-center">
-            <svg class="w-4 h-4 text-zinc-600" fill="currentColor" viewBox="0 0 24 24">
-              <path
-                fill-rule="evenodd"
-                d="M12 1.5a5.25 5.25 0 00-5.25 5.25v3a3 3 0 00-3 3v6.75a3 3 0 003 3h10.5a3 3 0 003-3v-6.75a3 3 0 00-3-3v-3c0-2.9-2.35-5.25-5.25-5.25zm3.75 8.25v-3a3.75 3.75 0 10-7.5 0v3h7.5z"
-                clip-rule="evenodd"
-              />
-            </svg>
-          </div>
-        </div>
-      </div>
-    </div>
-  {/each}
 </div>
 
 {#if gpuDisplayString}
@@ -400,24 +371,6 @@ SPDX-License-Identifier: MPL-2.0
 
   .filter-checkbox:hover {
     color: #d4d4d8;
-  }
-
-  .model-card-coming-soon {
-    opacity: 0.4;
-    cursor: not-allowed;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.04);
-  }
-
-  .badge-coming-soon {
-    font-size: 0.5625rem;
-    font-weight: 600;
-    padding: 0.125rem 0.375rem;
-    border-radius: 0.25rem;
-    background: rgba(113, 113, 122, 0.1);
-    color: #71717a;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
 
   .gpu-recommendation-footer {
