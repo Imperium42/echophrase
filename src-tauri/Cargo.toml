@@ -68,6 +68,7 @@ url = "2.5"
 hex = "0.4"
 enigo = "0.3"  # Keyboard simulation for paste at cursor
 sys-locale = "0.3"  # Cross-platform OS locale detection (by 1Password)
+num_cpus = "1.17"  # Physical core count (std only knows logical ones)
 parking_lot = "0.12"  # Non-poisoning mutex for panic recovery
 tauri-plugin-dialog = "2.9.0"  # File save dialog
 libc = "0.2"  # For _exit() - bypasses atexit handlers that deadlock on ORT teardown

@@ -238,7 +238,7 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
     },
     // ─────────────────────────────────────────────────────────────────────
     // Transcription - Qwen3-ASR (Alibaba, Apache-2.0). Community ONNX export
-    // with int4 RTN decoder. 52 languages incl. Chinese dialects; first
+    // with int4 RTN decoder. 30 languages + 22 Chinese dialects; first
     // supports_eastern_languages=true model. Inference lives in
     // transcription/qwen3_asr (hand-rolled ORT sessions + KV-cache decode).
     // ─────────────────────────────────────────────────────────────────────

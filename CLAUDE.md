@@ -125,6 +125,7 @@ model_detection/        # Auto model selection
 │                       #   `languageCodes` in src/lib/types/models.ts; a test compares them)
 └── model_selector.rs   # One rule for first run and the picker's Recommended badge:
                         #   the first model that knows the languages and fits the hardware
+                        #   (GPU only; for a weak CPU the picker just warns, `minCpuCores` in models.ts)
 ```
 
 ### Speech-to-Text Pipeline

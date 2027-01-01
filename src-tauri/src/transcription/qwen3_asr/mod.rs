@@ -4,7 +4,7 @@
 
 //! Qwen3-ASR speech recognition backend (Alibaba, Apache-2.0).
 //!
-//! Multilingual batch transcription: 52 languages including Chinese dialects,
+//! Multilingual batch transcription: 30 languages plus 22 Chinese dialects,
 //! with strong EN/ZH code-switching. This is the first `supports_eastern_languages`
 //! model in the registry.
 //!

@@ -53,6 +53,14 @@ export function isModelCompatible(
 }
 
 /**
+ * Whether the model runs but is slow on this CPU. Never a reason to hide it or to recommend
+ * another one: the alternatives slow down too. Unknown core count: no claim.
+ */
+export function isCpuSlowFor(model: ModelDefinition, cpuCores: number | null): boolean {
+  return !!model.minCpuCores && !!cpuCores && cpuCores < model.minCpuCores;
+}
+
+/**
  * Tooltip copy explaining a GPU recommendation. "RTX ..." tiers get a
  * "recommended, or equivalent - lower tiers may still work" hint; Apple chips
  * ("M1+") say which Macs run it;

@@ -1595,6 +1595,7 @@ dependencies = [
  "libc",
  "log",
  "ndarray",
+ "num_cpus",
  "nvml-wrapper",
  "objc2 0.6.5",
  "opencc-fmmseg",

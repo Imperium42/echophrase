@@ -96,6 +96,11 @@ pub struct ModelSelection {
 ///    weaker GPU yet) and Windows or macOS (see [`NANO_IS_MEASURED`]).
 /// 4. `qwen3-asr-0.6b` - 30 languages, the slowest. Needs 4GB+.
 ///
+/// The CPU is left out on purpose, although Nano's decoder always runs on it: a
+/// weak CPU slows Qwen3-ASR too, and Nano stayed about twice as fast even on two
+/// slow cores (BENCHMARKS.md, "Nano on a weaker CPU"). The picker warns instead
+/// (`minCpuCores` in `models.ts`).
+///
 /// When none of them does (a language no model lists, or a multilingual need on
 /// weak hardware): Qwen3-ASR as the widest model if it fits, else the Parakeet
 /// the hardware can run.

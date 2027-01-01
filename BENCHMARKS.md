@@ -523,6 +523,28 @@ clips are the ones used above; the real clips are read speech (FLEURS).
   a French clip wrong. The Python reference makes the same changes with the same files.
 - macOS: not measured. The model runs on the CPU there.
 
+### Nano on a weaker CPU (2027-01-01)
+
+Nano's decoder always runs on the CPU (4 threads). Same test, PC and clips as above, with the
+process limited to some cores of the i7-12700KF. Encoder on DirectML, median of 7 runs:
+
+| Cores allowed | Nano 4.4 s | Nano 13.4 s | Nano 24.7 s (ja) | Qwen3-ASR 4.4 s | Qwen3-ASR 13.4 s | Qwen3-ASR 24.7 s (ja) |
+|---|---:|---:|---:|---:|---:|---:|
+| All (8 P + 4 E) | 122 ms | 277 ms | 614 ms | 894 ms | 2587 ms | 4366 ms |
+| 4 P-cores | 116 ms | 258 ms | 500 ms | - | - | - |
+| 4 E-cores | 209 ms | 484 ms | 993 ms | 1391 ms | 4255 ms | 6978 ms |
+| 2 P-cores | 402 ms | 957 ms | 1834 ms | - | - | - |
+| 2 E-cores | 698 ms | 1711 ms | 3852 ms | - | - | - |
+
+- Four cores are enough; below that it gets much slower. That is where `minCpuCores: 4` comes from.
+- Qwen3-ASR slows down on a weak CPU too. Nano on 2 E-cores was still faster than Qwen3-ASR on 4,
+  so the recommendation rule does not look at the CPU.
+- This is a stand-in for a weaker PC, not one: cache, memory and GPU are still this machine's, and
+  the 2-core rows run 4 threads on 2 cores, which is also what the app would do there.
+- CPU-only runs under this limit are not listed. ONNX Runtime sized its thread pool for the whole
+  CPU and the threads fought over the allowed cores (1.9 s for the 4.4 s clip on 4 P-cores, against
+  0.3 s unlimited). A real 4-core CPU would not do that.
+
 ### Streaming model spike (transcribe while recording)
 
 Candidate: `nemotron-labs-unified-asr-0.6b` (25 languages, offline + buffered

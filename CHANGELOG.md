@@ -5,7 +5,7 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS. On Windows and macOS it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU or an Apple chip.
+- New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS. Part of it always runs on the CPU, so the model list warns you on a PC with fewer than 4 cores. On Windows and macOS it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU or an Apple chip.
 - Spoken Languages in Settings > Language: pick the languages you dictate in, from every language the models know (39, up from 15). One language is always used as is; with several, the model works out the language by itself. You get a warning when the selected model does not know one of them. A new install starts with the languages of your system and keyboards.
 - The model list has a Languages filter, filled in from your Spoken Languages, and a Hardware filter. Models that do not match are folded away with the reason, and the Recommended badge follows the languages you picked.
 - History shows a small tag when a text rule changed your transcript, such as number words turned into digits, or when the model left out filler words itself. Hover a rule's tag to see the text as it was, with the changed words marked, and click a tag to open its setting.
@@ -18,8 +18,10 @@ All notable changes to Echophrase will be documented in this file.
 - The Remove Filler Words tooltip says how the selected model does it.
 - On a Mac, the model list shows Apple chips and memory instead of NVIDIA cards and VRAM.
 - A file that cannot be read now suggests more formats to convert to (MP3, M4A, FLAC or WAV).
+- Parakeet Lite's description says that it writes no punctuation or capital letters.
 
 ### Fixed
+- Qwen3-ASR is listed with 30 languages and 22 Chinese dialects. It said 52 languages, which counted the dialects too.
 - Choosing English as the spoken language is remembered after a restart. It used to go back to Auto-detect every time.
 - Qwen3-ASR no longer adds a stray "Current." or "None" for a silent part of a long recording or file.
 - Japanese transcripts no longer have their kanji changed by the Chinese script setting.

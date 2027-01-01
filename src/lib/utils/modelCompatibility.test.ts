@@ -7,6 +7,7 @@ import { getModelById, MODEL_REGISTRY, withPlatformSpecs } from '#lib/types/mode
 import {
   coversLanguages,
   getGpuTooltip,
+  isCpuSlowFor,
   isModelCompatible,
   missingLanguages,
 } from './modelCompatibility';
@@ -22,6 +23,20 @@ describe('isModelCompatible', () => {
 
   it('still refuses models that need more video memory', () => {
     expect(onSmallGpu('qwen3-asr-0.6b')).toBe(false);
+  });
+});
+
+describe('isCpuSlowFor', () => {
+  const nano = getModelById('cohere-transcribe-2-nano')!;
+
+  it('warns below the minimum core count only', () => {
+    expect(isCpuSlowFor(nano, 2)).toBe(true);
+    expect(isCpuSlowFor(nano, 4)).toBe(false);
+  });
+
+  it('makes no claim for an unknown CPU or a model without a minimum', () => {
+    expect(isCpuSlowFor(nano, null)).toBe(false);
+    expect(isCpuSlowFor(getModelById('parakeet-tdt-0.6b-v3')!, 1)).toBe(false);
   });
 });
 

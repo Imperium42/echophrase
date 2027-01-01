@@ -21,7 +21,7 @@ SPDX-License-Identifier: MPL-2.0
   import type { ModelCategory } from '#lib/types/models.ts';
   import ModelDownloadRow from './ModelDownloadRow.svelte';
   import { MODEL_REGISTRY, type ModelDefinition } from '#lib/types/models.ts';
-  import { missingLanguages } from '#lib/utils/modelCompatibility.ts';
+  import { isCpuSlowFor, missingLanguages } from '#lib/utils/modelCompatibility.ts';
   import { languageLabel, languageList, sortByLanguageName } from '#lib/utils/languageNames.ts';
 
   interface Props {
@@ -34,6 +34,8 @@ SPDX-License-Identifier: MPL-2.0
     showAllHardware: boolean;
     hasVram: boolean;
     gpuDisplayString: string | null;
+    /** Physical CPU cores, or null when unknown. */
+    cpuCores: number | null;
     onFilterLanguagesChange: (codes: string[]) => void;
     onShowAllHardwareChange: (v: boolean) => void;
     onSelectModel: (id: string) => void;
@@ -51,6 +53,7 @@ SPDX-License-Identifier: MPL-2.0
     showAllHardware,
     hasVram,
     gpuDisplayString,
+    cpuCores,
     onFilterLanguagesChange,
     onShowAllHardwareChange,
     onSelectModel,
@@ -92,7 +95,10 @@ SPDX-License-Identifier: MPL-2.0
     isGpuRecommended={isRecommendedModel(model.id)}
     isIncompatible={!isModelCompatible(model)}
     gpuTooltip={getGpuTooltip(model.gpuRecommendation)}
-    {note}
+    note={note ??
+      (isCpuSlowFor(model, cpuCores)
+        ? t('modelDownload.rowSlowCpu', { count: String(cpuCores ?? 0) })
+        : undefined)}
     onSelect={onSelectModel}
   />
 {/snippet}

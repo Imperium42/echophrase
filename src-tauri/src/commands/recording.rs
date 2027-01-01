@@ -304,6 +304,7 @@ pub async fn get_system_info() -> Result<SystemInfo, String> {
         gpu_vram_mb,
         build_date,
         cpu_arch,
+        cpu_cores: num_cpus::get_physical(),
         linux_distro,
         linux_distro_version,
     })
@@ -318,6 +319,8 @@ pub struct SystemInfo {
     pub gpu_vram_mb: Option<u32>,
     pub build_date: String,
     pub cpu_arch: String,
+    /// Physical cores. Hyper-threads do not count: a 2-core laptop has 4 of those.
+    pub cpu_cores: usize,
     pub linux_distro: Option<String>,
     pub linux_distro_version: Option<String>,
 }

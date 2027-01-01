@@ -112,7 +112,7 @@ Each keeps its own license:
 | Model | Use | Size | Languages | License |
 |-------|-----|------|-----------|---------|
 | [NVIDIA Parakeet-TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) ([ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx)) | Speech-to-text (default) | 2.6GB | 25 European | CC-BY-4.0 |
-| [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) ([ONNX](https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx)) | Speech-to-text | 2.0GB | 52, incl. Chinese | Apache-2.0 |
+| [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) ([ONNX](https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx)) | Speech-to-text | 2.0GB | 30 + 22 Chinese dialects | Apache-2.0 |
 | [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) ([ONNX](https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx)) | Speech-to-text | 0.5-1.3GB | 14, incl. Chinese, Japanese, Korean, Arabic | Apache-2.0 |
 | [NVIDIA Parakeet Realtime EOU 120M](https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1) ([ONNX](https://huggingface.co/altunenes/parakeet-rs)) | Speech-to-text (Parakeet Lite) | 0.5GB | English | NVIDIA Open Model License |
 | [T5-efficient-mini grammar correction](https://huggingface.co/visheratin/t5-efficient-mini-grammar-correction) | Grammar cleanup | 60MB | English | MIT |

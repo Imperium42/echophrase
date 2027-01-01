@@ -46,6 +46,7 @@ SPDX-License-Identifier: MPL-2.0
   import {
     isModelCompatible as _isModelCompatible,
     getGpuTooltip as _getGpuTooltip,
+    isCpuSlowFor,
   } from '#lib/utils/modelCompatibility.ts';
 
   type Props = {
@@ -177,6 +178,7 @@ SPDX-License-Identifier: MPL-2.0
   let errorType: 'download' | 'delete' = $state('download'); // Track what operation failed
   let partialDownloadSize = $state<number | null>(null); // Size of partial download in bytes
   let gpuInfo: GpuInfo = $state({ name: null, vramGb: null, vramMb: null, displayString: null });
+  let cpuCores: number | null = $state(null);
   let recommendation: ModelRecommendation | null = $state(null);
   let ortAvailable: boolean = true; // Whether ONNX Runtime can load (false on macOS < 13.3)
   // The picker's two view filters. Neither changes a setting.
@@ -289,6 +291,7 @@ SPDX-License-Identifier: MPL-2.0
       gpuInfo = gpuContext.gpuInfo;
       recommendation = gpuContext.recommendation;
       ortAvailable = gpuContext.ortAvailable;
+      cpuCores = gpuContext.cpuCores;
 
       // Listen for model download complete event
       unlistenDownloadComplete = await listen<string>('model-download-complete', async event => {
@@ -663,6 +666,23 @@ SPDX-License-Identifier: MPL-2.0
   }
 </script>
 
+<!-- Only for models that lean on the CPU. Every Apple Silicon chip has enough cores. -->
+{#snippet cpuStat(model: ModelDefinition)}
+  {#if model.minCpuCores && !isMac()}
+    <div class="stat-box col-span-2">
+      <span class="text-zinc-500 block">{t('modelDownload.minCpu')}</span>
+      <span class="text-zinc-200 font-medium"
+        >{t('modelDownload.cpuCores', { count: String(model.minCpuCores) })}</span
+      >
+      {#if isCpuSlowFor(model, cpuCores)}
+        <span class="block text-amber-300"
+          >{t('modelDownload.rowSlowCpu', { count: String(cpuCores ?? 0) })}</span
+        >
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#if isDownloading}
   <div class="modal-backdrop">
     <div class="modal-container">
@@ -770,6 +790,7 @@ SPDX-License-Identifier: MPL-2.0
           {showAllHardware}
           hasVram={!!gpuInfo.vramMb}
           gpuDisplayString={gpuInfo.displayString}
+          {cpuCores}
           onFilterLanguagesChange={codes => {
             filterLanguages = codes;
           }}
@@ -912,6 +933,7 @@ SPDX-License-Identifier: MPL-2.0
                   title={tempModel.languagesFull}>{tempModel.languages || 'Multi'}</span
                 >
               </div>
+              {@render cpuStat(tempModel)}
             </div>
           </div>
 
@@ -1127,6 +1149,7 @@ SPDX-License-Identifier: MPL-2.0
                   title={tempModel.languagesFull}>{tempModel.languages || 'Multi'}</span
                 >
               </div>
+              {@render cpuStat(tempModel)}
             </div>
           </div>
 

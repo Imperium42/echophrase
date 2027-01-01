@@ -95,6 +95,9 @@ export interface ModelDefinition {
   realtimeSpeed: string;
   /** Minimum VRAM required */
   minVram: string;
+  /** Physical CPU cores below which the picker warns that the model is slow. Only for a
+   *  model that leans on the CPU even with a good GPU. */
+  minCpuCores?: number;
   /** GPU recommendation */
   gpuRecommendation: string;
   /** HuggingFace repo ID or download URL */
@@ -250,7 +253,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     name: 'Parakeet Lite 120M',
     shortName: 'Parakeet Lite',
     description: 'Lightweight, runs on any hardware',
-    hint: "NVIDIA's smallest ASR model. English only. Designed for real-time on low-power devices. Uses GPU if available, CPU otherwise.",
+    hint: "NVIDIA's smallest ASR model. English only, and it writes no punctuation or capital letters. Designed for real-time on low-power devices. Uses GPU if available, CPU otherwise.",
     provider: 'nvidia',
     category: 'transcription',
     backend: 'onnx',
@@ -275,8 +278,8 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     id: 'qwen3-asr-0.6b',
     name: 'Qwen3-ASR 0.6B',
     shortName: 'Qwen3-ASR',
-    description: 'International: Chinese + 52 languages',
-    hint: "Alibaba's multilingual ASR (Apache-2.0). 52 languages including Chinese dialects and mixed English/Chinese code-switching. int4-quantized decoder.",
+    description: 'International: 30 languages, 22 Chinese dialects',
+    hint: "Alibaba's multilingual ASR (Apache-2.0). 30 languages plus 22 Chinese dialects, and mixed English/Chinese code-switching. int4-quantized decoder.",
     provider: 'qwen',
     category: 'transcription',
     backend: 'onnx',
@@ -290,7 +293,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     mac: { gpuRecommendation: 'M1+', minVram: '16GB' },
     repoId: 'andrewleech/qwen3-asr-0.6b-onnx',
     parameters: '0.6B',
-    languages: '52 EU/APAC Languages',
+    languages: '30 Languages',
     // The 30 languages it is trained to name. The 22 Chinese dialects count as `zh`.
     // prettier-ignore
     languageCodes: [
@@ -312,9 +315,10 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     id: 'cohere-transcribe-2-nano',
     name: 'Cohere Transcribe 2 Nano',
     shortName: 'Nano',
-    description: 'Multilingual, accurate but a bit slower, optional "um" removal',
+    description:
+      'Multilingual, accurate but a bit slower, optional "um" removal. Also leans on your CPU',
     descriptionLink: { text: 'optional', settingsSearch: 'umm' },
-    hint: "Cohere's multilingual ASR (Apache-2.0). 14 languages including Chinese, Japanese, Korean and Arabic. With Remove Filler Words on, it leaves out filler and repeated words itself. Download is up to 1.3 GB.",
+    hint: "Cohere's multilingual ASR (Apache-2.0). 14 languages including Chinese, Japanese, Korean and Arabic. With Remove Filler Words on, it leaves out filler and repeated words itself. Part of it always runs on the CPU, so a slow CPU makes it slower even with a good GPU. Download is up to 1.3 GB.",
     provider: 'cohere',
     category: 'transcription',
     backend: 'onnx',
@@ -323,6 +327,7 @@ const MODEL_DEFINITIONS: ModelDefinition[] = [
     sizeCategory: 'medium',
     realtimeSpeed: '2-5x',
     minVram: 'None (GPU optional)',
+    minCpuCores: 4,
     gpuRecommendation: 'RTX 3060+',
     mac: { gpuRecommendation: 'M1+', minVram: '8GB', sizeBytes: 767_000_000 },
     repoId: 'istupakov/cohere-transcribe-2.0-nano-onnx',

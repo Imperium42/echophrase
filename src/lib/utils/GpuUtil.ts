@@ -9,6 +9,7 @@ export interface SystemInfo {
   gpu_name: string | null;
   gpu_vram_mb: number | null;
   cpu_arch: string;
+  cpu_cores: number;
   linux_distro: string | null;
   linux_distro_version: string | null;
 }
@@ -49,6 +50,8 @@ export interface GpuContext {
   recommendation: ModelRecommendation | null;
   /** Whether ONNX Runtime can load on this system. False on macOS < 13.3. */
   ortAvailable: boolean;
+  /** Physical CPU cores, or null when unknown. */
+  cpuCores: number | null;
 }
 
 // Singleton cache for GPU context (loaded once, never changes at runtime)
@@ -86,6 +89,7 @@ export async function loadGpuContext(): Promise<GpuContext> {
       osInfo: DEFAULT_OS_INFO,
       recommendation: null,
       ortAvailable: true,
+      cpuCores: null,
     };
   }
 
@@ -119,6 +123,7 @@ export async function loadGpuContext(): Promise<GpuContext> {
         },
         recommendation,
         ortAvailable,
+        cpuCores: sysInfo.cpu_cores || null,
       };
       return cachedGpuContext;
     } catch (err) {
@@ -128,6 +133,7 @@ export async function loadGpuContext(): Promise<GpuContext> {
         osInfo: DEFAULT_OS_INFO,
         recommendation: null,
         ortAvailable: true,
+        cpuCores: null,
       };
       return cachedGpuContext;
     } finally {
