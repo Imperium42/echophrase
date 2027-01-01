@@ -11,8 +11,8 @@ Every number below was measured on Windows with an RTX 5080, unless a section sa
 Echophrase is built on **Tauri + Rust** instead of Electron - and it shows.
 The extracted app itself is just **34.2MB on Windows** - small enough that
 updates ship and install fast instead of re-downloading a bloated Electron
-runtime every release. On an RTX 5080, it idles at ~35.6W GPU / ~226MB RAM
-with NVIDIA Parakeet-TDT 0.6B loaded and ready, and a single transcription only costs a
+runtime every release. On an RTX 5080, it idles at ~35.6W GPU / ~500MB RAM
+(webview included) with NVIDIA Parakeet-TDT 0.6B loaded and ready, and a single transcription only costs a
 marginal **+7.8W and +4.3MB RAM** - barely a blip. Repeated back-to-back
 transcriptions hold flat, not climbing (confirmed via a 5-utterance stress
 check), so this is a sustainable, always-ready footprint rather than
@@ -24,7 +24,7 @@ VRAM benchmark, so this is more rigorous data than exists anywhere else in
 this category. What *is* independently documented:
 - **Idle RAM:** Wispr Flow (the closest bloated competitor - Electron-adjacent
   stack, though its exact framework isn't publicly confirmed) reportedly idles
-  at ~800MB RAM vs. Echophrase's ~226MB.
+  at ~800MB RAM vs. Echophrase's ~500MB.
 - **Install size:** any Electron-based app inherits a ~150-200MB runtime floor
   (bundled Chromium + Node + V8) before a line of app code is added, with real
   apps commonly landing at 300-500MB installed. Echophrase's 34.2MB undercuts
@@ -42,6 +42,26 @@ spawned per-sample); RAM/CPU via `Get-Process`. Sampler overhead is small
 (one nvidia-smi process + cheap `Get-Process` reads) but not zero - treat
 these as close estimates, not lab-isolated numbers. True CPU package wattage
 isn't measured (Windows doesn't expose it without HWiNFO).
+
+## Idle RAM, webview included (2027-01-01)
+
+Echophrase 1.4.1 (installed build), Windows 11, RTX 5080, DirectML, Parakeet TDT 0.6B v3,
+model preloaded, window open. Two fresh launches, sampled 8 s and 15 s after the load, then
+again after 7 transcriptions of `tests/audio/test-1-2.wav` through the local API.
+
+| | App working set | App private | Webview private (6 processes) | Total private |
+|---|---:|---:|---:|---:|
+| Launch 1, idle | 491 MB | 343 MB | 122-123 MB | 466 MB |
+| Launch 1, after 7 transcriptions | 492 MB | 344 MB | 106 MB | 450 MB |
+| Launch 2, idle | 510-521 MB | 381-392 MB | 115-116 MB | 496-508 MB |
+| Launch 2, after 7 transcriptions | 508 MB | 379 MB | 115 MB | 494 MB |
+
+"Private" is the private working set, which does not count shared pages twice, so it is the
+right column to add up. **This replaces the ~226 MB idle figure below:** that one is the
+working set of the app process alone, on a July 2026 build, before its first transcription.
+That build rose to 390.7 MB after two transcriptions; 1.4.1 runs its warm-up during the load,
+so 390.7 MB is the fairer July number to hold against 491-521 MB. The rest of the difference
+is not investigated yet.
 
 ## TL;DR (2026-07-06)
 
