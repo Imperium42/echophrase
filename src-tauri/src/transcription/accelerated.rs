@@ -7,7 +7,7 @@
 //!
 //! One rule for every model: a variant is a Model Update
 //! (`models/updates.rs`), so its files are only ever downloaded after the user
-//! says yes (ADR 0010). When they are on disk and the chosen execution provider
+//! says yes (ADR 0025). When they are on disk and the chosen execution provider
 //! uses them, the model's normal backend asks here first:
 //!
 //! - [`preload`] and [`transcribe`] return `None` when there is no variant for
