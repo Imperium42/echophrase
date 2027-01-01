@@ -18,8 +18,8 @@
 //!   it try again.
 //!
 //! Today the only variant is Parakeet TDT 0.6B v3 on Apple Core ML
-//! (`coreml_parakeet`). A new one is a new arm in `load_variant` plus its
-//! `ModelUpdate` entry; nothing else in the app changes.
+//! (`coreml_parakeet`). A new one is a new arm in `loader` plus its
+//! `ModelUpdate` entry, and its backend asking here first.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -52,23 +52,40 @@ impl Variant for super::coreml_parakeet::CoreMlParakeet {
     }
 }
 
+/// Loads a variant from the folder its files were downloaded to, warmed up, so
+/// the load pays the first-run setup and not the first dictation.
+#[cfg(target_os = "macos")]
+type Loader = fn(&std::path::Path) -> anyhow::Result<Box<dyn Variant>>;
+
+/// The engine for `model_id`'s variant. Every `ModelUpdate` with a `source`
+/// needs one here (a test checks it).
+#[cfg(target_os = "macos")]
+fn loader(model_id: &str) -> Option<Loader> {
+    match model_id {
+        "parakeet-tdt-0.6b-v3" => Some(load_parakeet),
+        _ => None,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn load_parakeet(dir: &std::path::Path) -> anyhow::Result<Box<dyn Variant>> {
+    use super::coreml_parakeet::{CoreMlParakeet, EncoderUnits};
+    // The GPU measured faster than the Neural Engine warm (30 s clip:
+    // 119 ms vs 135 ms) and loads in 4 s where the Neural Engine takes 11.
+    let mut engine = CoreMlParakeet::load(dir, EncoderUnits::Gpu)?;
+    engine.warm_up()?;
+    Ok(Box::new(engine))
+}
+
 /// Load `model_id`'s variant, or `None` when it has none that applies here
 /// (not this platform, files not downloaded, or the user chose the CPU).
 fn load_variant(model_id: &str) -> Option<anyhow::Result<Box<dyn Variant>>> {
     #[cfg(target_os = "macos")]
     {
-        use super::coreml_parakeet::{CoreMlParakeet, EncoderUnits};
+        let load = loader(model_id)?;
         let provider = super::onnx_backend::get_preferred_provider();
         let dir = crate::models::updates::installed_coreml_dir(model_id, provider)?;
-        // The GPU measured faster than the Neural Engine warm (30 s clip:
-        // 119 ms vs 135 ms) and loads in 4 s where the Neural Engine takes 11.
-        // The warm-up makes the load pay the first-run setup, not the first dictation.
-        Some(
-            CoreMlParakeet::load(&dir, EncoderUnits::Gpu).and_then(|mut engine| {
-                engine.warm_up()?;
-                Ok(Box::new(engine) as Box<dyn Variant>)
-            }),
-        )
+        Some(load(&dir))
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -215,6 +232,20 @@ mod tests {
         }
         fn runs_on(&self) -> &'static str {
             "fake"
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn every_variant_the_app_can_download_has_an_engine() {
+        for update in crate::models::updates::MODEL_UPDATES {
+            if update.source.is_some() {
+                assert!(
+                    loader(update.model_id).is_some(),
+                    "{} downloads files nothing loads",
+                    update.id
+                );
+            }
         }
     }
 

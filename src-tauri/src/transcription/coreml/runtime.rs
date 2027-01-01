@@ -4,8 +4,8 @@
 
 //! The Core ML calls, behind a small safe surface.
 //!
-//! Everything `unsafe` in the engine is in this file. The rest of the module
-//! sees four things: [`Model`] (load a compiled `.mlmodelc`, run a
+//! Everything `unsafe` in the Core ML engines is in this file. The engines
+//! see four things: [`Model`] (load a compiled `.mlmodelc`, run a
 //! prediction), [`Array`] (an `MLMultiArray`), [`Outputs`] (what a prediction
 //! returned) and [`autorelease_pool`].
 //!
@@ -43,7 +43,7 @@ use objc2_foundation::{
 
 /// Where Core ML may run a model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ComputeUnits {
+pub(in crate::transcription) enum ComputeUnits {
     /// CPU only.
     Cpu,
     /// CPU + GPU.
@@ -55,13 +55,13 @@ pub(super) enum ComputeUnits {
 /// Run `f` inside an autorelease pool. Rust threads have none, and Core ML
 /// autoreleases the objects each prediction returns, so without a pool they
 /// would pile up for the life of the thread.
-pub(super) fn autorelease_pool<R>(f: impl FnOnce() -> R) -> R {
+pub(in crate::transcription) fn autorelease_pool<R>(f: impl FnOnce() -> R) -> R {
     objc2::rc::autoreleasepool(|_| f())
 }
 
 /// Whether this macOS can load the model files (they are Core ML
 /// specification 8: macOS 14.0 and later).
-pub(super) fn os_can_load_models() -> bool {
+pub(in crate::transcription) fn os_can_load_models() -> bool {
     NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion {
         majorVersion: 14,
         minorVersion: 0,
@@ -70,7 +70,7 @@ pub(super) fn os_can_load_models() -> bool {
 }
 
 /// A loaded Core ML model.
-pub(super) struct Model {
+pub(in crate::transcription) struct Model {
     model: Retained<MLModel>,
     name: String,
 }
@@ -85,7 +85,7 @@ unsafe impl Send for Model {}
 
 impl Model {
     /// Load a compiled model directory (`Name.mlmodelc`) synchronously.
-    pub(super) fn load(path: &Path, units: ComputeUnits) -> Result<Self> {
+    pub(in crate::transcription) fn load(path: &Path, units: ComputeUnits) -> Result<Self> {
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -121,7 +121,10 @@ impl Model {
     }
 
     /// Run one prediction. `inputs` are (input name, array) pairs.
-    pub(super) fn predict(&self, inputs: &[(&str, &Array)]) -> Result<Outputs<'_>> {
+    pub(in crate::transcription) fn predict(
+        &self,
+        inputs: &[(&str, &Array)],
+    ) -> Result<Outputs<'_>> {
         let keys: Vec<Retained<NSString>> = inputs
             .iter()
             .map(|(name, _)| NSString::from_str(name))
@@ -172,7 +175,7 @@ impl Model {
 }
 
 /// What one prediction returned.
-pub(super) struct Outputs<'m> {
+pub(in crate::transcription) struct Outputs<'m> {
     raw: Retained<ProtocolObject<dyn MLFeatureProvider>>,
     model: &'m str,
 }
@@ -180,7 +183,7 @@ pub(super) struct Outputs<'m> {
 impl Outputs<'_> {
     /// The named output array. It is NOT copied: handing it straight back as
     /// the next prediction's input costs nothing.
-    pub(super) fn array(&self, name: &str) -> Result<Array> {
+    pub(in crate::transcription) fn array(&self, name: &str) -> Result<Array> {
         // SAFETY: a plain lookup on the live provider; both calls return
         // retained objects or nil.
         let array = unsafe {
@@ -195,12 +198,12 @@ impl Outputs<'_> {
     }
 
     /// First element of the named output, as an integer.
-    pub(super) fn scalar_i32(&self, name: &str) -> Result<i32> {
+    pub(in crate::transcription) fn scalar_i32(&self, name: &str) -> Result<i32> {
         Ok(self.first_number(name)?.as_i32())
     }
 
     /// First element of the named output, as a float.
-    pub(super) fn scalar_f32(&self, name: &str) -> Result<f32> {
+    pub(in crate::transcription) fn scalar_f32(&self, name: &str) -> Result<f32> {
         Ok(self.first_number(name)?.as_f32())
     }
 
@@ -221,7 +224,7 @@ impl Outputs<'_> {
 /// An `MLMultiArray`: either one this module allocated (contiguous, writable
 /// through [`Array::write_f32`] / [`Array::write_i32`]) or a model output
 /// (read-only here, arbitrary strides).
-pub(super) struct Array {
+pub(in crate::transcription) struct Array {
     raw: Retained<MLMultiArray>,
     /// Element count for arrays allocated here; 0 for model outputs, which
     /// this module never writes to.
@@ -259,26 +262,26 @@ impl Array {
     }
 
     /// A new Float32 array of the given shape, filled with zeros.
-    pub(super) fn zeros_f32(dims: &[usize]) -> Result<Self> {
+    pub(in crate::transcription) fn zeros_f32(dims: &[usize]) -> Result<Self> {
         let array = Self::allocate(dims, MLMultiArrayDataType::Float32)?;
         array.write_f32(&vec![0.0; array.owned_len])?;
         Ok(array)
     }
 
     /// A new Int32 array of the given shape holding `values`.
-    pub(super) fn from_i32(dims: &[usize], values: &[i32]) -> Result<Self> {
+    pub(in crate::transcription) fn from_i32(dims: &[usize], values: &[i32]) -> Result<Self> {
         let array = Self::allocate(dims, MLMultiArrayDataType::Int32)?;
         array.write_i32(values)?;
         Ok(array)
     }
 
     /// Overwrite the whole array. Only for arrays allocated by this module.
-    pub(super) fn write_f32(&self, data: &[f32]) -> Result<()> {
+    pub(in crate::transcription) fn write_f32(&self, data: &[f32]) -> Result<()> {
         self.write(MLMultiArrayDataType::Float32, data)
     }
 
     /// Overwrite the whole array. Only for arrays allocated by this module.
-    pub(super) fn write_i32(&self, data: &[i32]) -> Result<()> {
+    pub(in crate::transcription) fn write_i32(&self, data: &[i32]) -> Result<()> {
         self.write(MLMultiArrayDataType::Int32, data)
     }
 
@@ -327,7 +330,7 @@ impl Array {
     }
 
     /// The array's shape.
-    pub(super) fn shape(&self) -> Vec<usize> {
+    pub(in crate::transcription) fn shape(&self) -> Vec<usize> {
         // SAFETY: a plain property read returning an NSArray of NSNumber.
         let shape = unsafe { self.raw.shape() };
         shape
@@ -339,7 +342,7 @@ impl Array {
 
     /// The whole array as Float32 in logical (row-major) order, with its
     /// shape. Reads through the strides Core ML reports.
-    pub(super) fn read_f32(&self) -> Result<(Vec<f32>, Vec<usize>)> {
+    pub(in crate::transcription) fn read_f32(&self) -> Result<(Vec<f32>, Vec<usize>)> {
         // SAFETY: plain property reads.
         let (kind, strides) = unsafe { (self.raw.dataType(), self.raw.strides()) };
         if kind != MLMultiArrayDataType::Float32 {

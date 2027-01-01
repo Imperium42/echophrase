@@ -67,11 +67,11 @@ pub const PARAKEET_TDT_COREML_FILES: &[&str] = &[
     "parakeet_vocab.json",
 ];
 
-/// Whether a Parakeet TDT model loaded with `provider` runs from the Core ML
-/// files. The one rule for the loader, the update offer and the provider
-/// label: Apple Silicon, macOS 14 or later (the files need it), and the Core
-/// ML setting (Auto resolves to it; choosing CPU keeps the ONNX CPU path).
-pub fn coreml_parakeet_runs_on(provider: ExecutionProviderType) -> bool {
+/// Whether a model loaded with `provider` runs from its Core ML files, when it
+/// has them. The one rule for the loader, the update offer and the provider
+/// label: Apple Silicon, macOS 14 or later (every conversion we ship needs it),
+/// and the Core ML setting (Auto resolves to it; choosing CPU keeps the ONNX CPU path).
+pub fn coreml_variant_runs_on(provider: ExecutionProviderType) -> bool {
     #[cfg(target_os = "macos")]
     {
         provider == ExecutionProviderType::CoreMl
@@ -166,7 +166,7 @@ pub const MODEL_UPDATES: &[ModelUpdate] = &[
         model_id: "parakeet-tdt-0.6b-v3",
         files: PARAKEET_TDT_COREML_FILES,
         size_mb: 483,
-        used_on: coreml_parakeet_runs_on,
+        used_on: coreml_variant_runs_on,
         source: Some(PARAKEET_TDT_COREML),
     },
 ];
@@ -181,8 +181,10 @@ pub fn update_by_id(id: &str) -> Option<&'static ModelUpdate> {
 /// The Core ML files of `model_id`, when they are installed and a model loaded
 /// with `provider` runs from them. The loader and the provider label ask this.
 pub fn installed_coreml_dir(model_id: &str, provider: ExecutionProviderType) -> Option<PathBuf> {
-    let update = update_by_id(PARAKEET_TDT_COREML_UPDATE)?;
-    if update.model_id != model_id || !(update.used_on)(provider) {
+    let update = MODEL_UPDATES
+        .iter()
+        .find(|update| update.model_id == model_id && update.source.is_some())?;
+    if !(update.used_on)(provider) {
         return None;
     }
     let dir = update.source.as_ref()?.dir()?;
