@@ -45,6 +45,20 @@ export const accessibilityGranted = writable<boolean>(true);
 /** Drives the explainer modal. Set when a paste is blocked by missing trust. */
 export const showAccessibilityModal = writable<boolean>(false);
 
+let explainedAtPress = false;
+
+/** The explainer was shown when recording started, so the paste need not repeat it. */
+export function setExplainedAtPress(value: boolean): void {
+  explainedAtPress = value;
+}
+
+/** Reads and clears the flag: it covers one paste only. */
+export function takeExplainedAtPress(): boolean {
+  const explained = explainedAtPress;
+  explainedAtPress = false;
+  return explained;
+}
+
 /** Matches an error thrown by `invoke('simulate_paste')` against the sentinel. */
 export function isAccessibilityError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);

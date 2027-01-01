@@ -9,6 +9,7 @@
  */
 import {
   refreshAccessibilityPermission,
+  setExplainedAtPress,
   showAccessibilityModal,
 } from '#lib/composables/useAccessibilityPermission.ts';
 import {
@@ -17,7 +18,7 @@ import {
   refreshMicPermissionStatus,
 } from '#lib/composables/useMicPermission.ts';
 
-/** `ok`: record. `blocked`: a prompt or explainer was raised. `mic-denied`: say so. */
+/** `ok`: record. `blocked`: the mic prompt was raised. `mic-denied`: say so. */
 export type RecordingGate = 'ok' | 'blocked' | 'mic-denied';
 
 export async function ensureRecordingPermissions(outputModes: string[]): Promise<RecordingGate> {
@@ -31,9 +32,11 @@ export async function ensureRecordingPermissions(outputModes: string[]): Promise
     void openMicSystemSettings();
     return 'mic-denied';
   }
-  if (outputModes.includes('paste_at_cursor') && !(await refreshAccessibilityPermission())) {
-    showAccessibilityModal.set(true);
-    return 'blocked';
-  }
+  // Missing paste permission never blocks: the transcript still lands on the
+  // clipboard, and macOS keeps answering "no" after a grant until a restart.
+  const pasteMissing =
+    outputModes.includes('paste_at_cursor') && !(await refreshAccessibilityPermission());
+  if (pasteMissing) showAccessibilityModal.set(true);
+  setExplainedAtPress(pasteMissing);
   return 'ok';
 }

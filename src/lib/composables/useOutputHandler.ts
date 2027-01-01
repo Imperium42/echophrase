@@ -9,6 +9,7 @@ import { get } from 'svelte/store';
 import { isWSLAsync } from '#lib/utils/platform.ts';
 import {
   isAccessibilityError,
+  takeExplainedAtPress,
   refreshAccessibilityPermission,
   showAccessibilityModal,
 } from './useAccessibilityPermission';
@@ -162,7 +163,7 @@ export function useOutputHandler() {
       if (isAccessibilityError(error)) {
         console.warn('⚠️ Paste blocked: Accessibility permission not granted');
         await refreshAccessibilityPermission();
-        showAccessibilityModal.set(true);
+        if (!takeExplainedAtPress()) showAccessibilityModal.set(true);
         return { success: false, error: errorMsg };
       }
 
