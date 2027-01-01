@@ -116,8 +116,8 @@ pub struct ExecutionProviderSelection {
 /// The Parakeet models load through parakeet-rs, which gets no GPU provider
 /// from us outside Windows, and Cohere Transcribe has a GPU encoder for
 /// DirectML only, so both run on the CPU elsewhere. The exception is a model
-/// whose accelerated variant is installed (`accelerated`): Parakeet TDT v3 on
-/// Core ML, after the user accepted its Model Update. This asks each loader's
+/// whose accelerated variant is installed (`accelerated`): Parakeet TDT v3
+/// and Cohere Nano on Core ML, after the user accepted the Model Update. This asks each loader's
 /// own rule, so the label and the loader cannot disagree. Every other model is
 /// reported as chosen: their loaders register the provider but do not tell us
 /// where the graph ended up.
@@ -146,6 +146,7 @@ fn runs_on_given(
     } else {
         model_id.starts_with("cohere-transcribe")
             && !super::cohere_transcribe::has_gpu_encoder(provider)
+            && !has_variant
     };
     if cpu_only {
         ExecutionProviderType::Cpu
@@ -570,10 +571,11 @@ mod tests {
             let real = runs_on_given(model, ExecutionProviderType::CoreMl, false);
             assert_eq!(real, ExecutionProviderType::Cpu, "{model}");
         }
-        // With its Core ML variant installed, Parakeet v3 is on the GPU.
-        let accelerated =
-            runs_on_given("parakeet-tdt-0.6b-v3", ExecutionProviderType::CoreMl, true);
-        assert_eq!(accelerated, ExecutionProviderType::CoreMl);
+        // With its Core ML variant installed, a model is on the GPU.
+        for model in ["parakeet-tdt-0.6b-v3", "cohere-transcribe-2-nano"] {
+            let real = runs_on_given(model, ExecutionProviderType::CoreMl, true);
+            assert_eq!(real, ExecutionProviderType::CoreMl, "{model}");
+        }
         // DirectML is only ever chosen on Windows, where Parakeet does use it.
         let on_directml = runs_on_given(
             "parakeet-tdt-0.6b-v3",

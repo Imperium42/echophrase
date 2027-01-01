@@ -660,7 +660,8 @@
     "failed": "The model update failed. It will be offered again the next time you start the app.",
     "notes": {
       "parakeet-tdt-fast-decoder": "### Faster transcription\n- Longer dictations (around 30 seconds) transcribe up to 15% faster. Short ones stay as fast as they were.\n- Adds one small file (18 MB) to the model you already have. Nothing else is downloaded again.",
-      "parakeet-tdt-coreml": "### Use your Mac's GPU\n- Transcription runs about 2.5 to 4x faster. Measured on an M5 Pro; the gain varies by Mac.\n- Downloads a version of this model built for Apple's GPU and Neural Engine (483 MB, from Hugging Face).\n- The model you already have stays as a backup. Once the GPU version is in use you can delete it in Settings > Optimization."
+      "parakeet-tdt-coreml": "### Use your Mac's GPU\n- Transcription runs about 2.5 to 4x faster. Measured on an M5 Pro; the gain varies by Mac.\n- Downloads a version of this model built for Apple's GPU and Neural Engine (483 MB, from Hugging Face).\n- The model you already have stays as a backup. Once the GPU version is in use you can delete it in Settings > Optimization.",
+      "cohere-nano-coreml": "### Use your Mac's GPU\n- Transcription runs about 1.8 to 2.4x faster. Measured on an M5 Pro; the gain varies by Mac.\n- Downloads a version of this model built for Apple chips (454 MB, from Hugging Face).\n- The model you already have stays as a backup. Once the GPU version is in use you can delete it in Settings > Optimization."
     },
     "showCurrentFinder": "Show current model in Finder",
     "showCurrentExplorer": "Show current model in File Explorer",

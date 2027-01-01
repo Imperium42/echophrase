@@ -660,7 +660,8 @@
     "failed": "模型更新失败。下次启动应用时会再次提供。",
     "notes": {
       "parakeet-tdt-fast-decoder": "### 转录更快\n- 较长的语音输入（约 30 秒）转录速度最多提升 15%，短的保持原来的速度。\n- 只为你已安装的模型添加一个小文件（18 MB），不会重新下载其他内容。",
-      "parakeet-tdt-coreml": "### 使用 Mac 的 GPU\n- 转录速度约快 2.5 到 4 倍。此数据在 M5 Pro 上测得，实际提升因 Mac 机型而异。\n- 会从 Hugging Face 下载此模型专为 Apple GPU 与神经网络引擎打造的版本（483 MB）。\n- 你现有的模型会保留作为备用。开始使用 GPU 版本后，可以在“设置 > 优化”中删除它。"
+      "parakeet-tdt-coreml": "### 使用 Mac 的 GPU\n- 转录速度约快 2.5 到 4 倍。此数据在 M5 Pro 上测得，实际提升因 Mac 机型而异。\n- 会从 Hugging Face 下载此模型专为 Apple GPU 与神经网络引擎打造的版本（483 MB）。\n- 你现有的模型会保留作为备用。开始使用 GPU 版本后，可以在“设置 > 优化”中删除它。",
+      "cohere-nano-coreml": "### 使用 Mac 的 GPU\n- 转录速度约快 1.8 到 2.4 倍。此数据在 M5 Pro 上测得，实际提升因 Mac 机型而异。\n- 会从 Hugging Face 下载此模型专为 Apple 芯片打造的版本（454 MB）。\n- 你现有的模型会保留作为备用。开始使用 GPU 版本后，可以在“设置 > 优化”中删除它。"
     },
     "showCurrentFinder": "在 Finder 中显示当前模型",
     "showCurrentExplorer": "在文件资源管理器中显示当前模型",

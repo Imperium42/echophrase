@@ -8,8 +8,6 @@ use anyhow::{Context, Result, anyhow};
 use std::collections::HashMap;
 use std::path::Path;
 
-use super::config::CohereTranscribeConfig;
-
 /// Tokens in the decoder prompt.
 pub const PROMPT_LEN: usize = 6;
 
@@ -42,7 +40,11 @@ impl Vocab {
             let id: u32 = id.parse().with_context(|| format!("bad id in {line:?}"))?;
             ids.insert(token.to_string(), i64::from(id));
         }
+        Self::from_ids(ids)
+    }
 
+    /// From token -> id, where the ids are 0 to the number of tokens.
+    pub fn from_ids(ids: HashMap<String, i64>) -> Result<Self> {
         let mut tokens = vec![String::new(); ids.len()];
         for (token, &id) in &ids {
             *tokens
@@ -59,22 +61,23 @@ impl Vocab {
         })
     }
 
-    fn id(&self, token: &str) -> Result<i64> {
+    pub fn id(&self, token: &str) -> Result<i64> {
         self.ids
             .get(token)
             .copied()
-            .ok_or_else(|| anyhow!("token {token:?} is not in vocab.txt"))
+            .ok_or_else(|| anyhow!("token {token:?} is not in the vocabulary"))
     }
 
-    /// The decoder prompt. `language` is a key of `config.language_slots`;
-    /// `None`, or a language the model does not know, lets the model detect it.
+    /// The decoder prompt. `languages` maps the codes the model
+    /// knows to their prompt tokens; `None`, or a language that is not one of
+    /// them, lets the model detect it.
     pub fn prompt(
         &self,
-        config: &CohereTranscribeConfig,
+        languages: &HashMap<String, i64>,
         language: Option<&str>,
         clean: bool,
     ) -> Result<[i64; PROMPT_LEN]> {
-        let language = match language.and_then(|code| config.language_slots.get(code)) {
+        let language = match language.and_then(|code| languages.get(code)) {
             Some(&id) => id,
             None => self.id("<|unklang|>")?,
         };
@@ -126,18 +129,13 @@ mod tests {
         Vocab::parse(VOCAB).unwrap()
     }
 
-    fn config() -> CohereTranscribeConfig {
-        serde_json::from_str(
-            r#"{"model_type": "cohere-transcribe-2", "language_slots": {"en": 10, "zh": 11},
-                "features_size": 128, "subsampling_factor": 8, "max_sequence_length": 512,
-                "decoder_layers": 4, "decoder_kv_size": 512}"#,
-        )
-        .unwrap()
+    fn languages() -> HashMap<String, i64> {
+        HashMap::from([("en".to_string(), 10), ("zh".to_string(), 11)])
     }
 
     #[test]
     fn builds_the_prompt_for_mode_and_language() {
-        let prompt = |language, clean| vocab().prompt(&config(), language, clean).unwrap();
+        let prompt = |language, clean| vocab().prompt(&languages(), language, clean).unwrap();
         assert_eq!(prompt(None, false), [12, 6, 4, 5, 7, 9]);
         assert_eq!(prompt(Some("en"), true), [12, 6, 4, 5, 8, 10]);
         assert_eq!(prompt(Some("zh"), false), [12, 6, 4, 5, 7, 11]);

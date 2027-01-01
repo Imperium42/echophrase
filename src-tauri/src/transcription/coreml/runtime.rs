@@ -222,7 +222,7 @@ impl Outputs<'_> {
 }
 
 /// An `MLMultiArray`: either one this module allocated (contiguous, writable
-/// through [`Array::write_f32`] / [`Array::write_i32`]) or a model output
+/// through the `write` and `set` methods) or a model output
 /// (read-only here, arbitrary strides).
 pub(in crate::transcription) struct Array {
     raw: Retained<MLMultiArray>,
@@ -275,6 +275,20 @@ impl Array {
         Ok(array)
     }
 
+    /// A new Float16 array of the given shape holding `bits`, the raw Float16
+    /// bit patterns (Rust has no stable `f16`).
+    pub(in crate::transcription) fn from_f16_bits(dims: &[usize], bits: &[u16]) -> Result<Self> {
+        let array = Self::allocate(dims, MLMultiArrayDataType::Float16)?;
+        array.write(MLMultiArrayDataType::Float16, bits)?;
+        Ok(array)
+    }
+
+    /// Overwrite one element, by its row-major index. Only for arrays allocated
+    /// by this module.
+    pub(in crate::transcription) fn set_f16_bits(&self, index: usize, bits: u16) -> Result<()> {
+        self.write_at(MLMultiArrayDataType::Float16, index, &[bits])
+    }
+
     /// Overwrite the whole array. Only for arrays allocated by this module.
     pub(in crate::transcription) fn write_f32(&self, data: &[f32]) -> Result<()> {
         self.write(MLMultiArrayDataType::Float32, data)
@@ -285,12 +299,30 @@ impl Array {
         self.write(MLMultiArrayDataType::Int32, data)
     }
 
-    /// Copy `data` over the array's buffer. `T` is `f32` or `i32` (both four
-    /// bytes, any bit pattern valid).
+    /// Copy `data` over the array's whole buffer.
     fn write<T: Copy>(&self, kind: MLMultiArrayDataType, data: &[T]) -> Result<()> {
         if self.owned_len == 0 || data.len() != self.owned_len {
             bail!(
                 "array write of {} elements into an array of {} owned elements",
+                data.len(),
+                self.owned_len
+            );
+        }
+        self.write_at(kind, 0, data)
+    }
+
+    /// Copy `data` into the array's buffer from element `start`. `T` is the Rust
+    /// type of `kind`'s elements: `f32`, `i32`, or `u16` for Float16 bits (any
+    /// bit pattern is valid for all three).
+    fn write_at<T: Copy>(
+        &self,
+        kind: MLMultiArrayDataType,
+        start: usize,
+        data: &[T],
+    ) -> Result<()> {
+        if start + data.len() > self.owned_len {
+            bail!(
+                "array write of {} elements at {start} into an array of {} owned elements",
                 data.len(),
                 self.owned_len
             );
@@ -300,21 +332,26 @@ impl Array {
             bail!("array write with the wrong element type");
         }
         let bytes = std::mem::size_of_val(data);
+        let offset = start * std::mem::size_of::<T>();
         let source = data.as_ptr().cast::<u8>();
         let copied = Cell::new(false);
         let block = RcBlock::new(
             |buffer: NonNull<c_void>, size: isize, _strides: NonNull<NSArray<NSNumber>>| {
-                if size >= 0 && size as usize >= bytes {
+                if size >= 0 && size as usize >= offset + bytes {
                     // SAFETY: `buffer` is valid for `size` bytes for the
-                    // duration of this block and `size >= bytes`; `source` is
-                    // valid for `bytes` (it is `data`, borrowed for the whole
+                    // duration of this block and `size >= offset + bytes`;
+                    // `source` is valid for `bytes` (it is `data`, borrowed for the whole
                     // call); the two cannot overlap (one is Core ML's buffer,
                     // the other a Rust slice). The flat copy is the logical
                     // layout because the array was allocated by
                     // `initWithShape:dataType:`, which is first-major
                     // contiguous, and model outputs are refused above.
                     unsafe {
-                        std::ptr::copy_nonoverlapping(source, buffer.as_ptr().cast::<u8>(), bytes);
+                        std::ptr::copy_nonoverlapping(
+                            source,
+                            buffer.as_ptr().cast::<u8>().add(offset),
+                            bytes,
+                        );
                     }
                     copied.set(true);
                 }

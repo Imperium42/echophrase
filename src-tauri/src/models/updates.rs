@@ -67,6 +67,34 @@ pub const PARAKEET_TDT_COREML_FILES: &[&str] = &[
     "parakeet_vocab.json",
 ];
 
+/// Cohere Transcribe 2 Nano converted to Core ML by Fluid Inference
+/// (Apache-2.0), run by `transcription::coreml_cohere`.
+pub const COHERE_NANO_COREML: UpdateSource = UpdateSource {
+    repo_id: "FluidInference/cohere-transcribe-2.0-nano-coreml",
+    revision: "e7abe35295a4d6e7cea3d8c81655f7223f10b31f",
+};
+
+/// The int8 build (`q8/`): three compiled models and the vocabulary. The repo's
+/// other files are older exports, fp16 builds and word timestamps.
+pub const COHERE_NANO_COREML_FILES: &[&str] = &[
+    "q8/cohere_encoder_v3.mlmodelc/coremldata.bin",
+    "q8/cohere_encoder_v3.mlmodelc/metadata.json",
+    "q8/cohere_encoder_v3.mlmodelc/model.mil",
+    "q8/cohere_encoder_v3.mlmodelc/weights/weight.bin",
+    "q8/cohere_encoder_v3.mlmodelc/analytics/coremldata.bin",
+    "q8/cohere_cross_kv.mlmodelc/coremldata.bin",
+    "q8/cohere_cross_kv.mlmodelc/metadata.json",
+    "q8/cohere_cross_kv.mlmodelc/model.mil",
+    "q8/cohere_cross_kv.mlmodelc/weights/weight.bin",
+    "q8/cohere_cross_kv.mlmodelc/analytics/coremldata.bin",
+    "q8/cohere_decoder_cache_external_v5_int8.mlmodelc/coremldata.bin",
+    "q8/cohere_decoder_cache_external_v5_int8.mlmodelc/metadata.json",
+    "q8/cohere_decoder_cache_external_v5_int8.mlmodelc/model.mil",
+    "q8/cohere_decoder_cache_external_v5_int8.mlmodelc/weights/weight.bin",
+    "q8/cohere_decoder_cache_external_v5_int8.mlmodelc/analytics/coremldata.bin",
+    "q8/vocab.json",
+];
+
 /// Whether a model loaded with `provider` runs from its Core ML files, when it
 /// has them. The one rule for the loader, the update offer and the provider
 /// label: Apple Silicon, macOS 14 or later (every conversion we ship needs it),
@@ -169,11 +197,21 @@ pub const MODEL_UPDATES: &[ModelUpdate] = &[
         used_on: coreml_variant_runs_on,
         source: Some(PARAKEET_TDT_COREML),
     },
+    ModelUpdate {
+        id: COHERE_NANO_COREML_UPDATE,
+        model_id: "cohere-transcribe-2-nano",
+        files: COHERE_NANO_COREML_FILES,
+        size_mb: 454,
+        used_on: coreml_variant_runs_on,
+        source: Some(COHERE_NANO_COREML),
+    },
 ];
 
 pub const PARAKEET_TDT_COREML_UPDATE: &str = "parakeet-tdt-coreml";
+pub const COHERE_NANO_COREML_UPDATE: &str = "cohere-nano-coreml";
 
 /// The update with `id`.
+#[cfg(test)]
 pub fn update_by_id(id: &str) -> Option<&'static ModelUpdate> {
     MODEL_UPDATES.iter().find(|update| update.id == id)
 }
@@ -369,13 +407,31 @@ mod tests {
 
     #[test]
     fn the_core_ml_files_are_never_offered_off_the_core_ml_setting() {
-        let update = update_by_id(PARAKEET_TDT_COREML_UPDATE).expect("update");
-        assert!(!(update.used_on)(ExecutionProviderType::Cpu));
-        assert!(!(update.used_on)(ExecutionProviderType::DirectMl));
-        if !cfg!(target_os = "macos") {
-            assert!(!(update.used_on)(ExecutionProviderType::CoreMl));
+        for id in [PARAKEET_TDT_COREML_UPDATE, COHERE_NANO_COREML_UPDATE] {
+            let update = update_by_id(id).expect("update");
+            for provider in [ExecutionProviderType::Cpu, ExecutionProviderType::DirectMl] {
+                assert!(!(update.used_on)(provider), "{id}");
+                assert!(installed_coreml_dir(update.model_id, provider).is_none());
+            }
+            if !cfg!(target_os = "macos") {
+                assert!(!(update.used_on)(ExecutionProviderType::CoreMl), "{id}");
+            }
         }
         let lite = installed_coreml_dir("parakeet-eou-120m", ExecutionProviderType::CoreMl);
-        assert!(lite.is_none(), "only Parakeet TDT v3 has Core ML files");
+        assert!(lite.is_none(), "Parakeet Lite has no Core ML files");
+    }
+
+    #[test]
+    fn a_model_never_gets_another_models_core_ml_files() {
+        // Not installed here is fine; the wrong folder is not.
+        for (model_id, repo) in [
+            ("parakeet-tdt-0.6b-v3", PARAKEET_TDT_COREML.repo_id),
+            ("cohere-transcribe-2-nano", COHERE_NANO_COREML.repo_id),
+        ] {
+            if let Some(dir) = installed_coreml_dir(model_id, ExecutionProviderType::CoreMl) {
+                let folder = crate::models::utils::repo_to_cache_name(repo);
+                assert!(dir.components().any(|c| c.as_os_str() == folder.as_str()));
+            }
+        }
     }
 }

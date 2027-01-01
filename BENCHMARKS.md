@@ -572,3 +572,22 @@ One Apple M5 Pro (24 GB, macOS 27.0.1), release build, through the app's own loa
 - Not measured: other Macs, real recorded speech, a cold first load, clips over 4 minutes.
 
 Repro: `ECHOPHRASE_BENCH_CLIPS=<dir of 16 kHz wavs> ECHOPHRASE_BENCH_MODEL=parakeet-tdt-0.6b-v3 cargo test -p echophrase --release --lib cohere_transcribe::e2e_tests::bench_speech_models -- --ignored --nocapture --test-threads=1` (needs `ORT_DYLIB_PATH`; the Core ML rows need the Model Update installed).
+
+## Cohere Transcribe 2 Nano on Apple Silicon: CPU vs Core ML (2027-01-01)
+
+Same machine, clips and method as the Parakeet section above. CPU is ONNX Runtime (int8); Core ML is `transcription/coreml_cohere` with the encoder on the GPU and the decoder on the CPU. Other apps were open (load average about 4).
+
+| Clip | CPU | Core ML | Ratio |
+|---|---:|---:|---:|
+| 5 s | 139 ms | 79 ms | 1.8x |
+| 15 s | 302 ms | 145 ms | 2.1x |
+| 30 s | 605 ms | 250 ms | 2.4x |
+| 60 s | 1235 ms | 513 ms | 2.4x |
+| 3 min 54 s | 4799 ms | 1984 ms | 2.4x |
+
+- Load plus first clip: 0.6 s CPU, 2.7 s Core ML (the GPU compiles the encoder once per process, about 1.8 s, during the load-time warm-up).
+- Peak process memory: 1430 MB CPU, 296 MB Core ML. The Core ML figure may not count memory held on the GPU side.
+- Transcripts: the same words as the CPU path on all five clips, in clean and verbatim mode. One comma differs in the longest.
+- Not measured: other Macs, real recorded speech, other languages, a first load after a macOS update.
+
+Repro: as above with `ECHOPHRASE_BENCH_MODEL=cohere-transcribe-2-nano`. Transcript comparison: the ignored test `coreml_cohere::tests::agrees_with_the_onnx_engine`.

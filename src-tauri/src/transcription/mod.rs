@@ -11,6 +11,8 @@ pub mod cohere_transcribe;
 #[cfg(target_os = "macos")]
 mod coreml;
 #[cfg(target_os = "macos")]
+pub mod coreml_cohere;
+#[cfg(target_os = "macos")]
 pub mod coreml_parakeet;
 pub mod crash_guard;
 pub mod execution_provider;

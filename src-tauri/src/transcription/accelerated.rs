@@ -17,8 +17,8 @@
 //!   one log line, never a failed dictation. [`unload`] (a model reload) lets
 //!   it try again.
 //!
-//! Today the only variant is Parakeet TDT 0.6B v3 on Apple Core ML
-//! (`coreml_parakeet`). A new one is a new arm in `loader` plus its
+//! Today's variants are Parakeet TDT 0.6B v3 (`coreml_parakeet`) and Cohere
+//! Transcribe 2 Nano (`coreml_cohere`), both on Apple Core ML. A new one is a new arm in `loader` plus its
 //! `ModelUpdate` entry, and its backend asking here first.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -43,6 +43,16 @@ static LOADED: Mutex<Option<Loaded>> = Mutex::new(None);
 static FAILED: AtomicBool = AtomicBool::new(false);
 
 #[cfg(target_os = "macos")]
+impl Variant for super::coreml_cohere::CoreMlCohere {
+    fn transcribe(&mut self, samples: &[f32]) -> anyhow::Result<String> {
+        super::cohere_transcribe::transcribe_with_settings(self, samples)
+    }
+    fn runs_on(&self) -> &'static str {
+        "Core ML (encoder on the GPU, decoder on the CPU)"
+    }
+}
+
+#[cfg(target_os = "macos")]
 impl Variant for super::coreml_parakeet::CoreMlParakeet {
     fn transcribe(&mut self, samples: &[f32]) -> anyhow::Result<String> {
         self.transcribe_samples(samples)
@@ -63,6 +73,7 @@ type Loader = fn(&std::path::Path) -> anyhow::Result<Box<dyn Variant>>;
 fn loader(model_id: &str) -> Option<Loader> {
     match model_id {
         "parakeet-tdt-0.6b-v3" => Some(load_parakeet),
+        "cohere-transcribe-2-nano" => Some(load_cohere),
         _ => None,
     }
 }
@@ -73,6 +84,14 @@ fn load_parakeet(dir: &std::path::Path) -> anyhow::Result<Box<dyn Variant>> {
     // The GPU measured faster than the Neural Engine warm (30 s clip:
     // 119 ms vs 135 ms) and loads in 4 s where the Neural Engine takes 11.
     let mut engine = CoreMlParakeet::load(dir, EncoderUnits::Gpu)?;
+    engine.warm_up()?;
+    Ok(Box::new(engine))
+}
+
+#[cfg(target_os = "macos")]
+fn load_cohere(dir: &std::path::Path) -> anyhow::Result<Box<dyn Variant>> {
+    // The repo keeps several builds; ours is in `q8`.
+    let mut engine = super::coreml_cohere::CoreMlCohere::load(&dir.join("q8"))?;
     engine.warm_up()?;
     Ok(Box::new(engine))
 }

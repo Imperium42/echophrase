@@ -5,14 +5,14 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- macOS: Parakeet TDT v3 can now run on your Mac's GPU, about 2.5 to 4x faster (measured on an M5 Pro) and with far less memory. The app offers it as a Model Update (483 MB) and downloads nothing until you accept. Needs macOS 14 or later; if the GPU path ever fails, dictation carries on using the CPU. The older copy of the model stays as a backup, and once the GPU version is in use you can delete it in Settings > Optimization to free the space. Other models still run as before.
+- macOS: Parakeet TDT v3 and Cohere Transcribe 2 Nano can now use your Mac's GPU, with far less memory: Parakeet is about 2.5 to 4x faster and Cohere about 1.8 to 2.4x (measured on an M5 Pro). The app offers it as a Model Update for the model you use (483 MB for Parakeet, 454 MB for Cohere) and downloads nothing until you accept. Needs macOS 14 or later; if the GPU path ever fails, dictation carries on using the CPU. The older copy of the model stays as a backup, and once the GPU version is in use you can delete it in Settings > Optimization to free the space.
 
 ### Improved
 - macOS 13 is no longer supported, and this is the last version for it. It keeps working; when a newer version comes out, the app tells you once and stops checking for updates on that Mac. Update to macOS 14 or later to get new versions.
 
 ### Fixed
 - macOS: new installs keep Parakeet TDT v3 (or a model that knows your language). They were being switched to the slower Parakeet Lite, which is English-only. If your Mac was switched, pick Parakeet TDT v3 in the model list.
-- macOS: the badge next to the model name now says CPU for Parakeet and Cohere Transcribe, which is where they run on a Mac. It used to say CoreML. Speed is unchanged.
+- macOS: the badge next to the model name now says CPU when Parakeet or Cohere Transcribe runs there, which on a Mac is always the case without the GPU version above. It used to say CoreML.
 - Changing the device in Settings > GPU Acceleration updates the badge right away, without a restart.
 
 ## [v1.5.1] - 2027-01-01
