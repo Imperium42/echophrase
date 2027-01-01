@@ -1567,7 +1567,7 @@ dependencies = [
 
 [[package]]
 name = "echophrase"
-version = "1.4.1"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "axum",
