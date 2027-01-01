@@ -129,9 +129,10 @@ jobs:
           # Source release notes from CHANGELOG.md (public-facing, cumulative).
           # Strip the top-level "# Changelog" header and any preamble, keep all
           # version sections (newest first - matches CHANGELOG ordering convention).
+          # [Unreleased] is skipped: v1.6.0 showed an empty one in the update window.
           if [ -f CHANGELOG.md ]; then
             awk '
-              /^## \[/ { found=1 }
+              /^## \[/ { found = ($0 !~ /^## \[Unreleased\]/) }
               found { print }
             ' CHANGELOG.md | grep -v '^<!-- discord:' > notes.md || true
           fi

@@ -2,8 +2,6 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
-
 ## [v1.6.0] - 2027-01-01
 <!-- discord: new mac gpu support for parakeet and cohere nano (up to 4x faster), faster qwen3-asr on mac, removed custom onnx models -->
 
