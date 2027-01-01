@@ -4,7 +4,6 @@
 
 use serde::{Deserialize, Serialize};
 
-pub mod byo_validator;
 pub mod checker;
 pub mod updates;
 pub mod utils;
@@ -311,11 +310,6 @@ pub static MODEL_REGISTRY: &[ModelRegistryEntry] = &[
     // distribution). Reuses the existing T5GrammarCorrector inference path.
     // We use visheratin's pre-quantized `*_quantized.onnx` export and skip
     // the `decoder_*` KV-cache variants (no KV-cache in our inference loop).
-    //
-    // Custom Model is a coming-soon teaser - lets users bring their own
-    // ONNX file (similar to the voice "custom" tier). The runtime is
-    // generic; license decisions sit with the user, mirroring how LM
-    // Studio / Ollama / GPT4All / llama.cpp UI wrappers handle BYO models.
     // ─────────────────────────────────────────────────────────────────────
     ModelRegistryEntry {
         id: "t5-mini-grammar",

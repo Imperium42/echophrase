@@ -12,9 +12,7 @@
 //!
 //! Small non-LFS text files (config.json, vocab.txt, tokenizer configs) are
 //! not pinned - HuggingFace's tree API only exposes SHA256 for LFS objects,
-//! and these files are plain-text parsed, not mmap'd. User-supplied
-//! `custom_model_url` downloads are intentionally exempt: bringing your own
-//! model is an explicit opt-in (mirrors LM Studio / Ollama BYO-model policy).
+//! and these files are plain-text parsed, not mmap'd.
 //!
 //! Digests sourced from `https://huggingface.co/api/models/<repo>/tree/main`
 //! (LFS oid = SHA256) on 2026-07-03. When a registry model is added or its

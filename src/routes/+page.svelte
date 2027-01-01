@@ -19,7 +19,6 @@ SPDX-License-Identifier: MPL-2.0
     showSettingsPanel,
     settingsInitialSection,
     settingsInitialSearch,
-    showImportCustomModelModal,
   } from '#lib/stores/pageStore.ts';
   import { modelStore, retryBlockedModel } from '#lib/stores/modelStore.ts';
   import {
@@ -83,7 +82,6 @@ SPDX-License-Identifier: MPL-2.0
   import DebugPanel from '#lib/components/debug/DebugPanel.svelte';
   import ModelDownloadProgress from '#lib/components/ModelDownloadProgress.svelte';
   import { SettingsModal } from '#lib/components/settings/index.ts';
-  import ImportCustomModelModal from '#lib/components/ImportCustomModelModal.svelte';
   import AccessibilityPermissionModal from '#lib/components/AccessibilityPermissionModal.svelte';
   import UpdateModal from '#lib/components/UpdateModal.svelte';
   import {
@@ -207,10 +205,7 @@ SPDX-License-Identifier: MPL-2.0
   // Model state
   $: currentSelectedModel = $modelStore.selectedModel;
 
-  $: blockedModelName =
-    ($blockedModelId === 'custom' && $tauriSettings?.custom_model_name) ||
-    getModelById($blockedModelId ?? '')?.name ||
-    '';
+  $: blockedModelName = getModelById($blockedModelId ?? '')?.name || '';
 
   // Model selector glow effect
   let modelSelectorGlowing = false;
@@ -270,7 +265,6 @@ SPDX-License-Identifier: MPL-2.0
   // Cleanup
   let cleanup: (() => void) | null = null;
   let keyboardCleanup: (() => void) | null = null;
-  let importModalRef: { close: () => void } | undefined;
 
   // Disable browser right-click context menu (native desktop app)
   function preventContextMenu(e: MouseEvent) {
@@ -473,12 +467,7 @@ SPDX-License-Identifier: MPL-2.0
       glowing={modelSelectorGlowing}
     />
 
-    <!-- Mini Download Progress (when modal closed). Custom BYO downloads now
-       hand off to the SAME shared ModelDownloadProgress dialog registry
-       downloads use (see ImportCustomModelModal.svelte's downloadHfFile +
-       useModelDownloadEvents.ts's beginCustomDownload), so this needs no
-       custom-vs-registry special-casing - $downloadIsModalOpen and
-       downloadEvents.openModal() already cover both. -->
+    <!-- Mini Download Progress (when modal closed) -->
     <MiniDownloadProgress
       isDownloadActive={$downloadIsActive}
       isModalOpen={$downloadIsModalOpen}
@@ -546,13 +535,6 @@ SPDX-License-Identifier: MPL-2.0
 
   <!-- Explains WHY macOS asks for Accessibility before the OS's own vague prompt can -->
   <AccessibilityPermissionModal />
-
-  <ImportCustomModelModal
-    bind:this={importModalRef}
-    bind:isOpen={$showImportCustomModelModal}
-    onClose={() => pageStore.closeImportCustomModelModal()}
-    onImported={() => pageStore.closeImportCustomModelModal({ skipReturn: true })}
-  />
 
   <UpdateModal
     isOpen={$showUpdateModal}

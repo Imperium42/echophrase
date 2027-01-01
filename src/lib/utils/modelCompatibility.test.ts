@@ -72,8 +72,8 @@ describe('language coverage', () => {
   });
 
   it('makes no claim about a model whose languages are not known', () => {
-    expect(model('custom').languageCodes).toBeUndefined();
-    expect(coversLanguages(model('custom'), ['ja'])).toBe(true);
+    const unknown = { ...model('parakeet-eou-120m'), languageCodes: undefined };
+    expect(coversLanguages(unknown, ['ja'])).toBe(true);
   });
 
   // The backend picks the model from its own lists (first run, Recommended badge); the

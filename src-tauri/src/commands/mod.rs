@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 pub mod audio_devices;
-pub mod custom_model;
 pub mod execution_provider;
 pub mod managed_install;
 pub mod model_detection;

@@ -87,7 +87,6 @@ half = "2.7.1"
 opencc-fmmseg = "0.11"
 tauri-plugin-notification = "2.3.3"
 axum = { version = "0.8.9", default-features = false, features = ["json", "tokio", "http1"] }
-dunce = "1.0.5"
 # REMOVED: tauri-plugin-opener - uses cmd.exe internally on Windows
 
 # Candle + ONNX Runtime: platform-specific GPU acceleration

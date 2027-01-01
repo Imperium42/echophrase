@@ -10,10 +10,6 @@ output_to:
 - paste_at_cursor
 show_timestamps: false
 compute_type: auto
-custom_model_name: null
-custom_model_url: null
-custom_model_path: null
-custom_model_format: null
 max_recording_time: 30
 show_hotkey_changer: true
 show_realtime_preview: true

@@ -330,7 +330,7 @@ SPDX-License-Identifier: MPL-2.0
             {/if}
 
             <!-- launchUrl, not a bare anchor: target=_blank does nothing inside the Tauri webview.
-               Reuses the same book-icon docs-link pattern as CustomModelSection/McpServerSection.
+               Reuses the same book-icon docs-link pattern as McpServerSection.
                Deep link to the public "Permissions" doc page - ties the abbreviated in-app copy
                to the full explainer (why Accessibility only needs the narrow post-event
                capability, the clipboard fallback, the restart quirk). -->

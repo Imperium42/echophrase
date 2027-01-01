@@ -27,7 +27,6 @@ SPDX-License-Identifier: MPL-2.0
     LanguageSection,
     AudioInputSection,
     ModelSection,
-    CustomModelSection,
     GpuAccelerationSection,
     OptimizationSection,
     OutputSection,
@@ -113,7 +112,6 @@ SPDX-License-Identifier: MPL-2.0
   const sectionVisibility = $derived({
     language: matchesSearch('language', t('languageSettings.title')),
     model: matchesSearch('model', t('modelSettings.title')),
-    customModel: matchesSearch('customModel', t('customModel.title')),
     gpu: matchesSearch('gpu', t('gpu.title')),
     optimization: matchesSearch('optimization', t('optimization.title')),
     transform: matchesSearch('transform', t('settings.transform')),
@@ -284,7 +282,7 @@ SPDX-License-Identifier: MPL-2.0
 			-->
         <!--
 				Task-flow order: capture (mic -> hotkeys -> recording) -> transcribe
-				(model -> custom model -> transform -> gpu) -> output -> preferences ->
+				(model -> transform -> gpu) -> output -> preferences ->
 				housekeeping.
 			-->
         <div hidden={!sectionVisibility.language}>
@@ -297,7 +295,6 @@ SPDX-License-Identifier: MPL-2.0
         <div hidden={!sectionVisibility.model}>
           <ModelSection onChangeModel={openModelDownloader} />
         </div>
-        <div hidden={!sectionVisibility.customModel}><CustomModelSection /></div>
         <div hidden={!sectionVisibility.transform}>
           <TransformModelSection onChangeModel={openTransformModelDownloader} />
         </div>

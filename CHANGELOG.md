@@ -10,6 +10,9 @@ All notable changes to Echophrase will be documented in this file.
 ### Improved
 - macOS 13 is no longer supported, and this is the last version for it. It keeps working; when a newer version comes out, the app tells you once and stops checking for updates on that Mac. Update to macOS 14 or later to get new versions.
 
+### Removed
+- Custom ONNX Models. This alpha feature never worked well enough to keep. If you had one selected, the app switches to Parakeet TDT v3. Files you imported are not deleted: to free the space, delete `%LOCALAPPDATA%\echophrase\custom-models` on Windows, or `~/Library/Caches/echophrase/custom-models` on a Mac.
+
 ### Fixed
 - macOS: new installs keep Parakeet TDT v3 (or a model that knows your language). They were being switched to the slower Parakeet Lite, which is English-only. If your Mac was switched, pick Parakeet TDT v3 in the model list.
 - macOS: the badge next to the model name now says CPU for Parakeet and Cohere Transcribe, which is where they run on a Mac. It used to say CoreML. Speed is unchanged.

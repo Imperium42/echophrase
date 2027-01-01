@@ -1582,7 +1582,6 @@ dependencies = [
  "ctrlc",
  "dirs 5.0.1",
  "dispatch",
- "dunce",
  "echo-audio",
  "enigo",
  "fs4",

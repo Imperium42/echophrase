@@ -180,8 +180,7 @@ where
             // back to DEFAULT_MODEL_ID, so auto-detect's Qwen3 pick silently
             // reverted to Parakeet on the next launch.
             || id.starts_with("qwen3-")
-            || id.starts_with("cohere-")
-            || id == "custom" =>
+            || id.starts_with("cohere-") =>
         {
             value
         }
@@ -320,14 +319,6 @@ pub struct SettingsPatch {
     pub show_timestamps: Option<bool>,
     #[serde(default)]
     pub compute_type: Option<String>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub custom_model_name: Option<Option<String>>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub custom_model_url: Option<Option<String>>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub custom_model_path: Option<Option<String>>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub custom_model_format: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub max_recording_time: Option<Option<u32>>,
     #[serde(default)]
@@ -496,10 +487,6 @@ impl SettingsPatch {
         // Nullable fields: outer Some means "mentioned", inner value is the
         // new state (including an explicit null).
         set!(
-            custom_model_name,
-            custom_model_url,
-            custom_model_path,
-            custom_model_format,
             max_recording_time,
             json_metadata_template,
             execution_provider,
@@ -580,17 +567,7 @@ pub struct AppSettings {
     #[serde(deserialize_with = "deserialize_output_to")]
     pub output_to: Vec<String>, // Array of: paste_at_cursor, copy_to_clipboard, save_as_file
     pub show_timestamps: bool,
-    pub compute_type: String, // auto, int8, float16, float32
-    pub custom_model_name: Option<String>,
-    pub custom_model_url: Option<String>,
-    /// Directory of the imported BYO custom model (contains `model.onnx` +
-    /// `meta.json`). Set only by the import commands; `None` means nothing
-    /// imported (selecting "custom" without this errors with a re-import hint).
-    #[serde(default)]
-    pub custom_model_path: Option<String>,
-    /// Format of the imported custom model ("onnx" in v1).
-    #[serde(default)]
-    pub custom_model_format: Option<String>,
+    pub compute_type: String,            // auto, int8, float16, float32
     pub max_recording_time: Option<u32>, // Max recording time in seconds (5-180)
     pub show_hotkey_changer: bool,       // Show/hide hotkey customization UI
     pub show_realtime_preview: bool,     // Show streaming transcription preview during recording
@@ -773,21 +750,17 @@ impl Default for AppSettings {
             output_to: vec!["paste_at_cursor".to_string()], // Default to paste at cursor
             show_timestamps: false,
             compute_type: "auto".to_string(), // Auto-detect optimal compute type
-            custom_model_name: None,
-            custom_model_url: None,
-            custom_model_path: None,
-            custom_model_format: None,
-            max_recording_time: Some(30),         // Default 30 seconds
-            show_hotkey_changer: true,            // Show hotkey customization UI by default
-            show_realtime_preview: true,          // Show realtime transcription preview by default
-            show_output_confirmations: true,      // Show output confirmation toasts by default
-            show_copy_last_button: true,          // Show copy last output button by default
-            show_input_changer: true,             // Show input changer by default
-            show_model_switcher: true,            // Show model switcher by default
-            show_transcription_speed: false,      // Don't show speed toast by default
-            show_last_on_hover: true,             // Show last transcription on hover by default
-            remove_filler_words: true,            // Remove filler words by default
-            use_numeric_digits: false,            // Don't convert numbers to digits by default
+            max_recording_time: Some(30),     // Default 30 seconds
+            show_hotkey_changer: true,        // Show hotkey customization UI by default
+            show_realtime_preview: true,      // Show realtime transcription preview by default
+            show_output_confirmations: true,  // Show output confirmation toasts by default
+            show_copy_last_button: true,      // Show copy last output button by default
+            show_input_changer: true,         // Show input changer by default
+            show_model_switcher: true,        // Show model switcher by default
+            show_transcription_speed: false,  // Don't show speed toast by default
+            show_last_on_hover: true,         // Show last transcription on hover by default
+            remove_filler_words: true,        // Remove filler words by default
+            use_numeric_digits: false,        // Don't convert numbers to digits by default
             append_space_incomplete: true, // Append trailing space for incomplete sentences by default
             append_space_complete: true, // ...and after complete sentences, so dictations don't glue together
             convert_spoken_punctuation: true, // Spoken "question mark" -> ?
@@ -1531,7 +1504,6 @@ mod tests {
             "parakeet-eou-120m",
             "qwen3-asr-0.6b",
             "cohere-transcribe-2-nano",
-            "custom",
         ] {
             let settings: AppSettings =
                 serde_saphyr::from_str(&format!("model: {}\n", id)).unwrap();
@@ -1554,6 +1526,24 @@ mod tests {
         let settings: AppSettings =
             serde_saphyr::from_str("model: hosted-whisper\nhosted_api_key: sk-old\n").unwrap();
         assert_eq!(settings.model, DEFAULT_MODEL_ID);
+    }
+
+    /// Custom ONNX models were removed after v1.5.1. Settings from a version that
+    /// had one in use must still load, on a model that works, with the rest kept.
+    #[test]
+    fn a_removed_custom_model_falls_back_to_default_and_keeps_other_settings() {
+        let settings = from_yaml(
+            "model: custom\n\
+             custom_model_name: My Model\n\
+             custom_model_url: null\n\
+             custom_model_path: /models/my-model\n\
+             custom_model_format: onnx\n\
+             history_limit: 25\n",
+        )
+        .unwrap();
+        assert_eq!(settings.model, DEFAULT_MODEL_ID);
+        assert_eq!(settings.history_limit, 25);
+        assert!(!to_yaml(&settings).unwrap().contains("custom_model"));
     }
 
     #[test]
@@ -1792,13 +1782,13 @@ mod yaml_compat_tests {
         let yaml = "model: parakeet-tdt-0.6b-v3\n\
             hotkey_aliases:\n  ctrl+alt+a: ctrl+alt+b\n\
             transform_rules: |-\n  line one\n  line two\n\
-            custom_model_name: 'yes'\n\
+            json_metadata_template: 'yes'\n\
             save_directory: C:\\Users\\me\\Documents\n\
             history_limit: 25\n\
             telemetry_enabled: true\n";
         let settings = from_yaml(yaml).unwrap();
         assert_eq!(settings.transform_rules, "line one\nline two");
-        assert_eq!(settings.custom_model_name.as_deref(), Some("yes"));
+        assert_eq!(settings.json_metadata_template.as_deref(), Some("yes"));
         assert_eq!(
             settings.save_directory.as_deref(),
             Some("C:\\Users\\me\\Documents")
@@ -1807,7 +1797,10 @@ mod yaml_compat_tests {
         assert_eq!(settings.hotkey_aliases.len(), 1);
         let reloaded = from_yaml(&to_yaml(&settings).unwrap()).unwrap();
         assert_eq!(reloaded.transform_rules, settings.transform_rules);
-        assert_eq!(reloaded.custom_model_name, settings.custom_model_name);
+        assert_eq!(
+            reloaded.json_metadata_template,
+            settings.json_metadata_template
+        );
         assert_eq!(reloaded.save_directory, settings.save_directory);
         assert_eq!(reloaded.hotkey_aliases, settings.hotkey_aliases);
     }

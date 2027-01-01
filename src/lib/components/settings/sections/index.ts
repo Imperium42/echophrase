@@ -23,7 +23,6 @@ export { default as HotkeysSection } from './HotkeysSection.svelte';
 export { default as CustomizeSection } from './CustomizeSection.svelte';
 export { default as McpServerSection } from './McpServerSection.svelte';
 export { default as AccessibilitySection } from './AccessibilitySection.svelte';
-export { default as CustomModelSection } from './CustomModelSection.svelte';
 export { default as DataSection } from './DataSection.svelte';
 export { default as DebugSection } from './DebugSection.svelte';
 export { default as AboutSection } from './AboutSection.svelte';

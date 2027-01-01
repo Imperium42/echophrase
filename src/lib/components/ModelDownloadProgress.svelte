@@ -20,23 +20,14 @@ SPDX-License-Identifier: MPL-2.0
     ModelDialogState,
     type ModelDefinition,
     type ModelCategory,
-    type CustomModelInfo,
   } from '../types/models';
   import { loadGpuContext, type GpuInfo, type ModelRecommendation } from '#lib/utils/GpuUtil.ts';
-  import { pageStore, showImportCustomModelModal } from '#lib/stores/pageStore.ts';
-  import { modelDownloadEvents } from '#lib/composables/useModelDownloadEvents.ts';
   import { fade } from 'svelte/transition';
   import { modalController } from '#lib/stores/modalController.ts';
   import { launchUrl } from '#lib/utils/launchUrl.ts';
   import { isMac } from '#lib/utils/platform.ts';
   import { cmdOpenDirectory, cmdGetModelsDir } from '#lib/ipc/commands.ts';
   import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
-  import {
-    getCustomModelInfo,
-    customModelChanged,
-    importCustomModelFromUrl,
-    getCustomModelDirPath,
-  } from '#lib/services/customModelService.ts';
   import { t } from '#lib/locales/index.ts';
   import { tauriSettings } from '#lib/composables/useTauriSettings.ts';
   import { bareLanguageCode } from '#lib/utils/languageNames.ts';
@@ -103,73 +94,6 @@ SPDX-License-Identifier: MPL-2.0
   });
 
   let viewState: ModelDialogState = $state(ModelDialogState.Selection);
-  // BYO custom-model downloads hand off to this SAME dialog (see
-  // ImportCustomModelModal.svelte's downloadHfFile + beginCustomDownload) -
-  // jump straight to the Downloading view instead of the registry Selection
-  // list, which a custom download has nothing to do with.
-  const isCustomDownload = modelDownloadEvents.isCustomDownload;
-  const customDownloadInfo = modelDownloadEvents.customDownloadInfo;
-  $effect(() => {
-    if ($isCustomDownload) {
-      viewState = ModelDialogState.Downloading;
-      // checkProgressCompletion() (below) calls markModelDownloaded/selectModel
-      // using tempSelectedModel once progress hits 100 - without this it would
-      // still hold whatever registry model was last browsed, not 'custom'.
-      tempSelectedModel = 'custom';
-    }
-  });
-  // Bytes already on disk for a PAUSED BYO download (shown in the Ready-view
-  // amber banner, same UX as the registry partial-download banner).
-  let customPartialBytes = $state<number | null>(null);
-
-  async function checkCustomPartial() {
-    const dirName = get(customDownloadInfo)?.modelDirName;
-    if (!dirName) {
-      customPartialBytes = null;
-      return;
-    }
-    try {
-      customPartialBytes = await mustInvoke<number | null>('check_custom_model_partial_download', {
-        modelDirName: dirName,
-      });
-    } catch (err) {
-      console.error('Failed to check custom partial download:', err);
-      customPartialBytes = null;
-    }
-  }
-
-  async function deleteCustomPartial() {
-    const dirName = get(customDownloadInfo)?.modelDirName;
-    if (!dirName) return;
-    try {
-      await mustInvoke('delete_custom_model_partial_download', { modelDirName: dirName });
-      customPartialBytes = null;
-    } catch (err) {
-      console.error('Failed to delete custom partial download:', err);
-      error = `${err}`;
-      errorType = 'delete';
-      viewState = ModelDialogState.Error;
-    }
-  }
-
-  /** Resume (or restart, if the partial was deleted) the paused BYO download
-   * by re-invoking the same import call - `download_single_file` picks up
-   * the existing `.partial` file automatically via HTTP Range. */
-  async function resumeCustomDownload() {
-    const info = get(customDownloadInfo);
-    if (!info?.hfUrl || !info?.hfFilePath) return;
-    error = '';
-    try {
-      await importCustomModelFromUrl(info.hfUrl, info.hfFilePath);
-    } catch (err) {
-      const msg = `${err}`;
-      if (!msg.toLowerCase().includes('cancelled')) {
-        error = msg;
-        errorType = 'download';
-        viewState = ModelDialogState.Error;
-      }
-    }
-  }
   let tempSelectedModel = $state('distil-large-v3'); // Temporary selection for preview only
   let previousIsDownloading = false;
   let unlistenDownloadComplete: UnlistenFn | null = null;
@@ -239,37 +163,8 @@ SPDX-License-Identifier: MPL-2.0
   let selectedModel = $derived($activeStore.selectedModel);
   let downloadedModels = $derived($activeStore.downloadedModels);
 
-  // Imported BYO model metadata - decorates the generic "Custom Model" row
-  // with the real name and size. Refreshed on dialog open and whenever the
-  // import modal closes (an import/replace/remove may have landed).
-  let customInfo = $state<CustomModelInfo | null>(null);
-  $effect(() => {
-    void $customModelChanged;
-    if (isDownloading && !$showImportCustomModelModal) {
-      void getCustomModelInfo().then(
-        info => (customInfo = info),
-        () => (customInfo = null)
-      );
-    }
-  });
-
-  // Get available models for the dialog's category (excluding coming soon, ORT-aware)
-  let availableModels = $derived(
-    getAvailableModels(ortAvailable, category).map(m => {
-      if (m.id !== 'custom') return m;
-      // Registry names are English-only literals; the custom row is the one
-      // row whose copy must be localized here (imported or not).
-      return customInfo
-        ? {
-            ...m,
-            name: customInfo.name,
-            sizeBytes: customInfo.sizeBytes,
-            description: t('models.customImportedDesc'),
-            gpuRecommendation: t('models.customBadge'),
-          }
-        : { ...m, name: t('customModel.title'), description: t('models.customDesc') };
-    })
-  );
+  // Get available models for the dialog's category (ORT-aware)
+  let availableModels = $derived(getAvailableModels(ortAvailable, category));
 
   // The model the rule recommends: for voice models the backend's pick for this hardware
   // and the filter's languages, otherwise the registry's fixed one.
@@ -342,22 +237,7 @@ SPDX-License-Identifier: MPL-2.0
   // Handle model selection (temporary preview only)
   function selectModel(modelId: string) {
     const model = getModelById(modelId);
-    if (!model || model.isComingSoon) return;
-
-    // BYO custom model: never downloaded via this dialog, and never shown in
-    // the generic Info view. The Import Custom Model modal is the single
-    // management surface (import + Use/Replace/Remove).
-    if (modelId === 'custom') {
-      // Seamless handoff: the import modal mounts at full opacity (fadeMs 0)
-      // in the same update flush that unmounts this dialog - one repaint,
-      // identical backdrops, so nothing behind flashes or pulses. returnTo
-      // reopens this picker when that modal closes (ESC/X = back one layer).
-      pageStore.openImportCustomModelModal({
-        returnTo: () => modelDownloadEvents.openModal(category),
-      });
-      closeModal();
-      return;
-    }
+    if (!model) return;
 
     tempSelectedModel = modelId;
     partialDownloadSize = null; // Reset partial status
@@ -491,17 +371,6 @@ SPDX-License-Identifier: MPL-2.0
       completionTimeout = null;
     }
 
-    // BYO custom downloads have no registry entry - never route to the
-    // generic Info/Ready views (they'd render MODEL_REGISTRY's 'custom'
-    // placeholder: 0 bytes, "varies" everywhere). The Ready template
-    // branches on tempSelectedModel === 'custom' to show a minimal,
-    // real-data-only paused card instead.
-    if (tempSelectedModel === 'custom') {
-      await checkCustomPartial();
-      viewState = ModelDialogState.Ready;
-      return;
-    }
-
     // Return to appropriate view based on whether model exists
     if (downloadedModels[tempSelectedModel]) {
       viewState = ModelDialogState.Info;
@@ -517,11 +386,6 @@ SPDX-License-Identifier: MPL-2.0
   async function tryAgain() {
     error = '';
     progress = 0;
-    if (tempSelectedModel === 'custom') {
-      await checkCustomPartial();
-      viewState = ModelDialogState.Ready;
-      return;
-    }
     // Same reason as cancelDownload: a partial may exist now after the failed run.
     await checkPartialDownload(tempSelectedModel);
     viewState = ModelDialogState.Ready;
@@ -571,26 +435,19 @@ SPDX-License-Identifier: MPL-2.0
   // Track dialog open/close and reset state appropriately
   $effect(() => {
     if (isDownloading && !previousIsDownloading) {
-      // A BYO custom download owns viewState via the isCustomDownload effect
-      // above (forces Downloading) - this effect's own Selection/Downloading
-      // decision (based on registry progress/status) must not run at all here,
-      // or it races that effect and can clobber Downloading back to Selection
-      // on the very first tick, before progress/status have any value yet.
-      if (!$isCustomDownload) {
-        // Dialog just opened - check if there's an active download in progress
-        // Active = progress between 1-99, OR a non-complete status message
-        const isActiveStatus = status && status.length > 0 && status !== 'Complete';
-        const hasActiveDownload = (progress >= 1 && progress < 100) || isActiveStatus;
+      // Dialog just opened - check if there's an active download in progress
+      // Active = progress between 1-99, OR a non-complete status message
+      const isActiveStatus = status && status.length > 0 && status !== 'Complete';
+      const hasActiveDownload = (progress >= 1 && progress < 100) || isActiveStatus;
 
-        if (hasActiveDownload) {
-          // Active download in progress - show the downloading view
-          viewState = ModelDialogState.Downloading;
-        } else {
-          // No active download - reset to selection view
-          viewState = ModelDialogState.Selection;
-          tempSelectedModel = selectedModel;
-          error = '';
-        }
+      if (hasActiveDownload) {
+        // Active download in progress - show the downloading view
+        viewState = ModelDialogState.Downloading;
+      } else {
+        // No active download - reset to selection view
+        viewState = ModelDialogState.Selection;
+        tempSelectedModel = selectedModel;
+        error = '';
       }
       // Always re-check disk on open so stale state from another session
       // (eg user manually deleted files, or settings drifted) can't show
@@ -606,40 +463,14 @@ SPDX-License-Identifier: MPL-2.0
   let tempModel = $derived(getModelById(tempSelectedModel));
 
   // Source URL for the "verify where the bytes come from" link next to a
-  // model's name - null when there's nothing meaningful to link to (local-file
-  // BYO imports have no repo to point at).
+  // model's name - null when there's nothing to link to.
   const registrySourceUrl = $derived(
-    tempSelectedModel !== 'custom' && tempModel && tempModel.repoId
-      ? `https://huggingface.co/${tempModel.repoId}`
-      : null
-  );
-
-  /** Normalize a pasted repo/URL input + resolved file path into a browsable
-   * HF blob link, matching how the backend resolves the same input. */
-  function hfBlobUrl(input: string, filePath: string): string {
-    const repo = input
-      .replace(/^https?:\/\/huggingface\.co\//i, '')
-      .replace(/\/(blob|resolve)\/.*$/i, '')
-      .trim();
-    return `https://huggingface.co/${repo}/blob/main/${filePath}`;
-  }
-
-  const customSourceUrl = $derived(
-    $customDownloadInfo?.hfUrl && $customDownloadInfo?.hfFilePath
-      ? hfBlobUrl($customDownloadInfo.hfUrl, $customDownloadInfo.hfFilePath)
-      : null
+    tempModel?.repoId ? `https://huggingface.co/${tempModel.repoId}` : null
   );
 
   // Name + source link shown in the Downloading header - same clickable
   // "verify where the bytes come from" pattern as the Ready/paused cards.
-  const downloadName = $derived(
-    tempSelectedModel === 'custom'
-      ? ($customDownloadInfo?.name ?? t('customModel.title'))
-      : (tempModel?.name ?? '')
-  );
-  const downloadSourceUrl = $derived(
-    tempSelectedModel === 'custom' ? customSourceUrl : registrySourceUrl
-  );
+  const downloadName = $derived(tempModel?.name ?? '');
 
   // Clicking the "Downloading {name}" header link copies the source URL
   // instead of opening it - a quick way to verify/paste it elsewhere while
@@ -647,16 +478,11 @@ SPDX-License-Identifier: MPL-2.0
   const sourceCopyFeedback = useCopyFeedback();
   const { isCopied: isSourceUrlCopied } = sourceCopyFeedback;
 
-  /** "Open download folder" - custom BYO downloads get their own dedicated
-   * directory (resolved via the backend); registry downloads share one HF
-   * cache root, same as the "open models folder" button in Settings. */
+  /** "Open download folder": the shared HF cache root, same as the "open models
+   * folder" button in Settings. */
   async function openDownloadDir() {
     try {
-      const dir =
-        tempSelectedModel === 'custom' && $customDownloadInfo?.modelDirName
-          ? await getCustomModelDirPath($customDownloadInfo.modelDirName)
-          : await cmdGetModelsDir();
-      await cmdOpenDirectory(dir);
+      await cmdOpenDirectory(await cmdGetModelsDir());
     } catch (err) {
       console.error('Failed to open download directory:', err);
     }
@@ -668,8 +494,7 @@ SPDX-License-Identifier: MPL-2.0
     <div class="modal-container">
       <!-- Close/Minimize Button (top-right). Downloading state renders its
            own minimize button (DownloadingState.svelte, onMinimize prop below)
-           to stay 1:1 with the BYO modal's shared component - nothing to
-           render here for that state. -->
+           - nothing to render here for that state. -->
       {#if viewState === ModelDialogState.ConfirmDelete}
         <!-- X in delete confirmation goes back to Info, not close all -->
         <ModalCloseButton onClose={cancelDelete} />
@@ -728,12 +553,12 @@ SPDX-License-Identifier: MPL-2.0
             {t('modelDownload.downloadComplete')}
           {:else if viewState === ModelDialogState.Downloading}
             {t('modelDownload.downloadingLabel')}
-            {#if downloadSourceUrl}
+            {#if registrySourceUrl}
               <button
                 type="button"
                 class="model-name-link header-name-link"
-                title={`${downloadSourceUrl}\n${t('common.clickToCopy')}`}
-                onclick={() => sourceCopyFeedback.copy(downloadSourceUrl)}
+                title={`${registrySourceUrl}\n${t('common.clickToCopy')}`}
+                onclick={() => sourceCopyFeedback.copy(registrySourceUrl)}
               >
                 {downloadName}
               </button>
@@ -745,11 +570,9 @@ SPDX-License-Identifier: MPL-2.0
             {:else}
               {downloadName}
             {/if}
-          {:else if viewState === ModelDialogState.Ready && tempSelectedModel === 'custom'}
-            {t('customModel.pausedTitle')}
           {:else if viewState === ModelDialogState.Ready}
             {t('modelDownload.readyToDownload')}
-          {:else if viewState === ModelDialogState.Info && tempSelectedModel !== 'custom'}
+          {:else if viewState === ModelDialogState.Info}
             {t('modelDownload.modelInfo')}
           {:else if viewState === ModelDialogState.ConfirmDelete}
             {t('modelDownload.deleteModel')}
@@ -781,65 +604,6 @@ SPDX-License-Identifier: MPL-2.0
           {isRecommendedModel}
           {getGpuTooltip}
         />
-      {:else if viewState === ModelDialogState.Ready && tempSelectedModel === 'custom'}
-        <!-- BYO paused download: only real, known data - no fabricated
-             registry fields (speed/vram/gpu/languages don't exist for a
-             custom import), no fake "Downloaded"/"Active". -->
-        <div class="space-y-4">
-          <div class="info-card">
-            <div class="flex items-center gap-2 flex-wrap mb-2">
-              {#if customSourceUrl}
-                <button
-                  type="button"
-                  class="model-name-link"
-                  title={customSourceUrl}
-                  onclick={() => launchUrl(customSourceUrl)}
-                >
-                  {$customDownloadInfo?.name ?? t('customModel.title')}
-                </button>
-              {:else}
-                <span class="text-base font-medium text-white">
-                  {$customDownloadInfo?.name ?? t('customModel.title')}
-                </span>
-              {/if}
-              {#if $customDownloadInfo?.totalBytes}
-                <span
-                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-zinc-700/60 text-zinc-300"
-                >
-                  {formatSize($customDownloadInfo.totalBytes)}
-                </span>
-              {/if}
-            </div>
-            <p class="text-sm text-zinc-400 mb-0">{t('customModel.pausedHint')}</p>
-          </div>
-
-          {#if customPartialBytes}
-            <div
-              class="flex items-center justify-between p-2 bg-amber-900/20 border border-amber-600/30 rounded-lg text-xs"
-            >
-              <span class="text-amber-400">
-                {t('modelDownload.partialDownload', { size: formatSize(customPartialBytes) })}
-              </span>
-              <button
-                onclick={deleteCustomPartial}
-                class="text-amber-400 hover:text-white underline cursor-pointer transition-colors"
-              >
-                {t('modelDownload.deleteButton')}
-              </button>
-            </div>
-          {/if}
-
-          <div class="flex gap-2">
-            <button onclick={closeModal} class="btn-secondary" style="flex: 1">
-              {t('common.close')}
-            </button>
-            <button onclick={resumeCustomDownload} class="btn-primary" style="flex: 2">
-              {customPartialBytes
-                ? `${t('modelDownload.resume')} (${(customPartialBytes / 1e9).toFixed(1)} GB)`
-                : t('modelDownload.download')}
-            </button>
-          </div>
-        </div>
       {:else if viewState === ModelDialogState.Ready && tempModel}
         <!-- Ready to Download -->
         <div class="space-y-4">
@@ -947,17 +711,13 @@ SPDX-License-Identifier: MPL-2.0
           </div>
         </div>
       {:else if viewState === ModelDialogState.Downloading}
-        <!-- Downloading Progress: shared component (DownloadingState.svelte),
-             also used by ImportCustomModelModal.svelte's BYO download flow -
-             one component so the two flows can't silently drift apart again. -->
+        <!-- Downloading Progress: shared component (DownloadingState.svelte) -->
         <DownloadingState
           {progress}
           speed={downloadSpeed}
           {timeRemaining}
           {status}
-          totalBytes={tempSelectedModel === 'custom'
-            ? ($customDownloadInfo?.totalBytes ?? 0)
-            : (tempModel?.sizeBytes ?? 0)}
+          totalBytes={tempModel?.sizeBytes ?? 0}
           {isCompleting}
           {isFadingOut}
           onCancel={cancelDownload}
@@ -994,11 +754,8 @@ SPDX-License-Identifier: MPL-2.0
             </button>
           </div>
         </div>
-      {:else if viewState === ModelDialogState.Info && tempModel && tempSelectedModel !== 'custom'}
-        <!-- Model Info (Already Downloaded). Never reached for
-             'custom' - cancelDownload/tryAgain route it to the BYO Ready
-             branch above instead, since this view renders MODEL_REGISTRY's
-             placeholder fields (0 bytes, "varies") for that id. -->
+      {:else if viewState === ModelDialogState.Info && tempModel}
+        <!-- Model Info (Already Downloaded) -->
         <div class="space-y-4">
           <div class="info-card">
             <div class="flex items-center gap-2 flex-wrap mb-2">
@@ -1417,17 +1174,6 @@ SPDX-License-Identifier: MPL-2.0
     border-radius: 0.25rem;
     background: rgba(59, 130, 246, 0.1);
     color: #60a5fa;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  .badge-coming-soon {
-    font-size: 0.5625rem;
-    font-weight: 600;
-    padding: 0.125rem 0.375rem;
-    border-radius: 0.25rem;
-    background: rgba(113, 113, 122, 0.1);
-    color: #71717a;
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }

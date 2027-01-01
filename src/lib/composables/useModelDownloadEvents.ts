@@ -24,32 +24,11 @@ import type { listen as tauriListen } from '@tauri-apps/api/event';
 
 type TauriListen = typeof tauriListen;
 
-/**
- * Everything the shared dialog needs to render a BYO download without
- * fabricating registry fields (size/speed/vram/etc) and to Resume a paused
- * one. Set synchronously by `beginCustomDownload`; `modelDirName` is filled
- * in slightly later once the backend's `model-download-start` event (which
- * knows the actual on-disk directory name) arrives.
- */
-export interface CustomDownloadInfo {
-  name: string;
-  totalBytes: number;
-  /** HF repo input + resolved file path, for Resume. Undefined for local-file imports (nothing to re-fetch). */
-  hfUrl?: string;
-  hfFilePath?: string;
-  /** On-disk directory basename, for check/delete-partial-download commands. */
-  modelDirName?: string;
-}
-
 export interface ModelDownloadState {
   /** Whether the download modal is visible (writable for bind:) */
   isModalOpen: Writable<boolean>;
   /** Whether a download is actively in progress */
   isDownloadActive: Readable<boolean>;
-  /** Whether the active download is a BYO custom-model import */
-  isCustomDownload: Readable<boolean>;
-  /** Metadata for the active/paused BYO download, or null when none. */
-  customDownloadInfo: Readable<CustomDownloadInfo | null>;
   /** Which category the *currently active* download/picker belongs to. */
   currentCategory: Readable<ModelCategory>;
   /** Download progress 0-100 */
@@ -69,12 +48,8 @@ export interface ModelDownloadActions {
   openModal: (category?: ModelCategory) => void;
   /** Close the download modal (download continues in background) */
   closeModal: () => void;
-  /** Synchronously hand off to the shared dialog for a BYO custom download. */
-  beginCustomDownload: (info: CustomDownloadInfo) => void;
   /** Setup Tauri event listeners - singleton, idempotent across calls. */
   setupListeners: (listen: TauriListen) => Promise<() => void>;
-  /** Clear the paused-download card's metadata (eg after Delete-leftover). */
-  clearCustomDownloadInfo: () => void;
   /** Trigger glow effect callback */
   onDownloadComplete?: () => void;
 }
@@ -84,11 +59,6 @@ export type ModelDownloadEvents = ModelDownloadState & ModelDownloadActions;
 function createModelDownloadEvents(): ModelDownloadEvents {
   const isModalOpen = writable(false);
   const isDownloadActive = writable(false);
-  // True while the active download is a BYO custom-model import (as opposed
-  // to a registry model) - lets callers like the mini pill route "restore"
-  // clicks to ImportCustomModelModal instead of the registry picker dialog.
-  const isCustomDownload = writable(false);
-  const customDownloadInfo = writable<CustomDownloadInfo | null>(null);
   const currentCategory = writable<ModelCategory>('transcription');
   const progress = writable(0);
   const speed = writable('');
@@ -106,26 +76,6 @@ function createModelDownloadEvents(): ModelDownloadEvents {
 
   function closeModal() {
     isModalOpen.set(false);
-  }
-
-  /**
-   * Hand off to the SAME shared download dialog for a BYO custom-model
-   * import, exactly like `selectModel('custom')` in ModelDownloadProgress.svelte
-   * hands off the other way (registry picker -> ImportCustomModelModal).
-   * Called synchronously by ImportCustomModelModal right as a download
-   * starts, before the backend's `model-download-start` event round-trips -
-   * without this, there'd be a flash where neither dialog is visible between
-   * the import modal closing and the event confirming the state change.
-   * The event handler below sets the same fields again when it arrives;
-   * that's a harmless no-op repeat, not a race - both writes agree.
-   */
-  function beginCustomDownload(info: CustomDownloadInfo) {
-    currentCategory.set('transcription');
-    isCustomDownload.set(true);
-    customDownloadInfo.set(info);
-    isDownloadActive.set(true);
-    isModalOpen.set(true);
-    progress.set(0);
   }
 
   function resetProgress() {
@@ -158,29 +108,14 @@ function createModelDownloadEvents(): ModelDownloadEvents {
 
     // Download started - derive category from the registry via model_id.
     unlisteners.push(
-      await listen<{ model_id?: string; model_dir_name?: string }>(
-        'model-download-start',
-        event => {
-          const payload = event.payload;
-          const cat = categoryForModel(payload?.model_id);
-          currentCategory.set(cat);
-          // Custom downloads already got here via beginCustomDownload() (called
-          // synchronously by ImportCustomModelModal for a flash-free handoff) -
-          // this just re-confirms the same state. Same shared dialog either way.
-          isModalOpen.set(true);
-          isCustomDownload.set(payload?.model_id === 'custom');
-          isDownloadActive.set(true);
-          progress.set(0);
-          // Backend knows the real on-disk directory name; merge it in for the
-          // check/delete-partial-download commands (beginCustomDownload's
-          // caller can't know this ahead of the backend resolving it).
-          if (payload?.model_id === 'custom' && payload.model_dir_name) {
-            customDownloadInfo.update(info =>
-              info ? { ...info, modelDirName: payload.model_dir_name } : info
-            );
-          }
-        }
-      )
+      await listen<{ model_id?: string }>('model-download-start', event => {
+        const payload = event.payload;
+        const cat = categoryForModel(payload?.model_id);
+        currentCategory.set(cat);
+        isModalOpen.set(true);
+        isDownloadActive.set(true);
+        progress.set(0);
+      })
     );
 
     // Download progress
@@ -206,7 +141,6 @@ function createModelDownloadEvents(): ModelDownloadEvents {
     unlisteners.push(
       await listen('model-download-cancelled', () => {
         isDownloadActive.set(false);
-        isCustomDownload.set(false);
         resetProgress();
       })
     );
@@ -220,8 +154,6 @@ function createModelDownloadEvents(): ModelDownloadEvents {
 
         // Don't close modal - let the component play its completion animation.
         isDownloadActive.set(false);
-        isCustomDownload.set(false);
-        customDownloadInfo.set(null);
         progress.set(100);
         speed.set('');
         timeRemaining.set('');
@@ -257,8 +189,6 @@ function createModelDownloadEvents(): ModelDownloadEvents {
     unlisteners.push(
       await listen('model-download-error', () => {
         isDownloadActive.set(false);
-        isCustomDownload.set(false);
-        customDownloadInfo.set(null);
         // Don't close the modal - the dialog renders its own error state.
       })
     );
@@ -272,8 +202,6 @@ function createModelDownloadEvents(): ModelDownloadEvents {
   return {
     isModalOpen,
     isDownloadActive: { subscribe: isDownloadActive.subscribe },
-    isCustomDownload: { subscribe: isCustomDownload.subscribe },
-    customDownloadInfo: { subscribe: customDownloadInfo.subscribe },
     currentCategory: { subscribe: currentCategory.subscribe },
     progress: { subscribe: progress.subscribe },
     speed: { subscribe: speed.subscribe },
@@ -282,8 +210,6 @@ function createModelDownloadEvents(): ModelDownloadEvents {
     status: { subscribe: status.subscribe },
     openModal,
     closeModal,
-    beginCustomDownload,
-    clearCustomDownloadInfo: () => customDownloadInfo.set(null),
     setupListeners,
     set onDownloadComplete(callback: (() => void) | undefined) {
       onDownloadCompleteCallback = callback;

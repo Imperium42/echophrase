@@ -129,7 +129,6 @@ SPDX-License-Identifier: MPL-2.0
 />
 
 <style>
-  /* Same buttons as the custom model card (CustomModelCard.svelte). */
   .old-model-actions {
     display: flex;
     align-items: center;

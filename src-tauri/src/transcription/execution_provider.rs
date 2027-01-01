@@ -137,7 +137,7 @@ fn runs_on_given(
     #[allow(deprecated)]
     let through_parakeet_rs = matches!(
         OnnxModelType::from_model_id(model_id),
-        OnnxModelType::ParakeetV3 | OnnxModelType::ParakeetV2 | OnnxModelType::ParakeetEOU
+        Some(OnnxModelType::ParakeetV3 | OnnxModelType::ParakeetV2 | OnnxModelType::ParakeetEOU)
     );
     let cpu_only = if through_parakeet_rs {
         // No GPU provider for parakeet-rs here, and no installed, working

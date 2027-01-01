@@ -21,8 +21,6 @@ export interface TauriSettings {
   /** Reserved: no UI or output path reads this yet. Kept for settings-file compatibility. */
   show_timestamps: boolean;
   compute_type: string;
-  custom_model_name?: string | null;
-  custom_model_url?: string | null;
   max_recording_time?: number;
   show_hotkey_changer: boolean; // Show/hide hotkey customization UI
   show_realtime_preview: boolean; // Show streaming transcription preview during recording
