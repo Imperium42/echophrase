@@ -1355,7 +1355,9 @@ mod tests {
     fn english_picked_on_a_fresh_install_survives() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("sub/settings.yaml");
-        assert_eq!(start_app(&file).language, "auto");
+        // What a first launch picks depends on the machine's locale (en on CI's
+        // Windows runner, auto on its Linux one), so only the choice is checked.
+        start_app(&file);
         pick_english(&file);
         assert_eq!(start_app(&file).language, "en");
     }

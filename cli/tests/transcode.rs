@@ -152,5 +152,5 @@ fn non_audio_input_gets_plain_error() {
     let out = run_transcode(&[input.as_os_str()]);
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("MP3 or WAV"), "stderr: {err}");
+    assert!(err.contains("MP3, M4A, FLAC or WAV"), "stderr: {err}");
 }
