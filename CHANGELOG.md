@@ -4,12 +4,16 @@ All notable changes to Echophrase will be documented in this file.
 
 ## [Unreleased]
 
+## [v1.6.0] - 2027-01-01
+<!-- discord: new mac gpu support for parakeet and cohere nano (up to 4x faster), faster qwen3-asr on mac, removed custom onnx models -->
+
 ### Added
-- macOS: Parakeet TDT v3 and Cohere Transcribe 2 Nano can now use your Mac's GPU, with far less memory: Parakeet is about 2.5 to 4x faster and Cohere about 1.8 to 2.4x (measured on an M5 Pro). The app offers it as a Model Update for the model you use (483 MB for Parakeet, 454 MB for Cohere) and downloads nothing until you accept. Needs macOS 14 or later; if the GPU path ever fails, dictation carries on using the CPU. The older copy of the model stays as a backup, and once the GPU version is in use you can delete it in Settings > Optimization to free the space.
+- macOS: Parakeet TDT v3 and Cohere Transcribe 2 Nano can now use your Mac's GPU, with far less memory. Parakeet is about 2.5 to 4x faster and Cohere about 1.8 to 2.4x (measured on an M5 Pro). The app offers it as a Model Update for the model you use (483 MB for Parakeet, 454 MB for Cohere) and downloads nothing until you accept. Needs macOS 14 or later. If the GPU ever fails, dictation carries on using the CPU.
+- macOS: once the GPU version is in use, you can delete the older copy of the model in Settings > Optimization to free the space. It is kept as a backup until you do.
 
 ### Improved
-- macOS: the welcome tour can no longer be skipped past the permissions step by accident. Skip appears once you have answered the microphone prompt and picked how transcripts are pasted.
-- macOS: Qwen3-ASR is faster, about 1.7x on a 30-second recording (measured on an M5 Pro). On Auto it now uses the CPU, which beats Core ML for this model, and the badge says CPU. You can still pick Core ML in Settings > GPU Acceleration.
+- macOS: Qwen3-ASR is about 1.7x faster on a 30-second recording (measured on an M5 Pro). On Auto it now uses the CPU, which beats Core ML for this model.
+- macOS: the welcome tour can no longer be skipped before you have answered the microphone prompt and picked how transcripts are pasted.
 - macOS 13 is no longer supported, and this is the last version for it. It keeps working; when a newer version comes out, the app tells you once and stops checking for updates on that Mac. Update to macOS 14 or later to get new versions.
 
 ### Removed
@@ -17,8 +21,11 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Fixed
 - macOS: new installs keep Parakeet TDT v3 (or a model that knows your language). They were being switched to the slower Parakeet Lite, which is English-only. If your Mac was switched, pick Parakeet TDT v3 in the model list.
-- macOS: the badge next to the model name now says CPU when Parakeet or Cohere Transcribe runs there, which on a Mac is always the case without the GPU version above. It used to say CoreML.
+- macOS: the badge next to the model name now says where the model really runs. It used to say CoreML for models running on the CPU.
 - Changing the device in Settings > GPU Acceleration updates the badge right away, without a restart.
+
+### Developers
+- Vite 8.2.6 fixes a critical security issue in the dev server. Run `bun install` after pulling.
 
 ## [v1.5.1] - 2027-01-01
 <!-- discord: new optional cohere transcribe nano model, new spoken languages setting, new model filters, mac permissions asked when you press record -->
