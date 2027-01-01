@@ -18,7 +18,7 @@ Users on Intel Macs can browse the UI but recording is disabled with an explanat
 | Backend | API | Notes |
 |---------|-----|-------|
 | Candle | Metal | `Device::new_metal(0)` - requires macOS 13+ |
-| ONNX: Qwen3-ASR, custom models | CoreML EP | Requires macOS 13.3+ (ORT dylib requirement). How much of the graph CoreML takes is not measured |
+| ONNX: Qwen3-ASR | CoreML EP | Requires macOS 13.3+ (ORT dylib requirement). How much of the graph CoreML takes is not measured |
 | Parakeet TDT v3, Core ML variant | Core ML (encoder on the GPU) | Optional Model Update (483 MB), macOS 14+. Falls back to the ONNX CPU path if it fails. `transcription/coreml_parakeet` |
 | ONNX: Parakeet, Cohere Transcribe | none (CPU) | Their loaders get no CoreML provider. The app labels them CPU |
 

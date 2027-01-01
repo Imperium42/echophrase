@@ -1,6 +1,6 @@
 [package]
 name = "echophrase"
-version = "1.5.1"
+version = "1.6.0"
 description = "Privacy-1st gpu speech→text desktop app"
 authors = ["Imperium42"]
 license = "MPL-2.0"
@@ -87,7 +87,6 @@ half = "2.7.1"
 opencc-fmmseg = "0.11"
 tauri-plugin-notification = "2.3.3"
 axum = { version = "0.8.9", default-features = false, features = ["json", "tokio", "http1"] }
-dunce = "1.0.5"
 # REMOVED: tauri-plugin-opener - uses cmd.exe internally on Windows
 
 # Candle + ONNX Runtime: platform-specific GPU acceleration
@@ -121,7 +120,7 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "
 # has not yet granted access and the system prompt never appears.
 objc2 = "0.6"
 block2 = "0.6"
-# Core ML engine for Parakeet TDT (transcription/coreml_parakeet). CoreML.framework is part
+# Core ML engines (transcription/coreml_parakeet, transcription/coreml_cohere). CoreML.framework is part
 # of macOS, so this links nothing we have to bundle. Only the classes the engine calls.
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSArray", "NSDictionary", "NSValue", "NSError", "NSProcessInfo"] }
 objc2-core-ml = { version = "0.3", default-features = false, features = ["std", "block2", "MLModel", "MLModelConfiguration", "MLMultiArray", "MLFeatureValue", "MLFeatureProvider", "MLDictionaryFeatureProvider", "MLFeatureType"] }

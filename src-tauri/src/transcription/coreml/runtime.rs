@@ -4,8 +4,8 @@
 
 //! The Core ML calls, behind a small safe surface.
 //!
-//! Everything `unsafe` in the engine is in this file. The rest of the module
-//! sees four things: [`Model`] (load a compiled `.mlmodelc`, run a
+//! Everything `unsafe` in the Core ML engines is in this file. The engines
+//! see four things: [`Model`] (load a compiled `.mlmodelc`, run a
 //! prediction), [`Array`] (an `MLMultiArray`), [`Outputs`] (what a prediction
 //! returned) and [`autorelease_pool`].
 //!
@@ -43,7 +43,7 @@ use objc2_foundation::{
 
 /// Where Core ML may run a model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ComputeUnits {
+pub(in crate::transcription) enum ComputeUnits {
     /// CPU only.
     Cpu,
     /// CPU + GPU.
@@ -55,13 +55,13 @@ pub(super) enum ComputeUnits {
 /// Run `f` inside an autorelease pool. Rust threads have none, and Core ML
 /// autoreleases the objects each prediction returns, so without a pool they
 /// would pile up for the life of the thread.
-pub(super) fn autorelease_pool<R>(f: impl FnOnce() -> R) -> R {
+pub(in crate::transcription) fn autorelease_pool<R>(f: impl FnOnce() -> R) -> R {
     objc2::rc::autoreleasepool(|_| f())
 }
 
 /// Whether this macOS can load the model files (they are Core ML
 /// specification 8: macOS 14.0 and later).
-pub(super) fn os_can_load_models() -> bool {
+pub(in crate::transcription) fn os_can_load_models() -> bool {
     NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion {
         majorVersion: 14,
         minorVersion: 0,
@@ -70,7 +70,7 @@ pub(super) fn os_can_load_models() -> bool {
 }
 
 /// A loaded Core ML model.
-pub(super) struct Model {
+pub(in crate::transcription) struct Model {
     model: Retained<MLModel>,
     name: String,
 }
@@ -85,7 +85,7 @@ unsafe impl Send for Model {}
 
 impl Model {
     /// Load a compiled model directory (`Name.mlmodelc`) synchronously.
-    pub(super) fn load(path: &Path, units: ComputeUnits) -> Result<Self> {
+    pub(in crate::transcription) fn load(path: &Path, units: ComputeUnits) -> Result<Self> {
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -121,7 +121,10 @@ impl Model {
     }
 
     /// Run one prediction. `inputs` are (input name, array) pairs.
-    pub(super) fn predict(&self, inputs: &[(&str, &Array)]) -> Result<Outputs<'_>> {
+    pub(in crate::transcription) fn predict(
+        &self,
+        inputs: &[(&str, &Array)],
+    ) -> Result<Outputs<'_>> {
         let keys: Vec<Retained<NSString>> = inputs
             .iter()
             .map(|(name, _)| NSString::from_str(name))
@@ -172,7 +175,7 @@ impl Model {
 }
 
 /// What one prediction returned.
-pub(super) struct Outputs<'m> {
+pub(in crate::transcription) struct Outputs<'m> {
     raw: Retained<ProtocolObject<dyn MLFeatureProvider>>,
     model: &'m str,
 }
@@ -180,7 +183,7 @@ pub(super) struct Outputs<'m> {
 impl Outputs<'_> {
     /// The named output array. It is NOT copied: handing it straight back as
     /// the next prediction's input costs nothing.
-    pub(super) fn array(&self, name: &str) -> Result<Array> {
+    pub(in crate::transcription) fn array(&self, name: &str) -> Result<Array> {
         // SAFETY: a plain lookup on the live provider; both calls return
         // retained objects or nil.
         let array = unsafe {
@@ -195,12 +198,12 @@ impl Outputs<'_> {
     }
 
     /// First element of the named output, as an integer.
-    pub(super) fn scalar_i32(&self, name: &str) -> Result<i32> {
+    pub(in crate::transcription) fn scalar_i32(&self, name: &str) -> Result<i32> {
         Ok(self.first_number(name)?.as_i32())
     }
 
     /// First element of the named output, as a float.
-    pub(super) fn scalar_f32(&self, name: &str) -> Result<f32> {
+    pub(in crate::transcription) fn scalar_f32(&self, name: &str) -> Result<f32> {
         Ok(self.first_number(name)?.as_f32())
     }
 
@@ -219,9 +222,9 @@ impl Outputs<'_> {
 }
 
 /// An `MLMultiArray`: either one this module allocated (contiguous, writable
-/// through [`Array::write_f32`] / [`Array::write_i32`]) or a model output
+/// through the `write` and `set` methods) or a model output
 /// (read-only here, arbitrary strides).
-pub(super) struct Array {
+pub(in crate::transcription) struct Array {
     raw: Retained<MLMultiArray>,
     /// Element count for arrays allocated here; 0 for model outputs, which
     /// this module never writes to.
@@ -259,35 +262,67 @@ impl Array {
     }
 
     /// A new Float32 array of the given shape, filled with zeros.
-    pub(super) fn zeros_f32(dims: &[usize]) -> Result<Self> {
+    pub(in crate::transcription) fn zeros_f32(dims: &[usize]) -> Result<Self> {
         let array = Self::allocate(dims, MLMultiArrayDataType::Float32)?;
         array.write_f32(&vec![0.0; array.owned_len])?;
         Ok(array)
     }
 
     /// A new Int32 array of the given shape holding `values`.
-    pub(super) fn from_i32(dims: &[usize], values: &[i32]) -> Result<Self> {
+    pub(in crate::transcription) fn from_i32(dims: &[usize], values: &[i32]) -> Result<Self> {
         let array = Self::allocate(dims, MLMultiArrayDataType::Int32)?;
         array.write_i32(values)?;
         Ok(array)
     }
 
+    /// A new Float16 array of the given shape holding `bits`, the raw Float16
+    /// bit patterns (Rust has no stable `f16`).
+    pub(in crate::transcription) fn from_f16_bits(dims: &[usize], bits: &[u16]) -> Result<Self> {
+        let array = Self::allocate(dims, MLMultiArrayDataType::Float16)?;
+        array.write(MLMultiArrayDataType::Float16, bits)?;
+        Ok(array)
+    }
+
+    /// Overwrite one element, by its row-major index. Only for arrays allocated
+    /// by this module.
+    pub(in crate::transcription) fn set_f16_bits(&self, index: usize, bits: u16) -> Result<()> {
+        self.write_at(MLMultiArrayDataType::Float16, index, &[bits])
+    }
+
     /// Overwrite the whole array. Only for arrays allocated by this module.
-    pub(super) fn write_f32(&self, data: &[f32]) -> Result<()> {
+    pub(in crate::transcription) fn write_f32(&self, data: &[f32]) -> Result<()> {
         self.write(MLMultiArrayDataType::Float32, data)
     }
 
     /// Overwrite the whole array. Only for arrays allocated by this module.
-    pub(super) fn write_i32(&self, data: &[i32]) -> Result<()> {
+    pub(in crate::transcription) fn write_i32(&self, data: &[i32]) -> Result<()> {
         self.write(MLMultiArrayDataType::Int32, data)
     }
 
-    /// Copy `data` over the array's buffer. `T` is `f32` or `i32` (both four
-    /// bytes, any bit pattern valid).
+    /// Copy `data` over the array's whole buffer.
     fn write<T: Copy>(&self, kind: MLMultiArrayDataType, data: &[T]) -> Result<()> {
         if self.owned_len == 0 || data.len() != self.owned_len {
             bail!(
                 "array write of {} elements into an array of {} owned elements",
+                data.len(),
+                self.owned_len
+            );
+        }
+        self.write_at(kind, 0, data)
+    }
+
+    /// Copy `data` into the array's buffer from element `start`. `T` is the Rust
+    /// type of `kind`'s elements: `f32`, `i32`, or `u16` for Float16 bits (any
+    /// bit pattern is valid for all three).
+    fn write_at<T: Copy>(
+        &self,
+        kind: MLMultiArrayDataType,
+        start: usize,
+        data: &[T],
+    ) -> Result<()> {
+        if start + data.len() > self.owned_len {
+            bail!(
+                "array write of {} elements at {start} into an array of {} owned elements",
                 data.len(),
                 self.owned_len
             );
@@ -297,21 +332,26 @@ impl Array {
             bail!("array write with the wrong element type");
         }
         let bytes = std::mem::size_of_val(data);
+        let offset = start * std::mem::size_of::<T>();
         let source = data.as_ptr().cast::<u8>();
         let copied = Cell::new(false);
         let block = RcBlock::new(
             |buffer: NonNull<c_void>, size: isize, _strides: NonNull<NSArray<NSNumber>>| {
-                if size >= 0 && size as usize >= bytes {
+                if size >= 0 && size as usize >= offset + bytes {
                     // SAFETY: `buffer` is valid for `size` bytes for the
-                    // duration of this block and `size >= bytes`; `source` is
-                    // valid for `bytes` (it is `data`, borrowed for the whole
+                    // duration of this block and `size >= offset + bytes`;
+                    // `source` is valid for `bytes` (it is `data`, borrowed for the whole
                     // call); the two cannot overlap (one is Core ML's buffer,
                     // the other a Rust slice). The flat copy is the logical
                     // layout because the array was allocated by
                     // `initWithShape:dataType:`, which is first-major
                     // contiguous, and model outputs are refused above.
                     unsafe {
-                        std::ptr::copy_nonoverlapping(source, buffer.as_ptr().cast::<u8>(), bytes);
+                        std::ptr::copy_nonoverlapping(
+                            source,
+                            buffer.as_ptr().cast::<u8>().add(offset),
+                            bytes,
+                        );
                     }
                     copied.set(true);
                 }
@@ -327,7 +367,7 @@ impl Array {
     }
 
     /// The array's shape.
-    pub(super) fn shape(&self) -> Vec<usize> {
+    pub(in crate::transcription) fn shape(&self) -> Vec<usize> {
         // SAFETY: a plain property read returning an NSArray of NSNumber.
         let shape = unsafe { self.raw.shape() };
         shape
@@ -339,7 +379,7 @@ impl Array {
 
     /// The whole array as Float32 in logical (row-major) order, with its
     /// shape. Reads through the strides Core ML reports.
-    pub(super) fn read_f32(&self) -> Result<(Vec<f32>, Vec<usize>)> {
+    pub(in crate::transcription) fn read_f32(&self) -> Result<(Vec<f32>, Vec<usize>)> {
         // SAFETY: plain property reads.
         let (kind, strides) = unsafe { (self.raw.dataType(), self.raw.strides()) };
         if kind != MLMultiArrayDataType::Float32 {

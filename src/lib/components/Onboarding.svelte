@@ -46,6 +46,7 @@ SPDX-License-Identifier: MPL-2.0
     refreshAccessibilityPermission,
     requestPastePermission,
   } from '#lib/composables/useAccessibilityPermission.ts';
+  import { onboardingGate, permissionsAnswered } from '#lib/utils/onboardingGate.ts';
 
   interface Props {
     onOpenDownloadModal?: () => void;
@@ -141,6 +142,13 @@ SPDX-License-Identifier: MPL-2.0
   }
 
   const step = $derived($onboardingStore.currentStep);
+  const gate = $derived(
+    onboardingGate(
+      step,
+      micPermStepIndex,
+      permissionsAnswered(permStatus, $accessibilityGranted, choseClipboard)
+    )
+  );
   // Pass $hotkeyAliases explicitly so renaming a key re-renders this label.
   const hotkey = $derived(formatHotkey($hotkeyStore.currentHotkey, { aliases: $hotkeyAliases }));
 
@@ -155,6 +163,7 @@ SPDX-License-Identifier: MPL-2.0
   });
 
   async function next() {
+    if (!gate.canAdvance) return;
     // When leaving the hotkey warning step on Linux, set open mic as default
     if (step === hotkeyWarningIndex && needsHotkeyWarning) {
       updateSetting('recording_mode', 'open_mic');
@@ -191,7 +200,7 @@ SPDX-License-Identifier: MPL-2.0
 
   function handleKeydown(e: KeyboardEvent) {
     if (isModalOpen || showSkipConfirm) return;
-    if (e.key === 'Escape' && step > 0) confirmSkip();
+    if (e.key === 'Escape' && step > 0 && gate.canSkip) confirmSkip();
 
     // Space/Enter belongs to whatever control has focus, not to "advance". Without
     // this, pressing Space on a focused checkbox or button toggled it AND stepped
@@ -330,7 +339,7 @@ SPDX-License-Identifier: MPL-2.0
             {/if}
 
             <!-- launchUrl, not a bare anchor: target=_blank does nothing inside the Tauri webview.
-               Reuses the same book-icon docs-link pattern as CustomModelSection/McpServerSection.
+               Reuses the same book-icon docs-link pattern as McpServerSection.
                Deep link to the public "Permissions" doc page - ties the abbreviated in-app copy
                to the full explainer (why Accessibility only needs the narrow post-event
                capability, the clipboard fallback, the restart quirk). -->
@@ -412,7 +421,9 @@ SPDX-License-Identifier: MPL-2.0
 
       <!-- Navigation -->
       <div class="step-nav">
-        <button class="skip-btn" onclick={skip}>{t('onboarding.skip')}</button>
+        {#if gate.canSkip}
+          <button class="skip-btn" onclick={skip}>{t('onboarding.skip')}</button>
+        {/if}
         <div class="step-nav-right">
           {#if step > 0}
             <button class="back-btn" onclick={() => onboardingStore.prevStep()} aria-label="Back">
@@ -424,7 +435,7 @@ SPDX-License-Identifier: MPL-2.0
           {:else if step >= TOTAL_STEPS - 1}
             <button class="next-btn" onclick={next}>{t('onboarding.letsGo')}</button>
           {:else}
-            <button class="arrow-btn" onclick={next} aria-label="Next">
+            <button class="arrow-btn" onclick={next} disabled={!gate.canAdvance} aria-label="Next">
               <Icon name="arrow-right" class="w-4 h-4" />
             </button>
           {/if}
@@ -883,6 +894,7 @@ SPDX-License-Identifier: MPL-2.0
   }
 
   .step-nav-right {
+    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -923,8 +935,13 @@ SPDX-License-Identifier: MPL-2.0
     transition: background 0.15s ease;
   }
 
-  .arrow-btn:hover {
+  .arrow-btn:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.1);
+  }
+
+  .arrow-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
 
   .next-btn {

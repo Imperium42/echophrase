@@ -400,8 +400,8 @@ export function setupGlobalKeyboard(context: KeyboardContext): () => void {
         return;
       }
 
-      // Everything else (Settings, the model download dialog, the custom model
-      // import window, dropdowns) is a modalController layer: its window
+      // Everything else (Settings, the model download dialog,
+      // dropdowns) is a modalController layer: its window
       // listener closes ONLY the topmost one, so a dialog opened from Settings
       // closes before Settings. Don't close modals here.
       return;

@@ -99,7 +99,6 @@ Method, per-stage numbers and how to reproduce:
 - **Open mic** - hands-free dictation that detects when you speak
 - **Local speech models** - auto-downloaded on first use, integrity-checked, [25+ languages](#models)
 - **Grammar cleanup** - optional, on-device, after transcription
-- **Bring your own model** - load any compatible ONNX speech model ([docs](https://docs.echophrase.com/features/custom-models))
 - **CLI and MCP server** - script it, or let AI agents record and transcribe ([CLI](https://docs.echophrase.com/cli), [MCP](https://docs.echophrase.com/mcp-server))
 - **JSON output** with timestamps and custom metadata
 - **App interface** in English and Chinese (Simplified and Traditional); more translations welcome
@@ -113,13 +112,10 @@ Each keeps its own license:
 |-------|-----|------|-----------|---------|
 | [NVIDIA Parakeet-TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) ([ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx); optional [Core ML](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml) copy for the Mac GPU, 483 MB, converted by Fluid Inference) | Speech-to-text (default) | 2.6GB | 25 European | CC-BY-4.0 |
 | [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) ([ONNX](https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx)) | Speech-to-text | 2.0GB | 52, incl. Chinese | Apache-2.0 |
-| [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) ([ONNX](https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx)) | Speech-to-text | 0.5-1.3GB | 14, incl. Chinese, Japanese, Korean, Arabic | Apache-2.0 |
+| [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) ([ONNX](https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx); optional [Core ML](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) copy for the Mac GPU, 454 MB, converted by Fluid Inference) | Speech-to-text | 0.5-1.3GB | 14, incl. Chinese, Japanese, Korean, Arabic | Apache-2.0 |
 | [NVIDIA Parakeet Realtime EOU 120M](https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1) ([ONNX](https://huggingface.co/altunenes/parakeet-rs)) | Speech-to-text (Parakeet Lite) | 0.5GB | English | NVIDIA Open Model License |
 | [T5-efficient-mini grammar correction](https://huggingface.co/visheratin/t5-efficient-mini-grammar-correction) | Grammar cleanup | 60MB | English | MIT |
 | [Silero VAD v5](https://github.com/snakers4/silero-vad) | Voice activity detection (bundled) | 2MB | any | MIT |
-
-**Bring your own model** ![Alpha](https://img.shields.io/badge/alpha-f59e0b?style=flat-square): you can also import your own ONNX speech-to-text model in
-Settings > Custom ONNX Models. See [Custom Models](https://docs.echophrase.com/features/custom-models).
 
 ## Privacy
 

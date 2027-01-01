@@ -9,6 +9,10 @@ pub mod candle_whisper;
 pub mod chunking;
 pub mod cohere_transcribe;
 #[cfg(target_os = "macos")]
+mod coreml;
+#[cfg(target_os = "macos")]
+pub mod coreml_cohere;
+#[cfg(target_os = "macos")]
 pub mod coreml_parakeet;
 pub mod crash_guard;
 pub mod execution_provider;
@@ -104,26 +108,19 @@ pub async fn transcribe_source(
     crate::stop_timing::mark("silence_check");
 
     // Refuses a model that took the app down last time, and marks this one while
-    // it could: until it is known to be loaded. A custom model always, since it
-    // loads on first use and its first inference is as likely to crash.
-    let model_ref = crash_guard::ModelRef::from_settings(model_id, &settings);
-    let _crash_marker =
-        if model_id == "custom" || !crate::commands::transcription::is_model_loaded(model_id) {
-            Some(crash_guard::begin(&model_ref).map_err(anyhow::Error::msg)?)
-        } else {
-            None
-        };
+    // it could: until it is known to be loaded.
+    let model_ref = crash_guard::ModelRef::new(model_id);
+    let _crash_marker = if !crate::commands::transcription::is_model_loaded(model_id) {
+        Some(crash_guard::begin(&model_ref).map_err(anyhow::Error::msg)?)
+    } else {
+        None
+    };
 
     let text = if model_id.starts_with("qwen3-asr") {
         transcribe_via_qwen3(source, model_id).await
     } else if model_id.starts_with("cohere-transcribe") {
         transcribe_via_cohere(source, model_id).await
-    } else if model_id == "custom" || is_onnx_model(model_id) {
-        // BYO custom models are ONNX-only (import only accepts .onnx files),
-        // but "custom" is a sentinel, not a MODEL_REGISTRY entry - is_onnx_model's
-        // registry lookup can never match it, so it needs its own branch here.
-        // Falling through to Candle otherwise silently misroutes every custom
-        // model to the Whisper backend.
+    } else if is_onnx_model(model_id) {
         transcribe_via_onnx(source, model_id).await
     } else {
         transcribe_via_candle(source, app).await
@@ -201,7 +198,7 @@ async fn transcribe_via_onnx(source: &AudioSource, model_id: &str) -> anyhow::Re
              ONNX models require macOS 13.3+ or a compatible Linux/Windows system."
         );
     }
-    let backend = OnnxRuntimeBackend::new(model_id);
+    let backend = OnnxRuntimeBackend::new(model_id)?;
     log::info!(
         "Using backend: {} (model: {})",
         backend.backend_name(),

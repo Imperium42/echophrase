@@ -366,7 +366,7 @@ mod tests {
 
     /// The embedded Silero model must load in the shared ORT environment and
     /// run. Needs the dynamic runtime, so it is skipped unless `ORT_DYLIB_PATH`
-    /// points at a real file (same rule as the tests in `models/byo_validator.rs`).
+    /// points at a real file.
     #[test]
     fn silero_session_loads_and_predicts() {
         let ort_ready: bool = crate::is_onnx_runtime_available()

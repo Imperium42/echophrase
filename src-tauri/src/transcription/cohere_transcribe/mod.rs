@@ -8,23 +8,27 @@
 //! "um", "uh" and repeated words. Runs the `istupakov/cohere-transcribe-2.0-nano-onnx`
 //! export (onnx-asr layout):
 //! - `encoder-model*.onnx` - log-mel features -> audio embeddings. fp16 on DirectML
-//!   (Windows), int8 on the CPU everywhere else. CoreML is not used: not measured.
+//!   (Windows), int8 on the CPU everywhere else.
 //! - `decoder-model.int8.onnx` - autoregressive decoder with one packed KV cache,
 //!   always on the CPU
 //! - `config.json`, `vocab.txt`
+//!
+//! On a Mac with the Core ML Model Update installed, `coreml_cohere` runs the
+//! model instead (through `accelerated`), and this path is its fallback. Chunking,
+//! settings, mel features and vocabulary are shared: see [`ClipEngine`].
 //!
 //! The model is an attention-based encoder-decoder, like Whisper.
 //! `scripts/bench/cohere_transcribe.py` is the Python reference: it reproduces
 //! Cohere's own transcripts and is the cross-check when a result looks wrong.
 
 mod config;
-mod dither;
+pub(super) mod dither;
 mod encoder;
 pub(crate) use encoder::has_gpu_encoder;
-mod mel;
+pub(super) mod mel;
 mod model;
 mod onnx_patch;
-mod vocab;
+pub(super) mod vocab;
 
 use anyhow::{Result, anyhow};
 use parking_lot::Mutex;
@@ -32,8 +36,24 @@ use std::sync::{Arc, LazyLock};
 
 use crate::settings::AppSettings;
 use crate::transcription::backend::TranscriptionBackend;
-use crate::transcription::{chunking, silence};
-use model::CohereTranscribeModel;
+use crate::transcription::{accelerated, chunking, silence};
+pub(super) use model::CohereTranscribeModel;
+#[cfg(target_os = "macos")]
+pub(super) use model::argmax;
+
+/// The model in one of its formats, for one clip of at most 35 s.
+pub(super) trait ClipEngine {
+    /// Whether the model has a language token for this ISO 639-1 code.
+    fn knows_language(&self, code: &str) -> bool;
+
+    /// Transcribe one clip. Empty when the model hears no speech.
+    fn transcribe(
+        &mut self,
+        samples: &[f32],
+        language: Option<&str>,
+        clean: bool,
+    ) -> Result<String>;
+}
 
 const SAMPLE_RATE: usize = echo_audio::TARGET_SAMPLE_RATE as usize;
 
@@ -81,10 +101,16 @@ impl TranscriptionBackend for CohereTranscribeBackend {
         let model_id = self.model_id.clone();
         let samples = samples.to_vec();
         tokio::task::spawn_blocking(move || {
-            let options = TranscribeOptions::from_settings(&AppSettings::load()?);
+            // The GPU variant, when the user has installed it (`accelerated`).
+            if let Some(text) = accelerated::transcribe(&model_id, &samples) {
+                // It may have taken over mid-session (switched from CPU to GPU):
+                // do not keep the ONNX model loaded beside it.
+                Self::unload();
+                return Ok(text);
+            }
             let model = get_or_load_model(&model_id)?;
             let mut model = model.lock();
-            transcribe_chunked(&mut model, &samples, &options)
+            transcribe_with_settings(&mut *model, &samples)
         })
         .await
         .map_err(|e| anyhow!("Cohere Transcribe task join error: {e}"))?
@@ -98,6 +124,10 @@ impl TranscriptionBackend for CohereTranscribeBackend {
 /// Load the model and run one short clip through it, so the first dictation does
 /// not pay for the load or for ONNX Runtime's first-run setup.
 pub fn preload(model_id: &str) -> Result<()> {
+    // With the GPU variant loaded, the ONNX model would only take up memory.
+    if accelerated::preload(model_id).is_some() {
+        return Ok(());
+    }
     get_or_load_model(model_id).map(|_| ())
 }
 
@@ -147,11 +177,11 @@ fn cached_model(model_id: &str) -> Option<Arc<Mutex<CohereTranscribeModel>>> {
 
 /// What the user's settings ask of the model.
 #[derive(Debug, PartialEq)]
-struct TranscribeOptions {
+pub(super) struct TranscribeOptions {
     /// Bare ISO 639-1 code; `None` = the model detects the language.
-    language: Option<String>,
+    pub(super) language: Option<String>,
     /// Clean transcript (no fillers or repeats) instead of verbatim.
-    clean: bool,
+    pub(super) clean: bool,
 }
 
 impl TranscribeOptions {
@@ -170,22 +200,34 @@ fn language_code(setting: &str) -> Option<String> {
     (!code.is_empty() && code != "auto").then_some(code)
 }
 
+/// Transcribe audio of any length the way the user's settings ask.
+pub(super) fn transcribe_with_settings(
+    engine: &mut impl ClipEngine,
+    samples: &[f32],
+) -> Result<String> {
+    run(
+        engine,
+        samples,
+        &TranscribeOptions::from_settings(&AppSettings::load()?),
+    )
+}
+
 /// Split audio into chunks the model can take (cut at quiet spots), transcribe
 /// them in order and join the texts.
-fn transcribe_chunked(
-    model: &mut CohereTranscribeModel,
+pub(super) fn run(
+    engine: &mut impl ClipEngine,
     samples: &[f32],
     options: &TranscribeOptions,
 ) -> Result<String> {
     let language = options.language.as_deref();
-    if let Some(code) = language.filter(|code| !model.knows_language(code)) {
+    if let Some(code) = language.filter(|code| !engine.knows_language(code)) {
         log::info!("Cohere Transcribe does not know language {code:?}, detecting it instead");
     }
 
     // An empty chunk is not retried: here it means the model heard no speech.
     let text = chunking::drop_silent_chunks(plan_chunks(samples), samples)
         .into_iter()
-        .map(|range| model.transcribe(&samples[range], language, options.clean))
+        .map(|range| engine.transcribe(&samples[range], language, options.clean))
         .collect::<Result<Vec<String>>>()?
         .iter()
         .fold(String::new(), |joined, part| join_texts(joined, part));
@@ -199,7 +241,7 @@ fn transcribe_chunked(
 
 /// A quiet 220 Hz tone, for warm-up and timing runs. Not silence: a backend may
 /// skip work on all-zero input.
-fn tone(samples: usize) -> Vec<f32> {
+pub(super) fn tone(samples: usize) -> Vec<f32> {
     (0..samples)
         .map(|i| 0.1 * (i as f32 / SAMPLE_RATE as f32 * 220.0 * std::f32::consts::TAU).sin())
         .collect()

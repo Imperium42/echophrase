@@ -5,19 +5,7 @@ SPDX-License-Identifier: MPL-2.0
 -->
 
 <script lang="ts">
-  /**
-   * Shared "downloading" view: water-bar progress + stats + Cancel/Pause,
-   * used by BOTH the registry model picker (ModelDownloadProgress.svelte)
-   * and the BYO custom-model import modal (ImportCustomModelModal.svelte).
-   *
-   * Extracted after the two flows drifted despite already sharing
-   * ModelDownloadActions for just the button - the button alone wasn't
-   * enough to prevent the surrounding progress UI from diverging. One
-   * component means the two flows can no longer drift apart silently.
-   * Markup ported verbatim from ModelDownloadProgress.svelte's original
-   * Downloading viewState so the registry flow's look/animations are
-   * unchanged, and BYO now matches it exactly instead of a lookalike.
-   */
+  /** The model dialog's "downloading" view: water-bar progress + stats + Cancel/Pause. */
   import { t } from '#lib/locales/index.ts';
   import { Icon } from '#lib/icons/index.ts';
   import ModelDownloadActions from './ModelDownloadActions.svelte';
@@ -35,9 +23,8 @@ SPDX-License-Identifier: MPL-2.0
     isCompleting?: boolean;
     isFadingOut?: boolean;
     onCancel: () => void;
-    /** Dedicated minimize icon (registry dialog's top-right button). Omit
-     * when the caller's own modal chrome already provides a working
-     * close/minimize affordance (eg ImportCustomModelModal's ModalWindow X). */
+    /** Minimize icon, top right. Omit when the caller's own window can already
+     * be closed or minimized. */
     onMinimize?: () => void;
     /** "Open download folder" button, next to the progress bar (not the
      * header - that collided with the minimize button above it). Omit to

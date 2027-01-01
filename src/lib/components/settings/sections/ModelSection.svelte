@@ -23,7 +23,6 @@ SPDX-License-Identifier: MPL-2.0
   import { formatSize, getModelById } from '#lib/types/models.ts';
   import type { ChineseScript } from '#lib/types/settings.ts';
   import { t } from '#lib/locales/index.ts';
-  import { customModelChanged, getCustomModelInfo } from '#lib/services/customModelService.ts';
 
   // Module-level cache: GPU hardware and execution-provider status are
   // effectively static for the lifetime of the process. Re-querying on every
@@ -43,21 +42,6 @@ SPDX-License-Identifier: MPL-2.0
   // Get selected model from modelStore
   const selectedModelValue = $derived($modelStore.selectedModel);
   const selectedModel = $derived(getModelById(selectedModelValue));
-
-  // Imported custom model's display name - the registry/options label is a
-  // generic "Custom Model" placeholder, the user knows their model by ITS name.
-  let customModelName = $state<string | null>(null);
-  $effect(() => {
-    void $customModelChanged;
-    if (selectedModelValue !== 'custom') {
-      customModelName = null;
-      return;
-    }
-    void getCustomModelInfo().then(
-      info => (customModelName = info?.name ?? null),
-      () => (customModelName = null)
-    );
-  });
 
   // Chinese script conversion - only shown for models that transcribe Chinese
   const transcribesChinese = $derived(
@@ -158,9 +142,7 @@ SPDX-License-Identifier: MPL-2.0
       <div class="model-info">
         {#if $modelStore.modelExists}
           <span class="model-name">
-            {selectedModelValue === 'custom'
-              ? (customModelName ?? t('modelSelector.customModel'))
-              : selectedModel?.name || selectedModelValue}
+            {selectedModel?.name || selectedModelValue}
             {#if isCpuFallback}
               <button
                 class="cpu-badge"
@@ -169,7 +151,7 @@ SPDX-License-Identifier: MPL-2.0
               >
             {/if}
           </span>
-          {#if selectedModel && selectedModel.sizeBytes > 0 && selectedModel.id !== 'custom'}
+          {#if selectedModel && selectedModel.sizeBytes > 0}
             <span class="model-meta">{formatSize(selectedModel.sizeBytes)}</span>
           {/if}
         {:else}

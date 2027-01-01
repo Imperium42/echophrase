@@ -83,7 +83,7 @@ export function getGpuTooltip(
 
 /**
  * The chosen languages this model does not transcribe. Empty when it covers them all,
- * and when its languages are not known (a custom model): no claim either way.
+ * and when its languages are not known: no claim either way.
  */
 export function missingLanguages(model: ModelDefinition, codes: string[]): string[] {
   const known = model.languageCodes;

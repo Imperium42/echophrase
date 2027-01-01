@@ -19,15 +19,10 @@ pub enum DownloadStatus {
     Complete,
 }
 
-// Global debug log to capture backend logs for frontend display
-pub static DEBUG_LOGS: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
 // Global download cancellation flag
 pub static DOWNLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
 
-// Serialises model downloads across BOTH the registry picker
-// (download_model_with_progress) and BYO custom-model HF imports
-// (import_from_hf) - both now share the same progress-event bus and the same
+// Serialises model downloads: they share one progress-event bus and one
 // DOWNLOAD_CANCELLED flag, so two overlapping downloads would corrupt each
 // other's displayed progress and let one cancel silently kill the other.
 pub static DOWNLOAD_SESSION_LOCK: LazyLock<tokio::sync::Mutex<()>> =
@@ -73,26 +68,6 @@ pub const PRELOAD_CEILING_SECS: u64 = 60;
 
 pub fn log_debug(message: String) {
     log::info!("{}", message);
-    if let Ok(mut logs) = DEBUG_LOGS.lock() {
-        logs.push(message);
-        if logs.len() > 50 {
-            let excess = logs.len() - 50;
-            logs.drain(0..excess);
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Debug logs
-// ---------------------------------------------------------------------------
-
-#[tauri::command]
-pub async fn get_debug_logs() -> Result<Vec<String>, String> {
-    if let Ok(logs) = DEBUG_LOGS.lock() {
-        Ok(logs.clone())
-    } else {
-        Err("Failed to read debug logs".to_string())
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -115,17 +90,6 @@ pub async fn check_selected_model_exists() -> Result<bool, String> {
 
     let model_id = &settings.model;
     log_debug(format!("📋 Selected model: {}", model_id));
-
-    // BYO custom model: exists when the imported directory holds model.onnx.
-    if model_id == "custom" {
-        let model_exists = settings
-            .custom_model_path
-            .as_deref()
-            .map(|dir| std::path::Path::new(dir).join("model.onnx").exists())
-            .unwrap_or(false);
-        log_debug(format!("🎯 Custom model imported: {}", model_exists));
-        return Ok(model_exists);
-    }
 
     use crate::models::get_model_info;
     match get_model_info(model_id) {
@@ -349,7 +313,7 @@ pub async fn check_models_exist() -> Result<Vec<(String, bool)>, String> {
 
     log_debug("🔍 Checking all models in registry...".to_string());
 
-    let mut results: Vec<(String, bool)> = MODEL_REGISTRY
+    let results: Vec<(String, bool)> = MODEL_REGISTRY
         .iter()
         .map(|model| {
             let downloaded = model.is_downloaded();
@@ -372,15 +336,6 @@ pub async fn check_models_exist() -> Result<Vec<(String, bool)>, String> {
         "📊 Model check complete: {} models checked",
         results.len()
     ));
-
-    // BYO custom model: "downloaded" when an imported model.onnx is present.
-    let settings = crate::settings::AppSettings::load().to_cmd()?;
-    let custom_imported = settings
-        .custom_model_path
-        .as_deref()
-        .map(|dir| std::path::Path::new(dir).join("model.onnx").exists())
-        .unwrap_or(false);
-    results.push(("custom".to_string(), custom_imported));
 
     Ok(results)
 }
@@ -528,7 +483,7 @@ pub async fn transcribe_audio_file(
     let model_id = &settings.model;
     let start_time = Instant::now();
 
-    let (backend_name, compute_info) = if model_id == "custom" || is_onnx_model(model_id) {
+    let (backend_name, compute_info) = if is_onnx_model(model_id) {
         let provider = if !crate::is_onnx_runtime_available() {
             "unavailable - ORT not loaded".to_string()
         } else {
@@ -740,7 +695,7 @@ pub async fn preload_whisper_model(app_handle: AppHandle) -> Result<(), String> 
         return Ok(());
     }
 
-    let model_ref = ModelRef::from_settings(&model_id, &settings);
+    let model_ref = ModelRef::new(&model_id);
     if crash_guard::is_blocked(&model_ref) {
         log::warn!("Not loading {model_id}: the app closed unexpectedly while loading it");
         return Err(crash_guard::BLOCKED_ERROR.to_string());
@@ -766,7 +721,7 @@ async fn preload_whisper_model_inner(app_handle: AppHandle) -> Result<(), String
     // Dispatch order MUST mirror transcription::transcribe_source, or preload
     // loads a different backend than transcribe uses. Qwen3-ASR is registered
     // with backend: Onnx but has its own loader, so it comes BEFORE the generic
-    // ONNX branch - previously it fell through to OnnxModelType::Custom and
+    // ONNX branch - previously it fell through to a generic path and
     // preloaded nothing, making the switch look instant while the first
     // transcription paid a ~10s lazy load with no progress UI.
     if model_id.starts_with("qwen3-asr") {
@@ -797,11 +752,7 @@ async fn preload_whisper_model_inner(app_handle: AppHandle) -> Result<(), String
         .await;
     }
 
-    // "custom" is a BYO sentinel, not a MODEL_REGISTRY entry, so
-    // is_onnx_model's registry lookup never matches it even though BYO
-    // import only accepts .onnx files - must mirror transcribe_source's
-    // same special case or preload silently loads Candle/Whisper instead.
-    if model_id == "custom" || crate::models::is_onnx_model(&model_id) {
+    if crate::models::is_onnx_model(&model_id) {
         if !crate::is_onnx_runtime_available() {
             let msg = "ONNX Runtime is not available on this system - skipping ONNX model preload";
             log_debug(msg.to_string());
@@ -842,9 +793,7 @@ where
     F: FnOnce() -> anyhow::Result<()> + Send + 'static,
 {
     log_debug(format!("Preloading {} model: {}", backend, model_id));
-    let settings = crate::settings::AppSettings::load()
-        .map_err(|e| format!("Failed to load settings: {}", e))?;
-    let marker = crash_guard::begin(&ModelRef::from_settings(model_id, &settings))?;
+    let marker = crash_guard::begin(&ModelRef::new(model_id))?;
     let started = std::time::Instant::now();
     let _ = app_handle.emit(
         "model-preload-started",
@@ -915,7 +864,7 @@ pub fn is_model_loaded(model_id: &str) -> bool {
 pub fn allow_blocked_model() -> Result<(), String> {
     let settings = crate::settings::AppSettings::load()
         .map_err(|e| format!("Failed to load settings: {}", e))?;
-    crash_guard::allow(&ModelRef::from_settings(&settings.model, &settings));
+    crash_guard::allow(&ModelRef::new(&settings.model));
     Ok(())
 }
 

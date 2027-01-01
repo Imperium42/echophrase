@@ -110,11 +110,6 @@ export function cmdToggleDevtools(): Promise<void> {
   return mustInvoke<void>('toggle_devtools');
 }
 
-/** Retrieve recent debug log lines from the Rust logger. */
-export function cmdGetDebugLogs(): Promise<string[]> {
-  return mustInvoke<string[]>('get_debug_logs');
-}
-
 // ---------------------------------------------------------------------------
 // Model auto-detection
 // ---------------------------------------------------------------------------

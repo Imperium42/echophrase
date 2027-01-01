@@ -17,9 +17,9 @@
 //!   one log line, never a failed dictation. [`unload`] (a model reload) lets
 //!   it try again.
 //!
-//! Today the only variant is Parakeet TDT 0.6B v3 on Apple Core ML
-//! (`coreml_parakeet`). A new one is a new arm in `load_variant` plus its
-//! `ModelUpdate` entry; nothing else in the app changes.
+//! Today's variants are Parakeet TDT 0.6B v3 (`coreml_parakeet`) and Cohere
+//! Transcribe 2 Nano (`coreml_cohere`), both on Apple Core ML. A new one is a new arm in `loader` plus its
+//! `ModelUpdate` entry, and its backend asking here first.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -43,6 +43,16 @@ static LOADED: Mutex<Option<Loaded>> = Mutex::new(None);
 static FAILED: AtomicBool = AtomicBool::new(false);
 
 #[cfg(target_os = "macos")]
+impl Variant for super::coreml_cohere::CoreMlCohere {
+    fn transcribe(&mut self, samples: &[f32]) -> anyhow::Result<String> {
+        super::cohere_transcribe::transcribe_with_settings(self, samples)
+    }
+    fn runs_on(&self) -> &'static str {
+        "Core ML (encoder on the GPU, decoder on the CPU)"
+    }
+}
+
+#[cfg(target_os = "macos")]
 impl Variant for super::coreml_parakeet::CoreMlParakeet {
     fn transcribe(&mut self, samples: &[f32]) -> anyhow::Result<String> {
         self.transcribe_samples(samples)
@@ -52,23 +62,49 @@ impl Variant for super::coreml_parakeet::CoreMlParakeet {
     }
 }
 
+/// Loads a variant from the folder its files were downloaded to, warmed up, so
+/// the load pays the first-run setup and not the first dictation.
+#[cfg(target_os = "macos")]
+type Loader = fn(&std::path::Path) -> anyhow::Result<Box<dyn Variant>>;
+
+/// The engine for `model_id`'s variant. Every `ModelUpdate` with a `source`
+/// needs one here (a test checks it).
+#[cfg(target_os = "macos")]
+fn loader(model_id: &str) -> Option<Loader> {
+    match model_id {
+        "parakeet-tdt-0.6b-v3" => Some(load_parakeet),
+        "cohere-transcribe-2-nano" => Some(load_cohere),
+        _ => None,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn load_parakeet(dir: &std::path::Path) -> anyhow::Result<Box<dyn Variant>> {
+    use super::coreml_parakeet::{CoreMlParakeet, EncoderUnits};
+    // The GPU measured faster than the Neural Engine warm (30 s clip:
+    // 119 ms vs 135 ms) and loads in 4 s where the Neural Engine takes 11.
+    let mut engine = CoreMlParakeet::load(dir, EncoderUnits::Gpu)?;
+    engine.warm_up()?;
+    Ok(Box::new(engine))
+}
+
+#[cfg(target_os = "macos")]
+fn load_cohere(dir: &std::path::Path) -> anyhow::Result<Box<dyn Variant>> {
+    // The repo keeps several builds; ours is in `q8`.
+    let mut engine = super::coreml_cohere::CoreMlCohere::load(&dir.join("q8"))?;
+    engine.warm_up()?;
+    Ok(Box::new(engine))
+}
+
 /// Load `model_id`'s variant, or `None` when it has none that applies here
 /// (not this platform, files not downloaded, or the user chose the CPU).
 fn load_variant(model_id: &str) -> Option<anyhow::Result<Box<dyn Variant>>> {
     #[cfg(target_os = "macos")]
     {
-        use super::coreml_parakeet::{CoreMlParakeet, EncoderUnits};
+        let load = loader(model_id)?;
         let provider = super::onnx_backend::get_preferred_provider();
         let dir = crate::models::updates::installed_coreml_dir(model_id, provider)?;
-        // The GPU measured faster than the Neural Engine warm (30 s clip:
-        // 119 ms vs 135 ms) and loads in 4 s where the Neural Engine takes 11.
-        // The warm-up makes the load pay the first-run setup, not the first dictation.
-        Some(
-            CoreMlParakeet::load(&dir, EncoderUnits::Gpu).and_then(|mut engine| {
-                engine.warm_up()?;
-                Ok(Box::new(engine) as Box<dyn Variant>)
-            }),
-        )
+        Some(load(&dir))
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -215,6 +251,20 @@ mod tests {
         }
         fn runs_on(&self) -> &'static str {
             "fake"
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn every_variant_the_app_can_download_has_an_engine() {
+        for update in crate::models::updates::MODEL_UPDATES {
+            if update.source.is_some() {
+                assert!(
+                    loader(update.model_id).is_some(),
+                    "{} downloads files nothing loads",
+                    update.id
+                );
+            }
         }
     }
 

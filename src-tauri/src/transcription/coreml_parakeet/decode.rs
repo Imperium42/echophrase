@@ -32,8 +32,10 @@ use anyhow::{Result, bail};
 use super::EncoderUnits;
 use super::chunking::{FRAME_SAMPLES, MODEL_SAMPLES};
 use super::merge::Token;
-use super::runtime::{Array, ComputeUnits, Model, Outputs, autorelease_pool};
 use super::vocab::{VOCAB_SIZE, Vocab};
+use crate::transcription::coreml::runtime::{
+    Array, ComputeUnits, Model, Outputs, autorelease_pool,
+};
 
 /// Blank, and also the start-of-sequence token fed to the decoder first.
 const BLANK: i32 = VOCAB_SIZE as i32;

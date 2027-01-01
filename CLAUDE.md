@@ -57,7 +57,7 @@ cd src-tauri && cargo add <crate>  # Add Rust crate
 - **Backend**: Tauri 2.0 (Rust 2024 edition)
 - **ML Frameworks**: Trait-based backends - Candle (safetensors), ONNX Runtime (parakeet-rs for NVIDIA TDT)
 - **Audio**: `crates/echo-audio` (shared audio core: cpal capture, resampling, WAV I/O, AudioSource) + Voice Activity Detection (self-implemented Silero VAD V5). Live capture is fully in-memory on all platforms - no temp WAVs.
-- **GPU**: DirectML (Windows); Linux/WSL is CPU-only. macOS: Parakeet and Cohere Transcribe run on the CPU (their loaders get no CoreML provider), only Qwen3-ASR and custom ONNX models register CoreML. `execution_provider::runs_on` is the one rule for what a model really runs on, and the UI label uses it. There is no CUDA. ORT is loaded dynamically via ort `load-dynamic`
+- **GPU**: DirectML (Windows); Linux/WSL is CPU-only. macOS: Parakeet TDT v3 and Cohere Transcribe run through Core ML once their Model Update is installed and on the CPU otherwise (their ONNX loaders get no CoreML provider), only Qwen3-ASR registers CoreML. `execution_provider::runs_on` is the one rule for what a model really runs on, and the UI label uses it. There is no CUDA. ORT is loaded dynamically via ort `load-dynamic`
 - **No server, no account**: since the v1.0.0 open-source move, the app is fully free and local. There is no login, tier, trial, payment, heartbeat, MOTD or server cloud sync. The only network calls are model downloads (huggingface.co) and the CrabNebula updater (cdn.crabnebula.app). There is no telemetry or analytics (removed 2026-11-23); see [TELEMETRY.md](TELEMETRY.md).
 - **Icons**: import `<Icon>` from `#lib/icons` only - never directly from `@lucide/svelte` or `simple-icons`. Add new icons to `src/lib/icons/registry.ts` (Lucide v1 for functional, Simple Icons for brand logos).
 - **Styling**: Tailwind CSS 4.x
@@ -101,7 +101,7 @@ commands/               # Tauri command handlers
 transcription/          # ML backends (trait-based, swappable)
 ├── backend.rs          # TranscriptionBackend trait - interface for all backends
 ├── candle_whisper.rs   # Candle backend (Whisper safetensors; Metal on macOS, CPU elsewhere)
-├── onnx_backend.rs     # Parakeet (parakeet-rs, NVIDIA TDT) and custom ONNX models
+├── onnx_backend.rs     # Parakeet (parakeet-rs, NVIDIA TDT)
 ├── qwen3_asr/          # Qwen3-ASR (own ORT sessions, KV-cache decode)
 └── cohere_transcribe/  # Cohere Transcribe 2 (own ORT sessions, clean mode)
 
@@ -133,7 +133,7 @@ model_detection/        # Auto model selection
 2. **VAD** (optional): Silero VAD V5 detects speech segments (self-implemented with ort)
 3. **Backend selection**: TranscriptionBackend trait dispatches to appropriate backend
 4. **Preprocessing**: Audio → 16kHz mono → mel spectrogram (128 bins for Parakeet, Qwen3-ASR and Cohere Transcribe, each with its own recipe; disabled Candle Whisper takes 80 or 128)
-5. **Inference**: GPU-accelerated on Windows (DirectML); CPU on Linux/WSL and, for Parakeet and Cohere Transcribe, on macOS
+5. **Inference**: GPU-accelerated on Windows (DirectML); CPU on Linux/WSL and, for Parakeet and Cohere Transcribe without their Core ML Model Update, on macOS
 6. **Output**: Transcription → clipboard or paste-at-cursor
 
 ### Model Support
@@ -142,7 +142,7 @@ model_detection/        # Auto model selection
 |---------|--------|--------|--------------|------|
 | parakeet-rs | NVIDIA Parakeet-TDT 0.6B v3 (default), Parakeet Lite 120M | ONNX (TDT decode) | DirectML/CPU (CPU on macOS) | 2GB |
 | Qwen3-ASR | Qwen3-ASR 0.6B | ONNX | DirectML/CoreML/CPU | Varies |
-| Cohere Transcribe | Cohere Transcribe 2 Nano (450M, 14 languages) | ONNX (fp16 encoder on DirectML, int8 on CPU) | DirectML (encoder only)/CPU; no CoreML | ~1.3GB, optional |
+| Cohere Transcribe | Cohere Transcribe 2 Nano (450M, 14 languages) | ONNX (fp16 encoder on DirectML, int8 on CPU) | DirectML (encoder only)/CPU; Core ML variant on macOS (Model Update) | ~1.3GB, optional |
 | Candle | Whisper (disabled: `ONNX_ONLY_MODE = true` in `src/lib/types/models.ts`; registry entry kept as a template) | safetensors | Metal/CPU | 2-6GB |
 | ONNX (generic) | Any ONNX model | ONNX | DirectML/CoreML/CPU | Varies |
 
@@ -152,7 +152,7 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 
 **DirectML fixed-shape gotcha (Parakeet TDT)**: a DirectML session runs only the FIRST input shape it sees on its fast path; any other audio length costs ~200 ms more per call. So on DirectML `load_parakeet_tdt` calls `set_pad_frames` (zero-pads the encoder FEATURES to 40 s = `chunking::MAX_CHUNK_SECS`) BEFORE the warm-up, and `keep_padding_if_faster` turns it back off when it measures slower (CPU fallback, slow GPU). Never pad the audio instead (empty transcripts on real voice), never reorder the warm-up, and CPU/CoreML never pad. `set_pad_frames` is our patch: parakeet-rs is pinned to our fork (`Imperium42/parakeet-rs`, branch `echophrase-patches`, 0.4.4 + two commits) by git `rev` in `src-tauri/Cargo.toml` until upstream takes it. Details: KNOWN_ISSUES.md ("DirectML: only the first input shape is fast"), numbers: BENCHMARKS.md.
 
-**Cohere Transcribe (`transcription/cohere_transcribe/`)**: the decoder always runs on the CPU (4 threads) and takes most of the time; only the encoder can use DirectML. The published fp16 encoder fails there, so `onnx_patch.rs` flips 139 `allowzero` bytes in memory, with the file's SHA256 and the patch count checked at load (KNOWN_ISSUES.md, "DirectML: Reshape with allowzero=1 fails"). It has the same fixed-shape rule as Parakeet: features padded to 3,504 frames (35 s, its chunk limit), first inference at that shape, padding kept only if it measures faster. If padding loses or the padded run takes over 150 ms (slow, busy or missing GPU), the int8 CPU encoder is timed too and the faster one wins. The model invents text for digital silence, so silent chunks are dropped (`chunking::drop_silent_chunks`, Qwen3-ASR too) and zero stretches inside a chunk get faint noise (`dither.rs`). The fp16 file is Windows-only and optional: never add it to the checker, and keep it FIRST in the registry's file list, so a download cancelled during it does not read as installed. macOS runs this model on the CPU (CoreML not measured). "Remove Filler Words" selects the model's clean mode through the prompt, so the frontend regex is skipped for models with `supportsCleanMode` (`applyFillerWordSetting`). `scripts/bench/cohere_transcribe.py` is the reference implementation; the real-model tests are described in `tests/audio/CLAUDE.md`.
+**Cohere Transcribe (`transcription/cohere_transcribe/`)**: the decoder always runs on the CPU (4 threads) and takes most of the time; only the encoder can use DirectML. The published fp16 encoder fails there, so `onnx_patch.rs` flips 139 `allowzero` bytes in memory, with the file's SHA256 and the patch count checked at load (KNOWN_ISSUES.md, "DirectML: Reshape with allowzero=1 fails"). It has the same fixed-shape rule as Parakeet: features padded to 3,504 frames (35 s, its chunk limit), first inference at that shape, padding kept only if it measures faster. If padding loses or the padded run takes over 150 ms (slow, busy or missing GPU), the int8 CPU encoder is timed too and the faster one wins. The model invents text for digital silence, so silent chunks are dropped (`chunking::drop_silent_chunks`, Qwen3-ASR too) and zero stretches inside a chunk get faint noise (`dither.rs`). The fp16 file is Windows-only and optional: never add it to the checker, and keep it FIRST in the registry's file list, so a download cancelled during it does not read as installed. On macOS `transcription/coreml_cohere` runs the model through Core ML once its Model Update is installed (encoder on the GPU, decoder on the CPU) and this ONNX path is the fallback; mel, prompt, chunking and settings are shared through the `ClipEngine` trait. Its `vocab.json` has tokens for about 180 languages but the model knows 14: never derive the language list from it. "Remove Filler Words" selects the model's clean mode through the prompt, so the frontend regex is skipped for models with `supportsCleanMode` (`applyFillerWordSetting`). `scripts/bench/cohere_transcribe.py` is the reference implementation; the real-model tests are described in `tests/audio/CLAUDE.md`.
 
 **Model Updates + int8 decoder (Parakeet TDT)**: a Model Update is a file added to a model users already have (`src-tauri/src/models/updates.rs`). The file goes in the registry's `model_files` (new downloads get it) but NEVER in the model's checker, or every existing install reads as "not downloaded"; the loader must work without it. After the startup preload the frontend asks `get_model_update`, shows the "Model Update" prompt (`stores/modelUpdate.ts`, the shared `UpdateModal` with its own texts and notes from `modelUpdate.notes.<id>`), and on accept calls `apply_model_update` (downloads only the missing file, SHA256-pinned) then `modelStore.reloadModel()`. Never restart the app for one, and do not use the normal preload to pick the file up: it finds the model already loaded and does nothing. The first update is `decoder_joint-model.int8.onnx`: when present, `load_parakeet_tdt` runs the decoder from it on the CPU (2 threads) on DirectML and CPU providers, because the decoder runs once per token and the fp32 one costs a GPU round trip per call. CoreML is left alone (not measured), so the update is not offered on CoreML: `models::updates::int8_decoder_runs_on` is the one rule both the loader and `pending_update` use (an update's `used_on` decides where it is offered), and it reads the same saved provider preference the loader does. New Parakeet downloads on macOS still fetch the 18 MB file (it is in `model_files`); it sits unused there. Numbers: BENCHMARKS.md.
 
@@ -267,7 +267,7 @@ Why there is no CUDA, and what was removed: [ADR 0001: no CUDA](https://docs.ech
 ### macOS (Apple Silicon)
 - Apple Silicon required (M1/M2/M3/M4) - Intel Macs not supported
 - macOS 14+ is the supported minimum (the Core ML Parakeet models need 14.0; ADR 0011). `minimumSystemVersion` in `tauri.conf.json5` stays at 13.3 on purpose: older installs on macOS 13 have no OS check in their updater, so the release they update to must still launch there. It then shows the end-of-life notice and stops checking for updates (`commands/os_support.rs`, `stores/updater.ts`). Never raise `minimumSystemVersion` without solving that first
-- Parakeet TDT v3 runs on the GPU through Core ML once the user accepts its Model Update (`transcription/coreml_parakeet`, reached through `transcription/accelerated.rs`; files from `models/updates.rs`, never downloaded without the prompt: ADR 0010). Without it, Parakeet and Cohere Transcribe run on the CPU. Measured 2027-01-01 on an M5 Pro, 30 s clip: 0.45 s CPU, 0.18 s Core ML. CoreML through ONNX Runtime is registered only for Qwen3-ASR and custom ONNX models, and how much of those graphs it takes is not measured
+- Parakeet TDT v3 and Cohere Transcribe 2 Nano run through Core ML once the user accepts their Model Update (`transcription/coreml_parakeet`, `transcription/coreml_cohere`, sharing `transcription/coreml/runtime.rs`, reached through `transcription/accelerated.rs`; files from `models/updates.rs`, never downloaded without the prompt: ADR 0010). Without it, they run on the CPU. Measured 2027-01-01 on an M5 Pro, 30 s clip: Parakeet 0.45 s CPU, 0.18 s Core ML; Cohere 0.61 s CPU, 0.25 s Core ML. CoreML through ONNX Runtime is registered only for Qwen3-ASR, and how much of that graph it takes is not measured
 
 ### ONNX Runtime (load-dynamic, auto-installed for dev)
 
@@ -310,7 +310,9 @@ from static linking (pykeio/ort#361).
 - **Required system libraries**: none beyond the OS itself (DirectML and CoreML ship with it).
 - **EP selection**: ort's `with_auto_device(MaxPerformance)` enumerates devices at session
   creation time and picks the best one (DirectML > CoreML > NPU > CPU). The user can
-  override via Settings > GPU Acceleration radio buttons.
+  override via Settings > GPU Acceleration radio buttons. Exception: Qwen3-ASR on a Mac runs on
+  the CPU on Auto, because CoreML measured slower (`execution_provider::auto_means_cpu`, asked by
+  both the loader and the badge).
 - **Runtime selection (Windows)**: `select_ort_runtime()` in `setup/ort_runtime.rs` runs before any ORT
   API is touched and sets `ORT_DYLIB_PATH`. Precedence: dev override from env.yaml, else bundled DirectML.
 - **NPU auto-use**: Copilot+ PCs (Snapdragon X) and Intel Core Ultra get NPU acceleration

@@ -13,7 +13,7 @@ use super::config::CohereTranscribeConfig;
 use super::dither::fill_digital_silence;
 use super::encoder::{EncodedAudio, Encoder};
 use super::vocab::{PROMPT_LEN, Vocab};
-use super::{SAMPLE_RATE, tone};
+use super::{ClipEngine, SAMPLE_RATE, tone};
 use crate::transcription::execution_provider::ExecutionProviderType;
 
 /// The decoder, always on the CPU: it runs once per token, and on DirectML each
@@ -67,24 +67,9 @@ impl CohereTranscribeModel {
         }
     }
 
-    /// Whether the model has a language token for this ISO 639-1 code.
-    pub fn knows_language(&self, code: &str) -> bool {
-        self.config.language_slots.contains_key(code)
-    }
-
-    /// Transcribe one clip of at most 35 s. Empty when the model hears no speech.
-    pub fn transcribe(
-        &mut self,
-        samples: &[f32],
-        language: Option<&str>,
-        clean: bool,
-    ) -> Result<String> {
-        let Some(audio) = self.encoder.encode(&fill_digital_silence(samples))? else {
-            return Ok(String::new());
-        };
-        let prompt = self.vocab.prompt(&self.config, language, clean)?;
-        let tokens = self.decode(&audio, &prompt)?;
-        Ok(self.vocab.decode(&tokens))
+    pub fn prompt(&self, language: Option<&str>, clean: bool) -> Result<[i64; PROMPT_LEN]> {
+        self.vocab
+            .prompt(&self.config.language_slots, language, clean)
     }
 
     /// Greedy decode: the whole prompt first, then one token per call, feeding
@@ -124,8 +109,28 @@ impl CohereTranscribeModel {
     }
 }
 
+impl ClipEngine for CohereTranscribeModel {
+    fn knows_language(&self, code: &str) -> bool {
+        self.config.language_slots.contains_key(code)
+    }
+
+    fn transcribe(
+        &mut self,
+        samples: &[f32],
+        language: Option<&str>,
+        clean: bool,
+    ) -> Result<String> {
+        let Some(audio) = self.encoder.encode(&fill_digital_silence(samples))? else {
+            return Ok(String::new());
+        };
+        let prompt = self.prompt(language, clean)?;
+        let tokens = self.decode(&audio, &prompt)?;
+        Ok(self.vocab.decode(&tokens))
+    }
+}
+
 /// Index of the highest score; the first one on a tie.
-fn argmax(scores: &[f32]) -> i64 {
+pub fn argmax(scores: &[f32]) -> i64 {
     scores
         .iter()
         .enumerate()

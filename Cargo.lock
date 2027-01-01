@@ -1567,7 +1567,7 @@ dependencies = [
 
 [[package]]
 name = "echophrase"
-version = "1.5.1"
+version = "1.6.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1582,7 +1582,6 @@ dependencies = [
  "ctrlc",
  "dirs 5.0.1",
  "dispatch",
- "dunce",
  "echo-audio",
  "enigo",
  "fs4",

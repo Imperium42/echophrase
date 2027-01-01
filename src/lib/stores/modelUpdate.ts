@@ -56,12 +56,12 @@ export const modelUpdatePhase = writable<ModelUpdatePhase>('idle');
 /** 0-100 while `modelUpdatePhase` is 'downloading'. */
 export const modelUpdateProgress = writable(0);
 
-/** "Later" holds until the next app start. */
-let dismissedThisSession = false;
+/** Models the user said "Later" for. Holds until the next app start. */
+const dismissedModels = new Set<string>();
 
 /** Test hook: forget a "Later" from an earlier test. */
 export function resetModelUpdateForTests(): void {
-  dismissedThisSession = false;
+  dismissedModels.clear();
   pendingModelUpdate.set(null);
   showModelUpdateModal.set(false);
   modelUpdatePhase.set('idle');
@@ -74,9 +74,9 @@ export function resetModelUpdateForTests(): void {
  * app; this one is offered again on the next start).
  */
 export async function checkForModelUpdate(): Promise<void> {
-  if (dismissedThisSession || get(modelUpdatePhase) !== 'idle') return;
+  const modelId = get(modelStore).selectedModel;
+  if (dismissedModels.has(modelId) || get(modelUpdatePhase) !== 'idle') return;
   try {
-    const modelId = get(modelStore).selectedModel;
     const info = await mustInvoke<ModelUpdateInfo | null>('get_model_update', { modelId });
     pendingModelUpdate.set(info);
     if (info && !get(showUpdateModal)) showModelUpdateModal.set(true);
@@ -88,7 +88,8 @@ export async function checkForModelUpdate(): Promise<void> {
 export function dismissModelUpdate(): void {
   // Closing the prompt mid-download does not stop the download.
   if (get(modelUpdatePhase) === 'idle' || get(modelUpdatePhase) === 'failed') {
-    dismissedThisSession = true;
+    const info = get(pendingModelUpdate);
+    if (info) dismissedModels.add(info.modelId);
     modelUpdatePhase.set('idle');
   }
   showModelUpdateModal.set(false);

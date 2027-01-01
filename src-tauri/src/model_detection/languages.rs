@@ -233,7 +233,7 @@ mod tests {
         assert!(!covers(model_ids::COHERE_NANO, &codes(&["yue"])));
         assert!(covers(model_ids::QWEN3_ASR, &codes(&["yue", "th"])));
         assert!(covers(model_ids::PARAKEET_EOU, &[]));
-        assert!(!covers("custom", &codes(&["en"])));
+        assert!(!covers("unknown-model", &codes(&["en"])));
     }
 
     #[test]

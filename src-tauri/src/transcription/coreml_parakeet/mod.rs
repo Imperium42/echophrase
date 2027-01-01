@@ -40,7 +40,8 @@
 //! - Neighbouring windows both decode the audio they share. The merge
 //!   (`merge.rs`) finds the tokens both agree on and splices there, so words
 //!   at a seam come out once.
-//! - `runtime.rs` holds every Core ML call and all the `unsafe`.
+//! - `transcription/coreml/runtime.rs` holds every Core ML call and all the
+//!   `unsafe`.
 //!
 //! # Threading
 //!
@@ -59,13 +60,13 @@
 mod chunking;
 mod decode;
 mod merge;
-mod runtime;
 mod vocab;
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
 
+use crate::transcription::coreml::runtime;
 use chunking::{FRAME_SAMPLES, MODEL_SAMPLES};
 use decode::{Pipeline, WindowOptions};
 use merge::{Seam, Token};

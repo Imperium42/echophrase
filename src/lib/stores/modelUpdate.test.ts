@@ -3,21 +3,24 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { get, writable } from 'svelte/store';
+import { get } from 'svelte/store';
 
 const mustInvoke = vi.fn();
 const reloadModel = vi.fn();
 // vi.mock factories are hoisted above the imports, so the store they share is too.
-const { appUpdateOpen } = await vi.hoisted(async () => {
+const { appUpdateOpen, models } = await vi.hoisted(async () => {
   const { writable } = await import('svelte/store');
-  return { appUpdateOpen: writable(false) };
+  return {
+    appUpdateOpen: writable(false),
+    models: writable({ selectedModel: 'parakeet-tdt-0.6b-v3' }),
+  };
 });
 
 vi.mock('#lib/ipc/invoke.ts', () => ({ mustInvoke: (...args: unknown[]) => mustInvoke(...args) }));
 vi.mock('#lib/utils/appLog.ts', () => ({ appLog: vi.fn(), appWarn: vi.fn() }));
 vi.mock('#lib/stores/modelStore.ts', () => ({
   modelStore: {
-    subscribe: writable({ selectedModel: 'parakeet-tdt-0.6b-v3' }).subscribe,
+    subscribe: models.subscribe,
     reloadModel: () => reloadModel(),
   },
 }));
@@ -46,6 +49,7 @@ describe('Model Update prompt', () => {
     mustInvoke.mockReset();
     reloadModel.mockReset();
     appUpdateOpen.set(false);
+    models.set({ selectedModel: 'parakeet-tdt-0.6b-v3' });
     resetModelUpdateForTests();
   });
 
@@ -83,6 +87,19 @@ describe('Model Update prompt', () => {
     await checkForModelUpdate();
     expect(mustInvoke).not.toHaveBeenCalled();
     expect(get(showModelUpdateModal)).toBe(false);
+  });
+
+  it('"Later" for one model does not silence another', async () => {
+    mustInvoke.mockResolvedValue(UPDATE);
+    await checkForModelUpdate();
+    dismissModelUpdate();
+
+    models.set({ selectedModel: 'cohere-transcribe-2-nano' });
+    const other = { ...UPDATE, id: 'cohere-nano-coreml', modelId: 'cohere-transcribe-2-nano' };
+    mustInvoke.mockResolvedValue(other);
+    await checkForModelUpdate();
+    expect(get(showModelUpdateModal)).toBe(true);
+    expect(get(pendingModelUpdate)).toEqual(other);
   });
 
   it('downloads, then reloads the model, then closes', async () => {

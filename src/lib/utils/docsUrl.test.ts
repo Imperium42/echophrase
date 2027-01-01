@@ -18,9 +18,7 @@ describe('docsUrl', () => {
   });
 
   it('returns a nested path unprefixed in English', () => {
-    expect(docsUrl('/features/custom-models')).toBe(
-      'https://docs.echophrase.com/features/custom-models'
-    );
+    expect(docsUrl('/config/models')).toBe('https://docs.echophrase.com/config/models');
   });
 
   it('preserves a hash fragment', () => {

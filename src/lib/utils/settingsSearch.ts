@@ -32,8 +32,6 @@ export function parseTerms(csv: string | undefined): string[] {
 const SECTION_TEXTS: Record<string, string[]> = {
   language: ['languageSettings'],
   model: ['modelSettings'],
-  // Its block is almost all texts of the import window, not of Settings.
-  customModel: [],
   transform: ['transformModel'],
   output: ['outputSettings', 'outputModes'],
   audio: ['audioInput'],
