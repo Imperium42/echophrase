@@ -1,5 +1,11 @@
 # Echophrase Benchmarks
 
+**🪟 Windows (RTX 5080)** &nbsp;|&nbsp; 🍎 Mac (M5 Pro) - _coming soon_
+
+---
+
+Every number below was measured on Windows with an RTX 5080, unless a section says otherwise.
+
 ## Why this matters
 
 Echophrase is built on **Tauri + Rust** instead of Electron - and it shows.

@@ -32,8 +32,8 @@ https://github.com/user-attachments/assets/83d38f31-bd85-476e-9106-469763e6f3db
 
 - **It just works.** Install, press the hotkey, talk. GPU-accelerated without the compatibility hell: the GPU runtime ships inside the app and models download themselves. No CUDA, no Python, no driver installs.
 - **Private by design.** Your voice is transcribed on your device and never leaves it. No account, no cloud, no telemetry. The only network traffic is model downloads and update checks.
-- **Fast.** Up to 2.5x faster than Handy on short dictations; the gap shrinks as dictations get longer and is about level by 30s. Measured from letting go of the hotkey to pasted text ([numbers](#speed)).
-- **Light.** Built with Tauri and Rust, not a bundled browser: a fraction of an Electron app's size and memory ([benchmarks](BENCHMARKS.md)).
+- **Fast.** Up to 2.5x faster than Handy on short dictations; the gap shrinks as dictations get longer and is about level by 30s. Measured on Windows, from letting go of the hotkey to pasted text ([numbers](#speed)).
+- **Light.** A Rust app built with Tauri. The interface uses your system's own webview instead of a bundled browser, so it is a fraction of an Electron app's size ([benchmarks](BENCHMARKS.md)).
 - **100% free.** FOSS: every feature, no tiers, no trials, no usage limits. Open source under [MPL-2.0](LICENSE).
 
 <p align="center"><img src="https://echophrase.com/images/og/home-open-source.png" width="598" alt="Echophrase: local, open source dictation for Windows and Mac"></p>
