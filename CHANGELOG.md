@@ -17,6 +17,7 @@ All notable changes to Echophrase will be documented in this file.
 - Settings search finds every setting by its name, so "show" lists all the Show options. It also knows more words, like "umm" for Remove Filler Words.
 - The Remove Filler Words tooltip says how the selected model does it.
 - On a Mac, the model list shows Apple chips and memory instead of NVIDIA cards and VRAM.
+- A file that cannot be read now suggests more formats to convert to (MP3, M4A, FLAC or WAV).
 
 ### Fixed
 - Choosing English as the spoken language is remembered after a restart. It used to go back to Auto-detect every time.
