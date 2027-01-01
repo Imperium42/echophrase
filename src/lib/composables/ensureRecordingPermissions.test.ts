@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   openMic: vi.fn(),
   paste: vi.fn(),
   modal: vi.fn(),
+  explained: vi.fn(),
 }));
 
 vi.mock('#lib/composables/useMicPermission.ts', () => ({
@@ -20,6 +21,7 @@ vi.mock('#lib/composables/useMicPermission.ts', () => ({
 vi.mock('#lib/composables/useAccessibilityPermission.ts', () => ({
   refreshAccessibilityPermission: mocks.paste,
   showAccessibilityModal: { set: mocks.modal },
+  setExplainedAtPress: mocks.explained,
 }));
 
 import { ensureRecordingPermissions } from './ensureRecordingPermissions.ts';
@@ -36,10 +38,11 @@ describe('ensureRecordingPermissions', () => {
     expect(mocks.modal).not.toHaveBeenCalled();
   });
 
-  it('explains Accessibility before recording when output is paste', async () => {
+  it('explains Accessibility at press time but still records', async () => {
     mocks.paste.mockResolvedValue(false);
-    expect(await ensureRecordingPermissions(['paste_at_cursor'])).toBe('blocked');
+    expect(await ensureRecordingPermissions(['paste_at_cursor'])).toBe('ok');
     expect(mocks.modal).toHaveBeenCalledWith(true);
+    expect(mocks.explained).toHaveBeenCalledWith(true);
   });
 
   it('ignores Accessibility when nothing is pasted', async () => {

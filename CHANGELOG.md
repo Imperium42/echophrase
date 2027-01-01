@@ -2,7 +2,7 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [v1.5.0] - 2027-01-01
+## [v1.5.1] - 2027-01-01
 <!-- discord: new optional cohere transcribe nano model, new spoken languages setting, new model filters, mac permissions asked when you press record -->
 
 ### Added
