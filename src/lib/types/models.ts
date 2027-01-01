@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+import { isMac } from '#lib/utils/platform.ts';
+
 /**
  * AI Model Configuration Types and Registry
  * Centralized model definitions supporting multiple backends (Candle, ONNX)
@@ -29,7 +31,7 @@ export const ONNX_ONLY_MODE = true;
 export type ModelBackend = 'candle' | 'onnx';
 
 /** Model provider/source */
-export type ModelProvider = 'whisper' | 'nvidia' | 'qwen' | 'custom';
+export type ModelProvider = 'whisper' | 'nvidia' | 'qwen' | 'cohere' | 'custom';
 
 /** Model file format */
 export type ModelFormat = 'safetensors' | 'onnx' | 'gguf';
@@ -71,6 +73,8 @@ export interface ModelDefinition {
   id: string;
   /** Display name for UI */
   name: string;
+  /** The name where room is tight (a dropdown group label). Absent = use `name`. */
+  shortName?: string;
   /** Short description (non-redundant with stats) */
   description: string;
   /** Optional extra detail for (?) tooltip */
@@ -102,6 +106,10 @@ export interface ModelDefinition {
   /** Full supported-language list for the multi-language badge tooltip.
    *  Presence of this field renders the badge next to the model name. */
   languagesFull?: string;
+  /** The languages the model transcribes, as lowercase codes (ISO 639-1, or 639-3 where
+   *  there is no two-letter code: `yue`, `fil`). Absent = not known (custom models).
+   *  Must match the lists in Rust `model_detection/languages.rs` (a test compares them). */
+  languageCodes?: string[];
   /** NEW badge - recently added */
   isNew?: boolean;
   /** RECOMMENDED badge - best default choice */
@@ -114,10 +122,18 @@ export interface ModelDefinition {
   isDownloaded?: boolean;
   /** Ships in the app bundle - never deletable, always present. Mirrors Rust `ModelRegistryEntry::bundled`. */
   bundled?: boolean;
-  /** Model supports Eastern languages (Chinese, Japanese, Korean, etc). False/undefined = European/English only. */
-  supportsEasternLanguages?: boolean;
   /** Model consumes the `language` setting as a transcription hint (auto vs forced language). */
   supportsLanguageHint?: boolean;
+  /** Model copes with a switch of language inside one dictation (code-switching). When two or
+   *  more Spoken Languages are chosen on a model without it, the Language section says so. */
+  supportsMixedLanguages?: boolean;
+  /** Model leaves out filler words and repeats itself, driven by the "Remove Filler Words"
+   *  setting on the Rust side. The frontend's filler regex must not run on its output. */
+  supportsCleanMode?: boolean;
+  /** What differs on Apple Silicon: a chip and shared memory, not a graphics card and VRAM. */
+  mac?: Partial<Pick<ModelDefinition, 'gpuRecommendation' | 'minVram' | 'sizeBytes'>>;
+  /** Turns `text` (a part of `description`) into a link that opens Settings searched for `settingsSearch`. */
+  descriptionLink?: { text: string; settingsSearch: string };
 }
 
 /** Model download progress interface */
@@ -171,7 +187,7 @@ export function getSizeBadgeColor(category: SizeCategory): string {
 // Model Registry
 // ============================================================================
 
-export const MODEL_REGISTRY: ModelDefinition[] = [
+const MODEL_DEFINITIONS: ModelDefinition[] = [
   // ─────────────────────────────────────────────────────────────────────────
   // Whisper template (Candle backend, safetensors) - disabled.
   //
@@ -204,6 +220,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
   {
     id: 'parakeet-tdt-0.6b-v3',
     name: 'Parakeet-TDT 0.6B',
+    shortName: 'Parakeet',
     description: 'Auto language detection, ONNX runtime',
     hint: 'State-of-the-art ASR. Supports 25 European languages with automatic detection.',
     provider: 'nvidia',
@@ -215,17 +232,23 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: '12x',
     minVram: '6GB',
     gpuRecommendation: 'RTX 3060+',
+    mac: { gpuRecommendation: 'M1+', minVram: '8GB' },
     repoId: 'istupakov/parakeet-tdt-0.6b-v3-onnx',
     parameters: '600M',
     languages: '25 EU Languages',
+    // prettier-ignore
+    languageCodes: [
+      'bg', 'hr', 'cs', 'da', 'nl', 'en', 'et', 'fi', 'fr', 'de', 'el', 'hu', 'it',
+      'lv', 'lt', 'mt', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'es', 'sv', 'uk',
+    ],
     languagesFull:
       'Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian',
     isRecommended: true,
-    supportsEasternLanguages: false,
   },
   {
     id: 'parakeet-eou-120m',
     name: 'Parakeet Lite 120M',
+    shortName: 'Parakeet Lite',
     description: 'Lightweight, runs on any hardware',
     hint: "NVIDIA's smallest ASR model. English only. Designed for real-time on low-power devices. Uses GPU if available, CPU otherwise.",
     provider: 'nvidia',
@@ -237,10 +260,11 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: '2-5x',
     minVram: 'None (GPU optional)',
     gpuRecommendation: 'Potato',
+    mac: { minVram: '8GB' },
     repoId: 'altunenes/parakeet-rs',
     parameters: '120M',
     languages: 'English',
-    supportsEasternLanguages: false,
+    languageCodes: ['en'],
   },
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -250,6 +274,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
   {
     id: 'qwen3-asr-0.6b',
     name: 'Qwen3-ASR 0.6B',
+    shortName: 'Qwen3-ASR',
     description: 'International: Chinese + 52 languages',
     hint: "Alibaba's multilingual ASR (Apache-2.0). 52 languages including Chinese dialects and mixed English/Chinese code-switching. int4-quantized decoder.",
     provider: 'qwen',
@@ -261,14 +286,57 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: '2-6x',
     minVram: '4GB',
     gpuRecommendation: 'RTX 3060+',
+    // Not measured on a Mac: it takes ~6 GB of GPU memory on Windows, and a Mac shares its memory.
+    mac: { gpuRecommendation: 'M1+', minVram: '16GB' },
     repoId: 'andrewleech/qwen3-asr-0.6b-onnx',
     parameters: '0.6B',
     languages: '52 EU/APAC Languages',
+    // The 30 languages it is trained to name. The 22 Chinese dialects count as `zh`.
+    // prettier-ignore
+    languageCodes: [
+      'zh', 'yue', 'en', 'ar', 'de', 'fr', 'es', 'pt', 'id', 'it', 'ko', 'ru', 'th', 'vi', 'ja',
+      'tr', 'hi', 'ms', 'nl', 'sv', 'da', 'fi', 'pl', 'cs', 'fil', 'fa', 'el', 'hu', 'mk', 'ro',
+    ],
     languagesFull:
       'Arabic, Chinese (Mandarin + 22 dialects incl. Cantonese, Hokkien, Sichuanese), Czech, Danish, Dutch, English (multiple accents), Filipino, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Macedonian, Malay, Persian, Polish, Portuguese, Romanian, Russian, Spanish, Swedish, Thai, Turkish, Vietnamese',
-    isNew: true,
-    supportsEasternLanguages: true,
     supportsLanguageHint: true,
+    supportsMixedLanguages: true,
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Cohere Transcribe 2 Nano (ONNX backend) - 14 languages, clean mode
+  // Mirrors Rust MODEL_REGISTRY "cohere-transcribe-2-nano".
+  // sizeBytes is the Windows download; macOS and Linux skip the GPU encoder (489 MB).
+  // ─────────────────────────────────────────────────────────────────────────
+  {
+    id: 'cohere-transcribe-2-nano',
+    name: 'Cohere Transcribe 2 Nano',
+    shortName: 'Nano',
+    description: 'Multilingual, accurate but a bit slower, optional "um" removal',
+    descriptionLink: { text: 'optional', settingsSearch: 'umm' },
+    hint: "Cohere's multilingual ASR (Apache-2.0). 14 languages including Chinese, Japanese, Korean and Arabic. With Remove Filler Words on, it leaves out filler and repeated words itself. Download is up to 1.3 GB.",
+    provider: 'cohere',
+    category: 'transcription',
+    backend: 'onnx',
+    format: 'onnx',
+    sizeBytes: 1_256_000_000,
+    sizeCategory: 'medium',
+    realtimeSpeed: '2-5x',
+    minVram: 'None (GPU optional)',
+    gpuRecommendation: 'RTX 3060+',
+    mac: { gpuRecommendation: 'M1+', minVram: '8GB', sizeBytes: 767_000_000 },
+    repoId: 'istupakov/cohere-transcribe-2.0-nano-onnx',
+    parameters: '450M',
+    languages: '14 Languages',
+    // prettier-ignore
+    languageCodes: [
+      'ar', 'zh', 'nl', 'en', 'fr', 'de', 'el', 'it', 'ja', 'ko', 'pl', 'pt', 'es', 'vi',
+    ],
+    languagesFull:
+      'Arabic, Chinese (Mandarin), Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese',
+    isNew: true,
+    supportsLanguageHint: true,
+    supportsCleanMode: true,
   },
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -289,6 +357,7 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     realtimeSpeed: 'fast',
     minVram: 'Potato',
     gpuRecommendation: 'Any GPU',
+    mac: { gpuRecommendation: 'Any Mac' },
     repoId: 'visheratin/t5-efficient-mini-grammar-correction',
     parameters: '31M',
     languages: 'English',
@@ -337,6 +406,13 @@ export const MODEL_REGISTRY: ModelDefinition[] = [
     isAlpha: true,
   },
 ];
+
+/** `model` as shown on this platform: its `mac` values win on a Mac. */
+export function withPlatformSpecs(model: ModelDefinition, mac: boolean = isMac()): ModelDefinition {
+  return mac ? { ...model, ...model.mac } : model;
+}
+
+export const MODEL_REGISTRY: ModelDefinition[] = MODEL_DEFINITIONS.map(m => withPlatformSpecs(m));
 
 // ============================================================================
 // BYO Custom Model types - mirror Rust `commands::custom_model` /
@@ -402,6 +478,11 @@ export interface CustomModelError {
 /** Get model by ID */
 export function getModelById(id: string): ModelDefinition | undefined {
   return MODEL_REGISTRY.find(m => m.id === id);
+}
+
+/** Whether the model removes filler words itself (see `supportsCleanMode`). */
+export function modelCleansTranscripts(id: string | undefined): boolean {
+  return id !== undefined && getModelById(id)?.supportsCleanMode === true;
 }
 
 /**

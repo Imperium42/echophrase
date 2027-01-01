@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+import { modelCleansTranscripts } from '#lib/types/models.ts';
+import { bareLanguageCode } from '#lib/utils/languageNames.ts';
 import type { TranscriptionResult } from '#lib/types/transcription.ts';
 
 /**
@@ -35,9 +37,11 @@ const FILLER_PATTERNS = [
 
 /**
  * Remove filler words and sounds from text
- * Cleans up "um", "uh", "like", etc. and normalizes whitespace
+ * Cleans up "um", "uh", "you know", etc. and normalizes whitespace.
+ * Private on purpose: go through applyFillerWordSetting, which skips models
+ * that already did this themselves.
  */
-export function removeFillerWords(text: string): string {
+function removeFillerWords(text: string): string {
   let cleaned = text;
 
   for (const pattern of FILLER_PATTERNS) {
@@ -49,9 +53,39 @@ export function removeFillerWords(text: string): string {
     .replace(/\s{2,}/g, ' ') // Multiple spaces to single
     .replace(/\s+([.,!?])/g, '$1') // Remove space before punctuation
     .replace(/,\s*,/g, ',') // Remove double commas
+    // A filler that opened a sentence leaves its comma behind ("Um, we" -> ", we")
+    .replace(/^\s*,\s*(\S)/, (_, next: string) => next.toUpperCase())
+    .replace(
+      /([.!?])\s*,\s*(\S)/g,
+      (_, end: string, next: string) => `${end} ${next.toUpperCase()}`
+    )
     .trim();
 
   return cleaned;
+}
+
+/**
+ * Apply the "Remove Filler Words" setting to a transcript.
+ *
+ * The patterns above are English and delete real words in other languages (German
+ * "er" and "um", Portuguese "um", Dutch "er"). So the rule is skipped:
+ * - for a model that leaves fillers out itself (the Rust side passes it the setting);
+ * - when the user chose Spoken Languages and English is not one of them. With none
+ *   chosen the language is not known, and the rule runs as it always did.
+ */
+export function applyFillerWordSetting(
+  text: string,
+  settings: {
+    remove_filler_words?: boolean;
+    model?: string;
+    spoken_languages?: string[];
+  } | null
+): string {
+  if (settings?.remove_filler_words === false) return text;
+  if (modelCleansTranscripts(settings?.model)) return text;
+  const spoken = settings?.spoken_languages ?? [];
+  if (spoken.length > 0 && !spoken.some(code => bareLanguageCode(code) === 'en')) return text;
+  return removeFillerWords(text);
 }
 
 /**
@@ -187,6 +221,105 @@ export function convertNumberWordsToDigits(text: string): string {
  * Utility composable for transcript formatting
  * Handles different output formats including text and JSON
  */
+/**
+ * A text rule with its own setting that can change a transcript after the
+ * model is done. Plain rules only: a model's own clean mode is not one.
+ */
+export type TextRuleId = 'fillerWords' | 'spokenPunctuation' | 'numericDigits';
+
+/** The setting behind each rule: its name's locale key (also what Settings search finds it by). */
+export const TEXT_RULE_SETTING_KEYS: Record<TextRuleId, string> = {
+  fillerWords: 'recordingSettings.removeFillerWords',
+  spokenPunctuation: 'recordingSettings.convertSpokenPunctuation',
+  numericDigits: 'recordingSettings.normalizeNumbers',
+};
+
+export interface TextRuleSettings {
+  remove_filler_words?: boolean;
+  model?: string;
+  spoken_languages?: string[];
+  convert_spoken_punctuation?: boolean;
+  use_numeric_digits?: boolean;
+  append_space_incomplete?: boolean;
+  append_space_complete?: boolean;
+}
+
+/** A rule that changed the text, with the text just before and just after it. */
+export interface AppliedTextRule {
+  id: TextRuleId;
+  before: string;
+  after: string;
+}
+
+export interface TextRulesResult {
+  text: string;
+  /** The rules that changed this text, in the order they ran. */
+  applied: AppliedTextRule[];
+  /**
+   * Id of the model that was asked to leave filler words out itself, else
+   * null. The app never sees what it left out, or whether it left out anything.
+   */
+  cleanedByModel: string | null;
+}
+
+/**
+ * Run every text rule the settings ask for, in the one order all outputs use.
+ *
+ * `trailingSpace` is off for files: they are one-off results, not part of a
+ * flowing dictation.
+ */
+export function applyTextRules(
+  text: string,
+  settings: TextRuleSettings | null,
+  { trailingSpace }: { trailingSpace: boolean }
+): TextRulesResult {
+  const applied: AppliedTextRule[] = [];
+
+  // The filler rule also tidies spaces, so "did the text change" would over-report.
+  const hasFiller = FILLER_PATTERNS.some(pattern => text.search(pattern) >= 0);
+  let cleaned = applyFillerWordSetting(text, settings);
+  if (hasFiller && cleaned !== text) {
+    applied.push({ id: 'fillerWords', before: text, after: cleaned });
+  }
+
+  // Always spell the app's name right ("Echo phrase" -> "Echophrase")
+  cleaned = fixBrandName(cleaned);
+
+  // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true).
+  // Runs before the trailing-space step so a converted "?" ends the sentence.
+  if (settings?.convert_spoken_punctuation !== false) {
+    const converted = convertSpokenPunctuation(cleaned);
+    if (converted !== cleaned) {
+      applied.push({ id: 'spokenPunctuation', before: cleaned, after: converted });
+    }
+    cleaned = converted;
+  }
+
+  if (settings?.use_numeric_digits === true) {
+    const converted = convertNumberWordsToDigits(cleaned);
+    if (converted !== cleaned) {
+      applied.push({ id: 'numericDigits', before: cleaned, after: converted });
+    }
+    cleaned = converted;
+  }
+
+  // Trailing space so the next dictation flows naturally (separate settings
+  // for mid-sentence pauses and complete sentences).
+  if (trailingSpace) {
+    cleaned = appendTrailingSpace(cleaned, {
+      incomplete: settings?.append_space_incomplete !== false,
+      complete: settings?.append_space_complete !== false,
+    });
+  }
+
+  const cleanedByModel =
+    settings?.remove_filler_words !== false && modelCleansTranscripts(settings?.model)
+      ? (settings?.model ?? null)
+      : null;
+
+  return { text: cleaned, applied, cleanedByModel };
+}
+
 export function useTranscriptFormatter() {
   /**
    * Apply template variables to JSON template
@@ -211,24 +344,17 @@ export function useTranscriptFormatter() {
   function formatOutput(
     result: TranscriptionResult,
     format: string,
-    options?: { removeFillers?: boolean; customTemplate?: string }
+    options?: { customTemplate?: string }
   ): string {
-    let text = result.text;
-
-    // Apply filler word removal if enabled
-    if (options?.removeFillers) {
-      text = removeFillerWords(text);
-    }
-
     switch (format) {
       case 'json':
         // Use custom template if provided, otherwise use default JSON
         if (options?.customTemplate) {
-          return applyTemplateVariables(options.customTemplate, { ...result, text });
+          return applyTemplateVariables(options.customTemplate, result);
         }
-        return JSON.stringify({ ...result, text }, null, 2);
+        return JSON.stringify(result, null, 2);
       default:
-        return text;
+        return result.text;
     }
   }
 

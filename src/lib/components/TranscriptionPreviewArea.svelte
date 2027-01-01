@@ -251,9 +251,16 @@ SPDX-License-Identifier: MPL-2.0
             {$rightProjection?.label ?? ''}
           </div>
           <p
-            class="preview-text {projectionSizeClass} font-normal leading-relaxed text-left whitespace-pre-wrap break-words text-amber-200/90 max-h-[32vh] overflow-y-auto custom-scrollbar"
+            class="preview-text {projectionSizeClass} font-normal leading-relaxed text-left whitespace-pre-wrap break-words text-amber-200/90 overflow-y-auto custom-scrollbar"
+            style="max-height: max(4rem, calc(50vh / var(--ui-zoom, 1) - 13rem));"
           >
-            {$rightProjection?.text ?? ''}
+            {#if $rightProjection?.segments}
+              {#each $rightProjection.segments as segment, i (i)}{#if segment.changed}<mark
+                    class="rule-changed">{segment.text}</mark
+                  >{:else}{segment.text}{/if}{/each}
+            {:else}
+              {$rightProjection?.text ?? ''}
+            {/if}
           </p>
         </div>
       </div>
@@ -262,6 +269,16 @@ SPDX-License-Identifier: MPL-2.0
 </div>
 
 <style>
+  /* Words a text rule removed or replaced, in the "before" text of a rule tag. */
+  .rule-changed {
+    padding: 0 0.125rem;
+    border-radius: 0.1875rem;
+    background-color: rgb(245 158 11 / 0.25);
+    color: rgb(254 243 199);
+    text-decoration: line-through;
+    text-decoration-color: rgb(251 191 36 / 0.6);
+  }
+
   @keyframes word-fade-in {
     from {
       opacity: 0;

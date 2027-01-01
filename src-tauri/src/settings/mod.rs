@@ -9,7 +9,7 @@ use anyhow::Result;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 /// Process-wide cached settings snapshot. Populated on first `load()` and
@@ -180,6 +180,7 @@ where
             // back to DEFAULT_MODEL_ID, so auto-detect's Qwen3 pick silently
             // reverted to Parakeet on the next launch.
             || id.starts_with("qwen3-")
+            || id.starts_with("cohere-")
             || id == "custom" =>
         {
             value
@@ -304,6 +305,8 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub language: Option<String>,
     #[serde(default)]
+    pub spoken_languages: Option<Vec<String>>,
+    #[serde(default)]
     pub theme: Option<String>,
     #[serde(default)]
     pub output_format: Option<String>,
@@ -424,6 +427,11 @@ pub struct SettingsPatch {
     pub pending_cloud_transform_model: Option<serde_json::Value>,
     #[serde(default)]
     pub mcp_server_enabled: Option<bool>,
+    /// Internal marker, not a setting: accepted and ignored, so a whole
+    /// settings object can still be sent as a patch.
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub english_default_migrated: Option<serde_json::Value>,
     #[serde(default)]
     pub hotkey_aliases: Option<HashMap<String, String>>,
 }
@@ -438,10 +446,18 @@ impl SettingsPatch {
             };
         }
 
+        // `spoken_languages` is the setting; `language` is kept in step with it
+        // (see `AppSettings::set_spoken_languages`). A patch with only the old
+        // key, eg an imported settings file, still works.
+        match (self.spoken_languages, self.language) {
+            (Some(list), _) => s.set_spoken_languages(list),
+            (None, Some(language)) => s.set_spoken_languages(languages_of(&language)),
+            (None, None) => {}
+        }
+
         // Plain fields.
         set!(
             model,
-            language,
             theme,
             output_format,
             auto_copy,
@@ -540,8 +556,17 @@ pub struct AppSettings {
     pub model: String,
     /// Transcription language hint: "auto" (model-side detection, default) or an
     /// ISO 639-1 / BCP-47 code (eg "en", "zh-TW") forced into multilingual models.
+    ///
+    /// Derived from `spoken_languages`: that code when exactly one language is
+    /// chosen, otherwise "auto". Kept in the file so everything that reads the
+    /// old key keeps working.
     #[serde(default = "default_language")]
     pub language: String,
+    /// The languages the user dictates in (Settings > Language), lowercase
+    /// codes. Empty = any language. No model can be limited to a set of
+    /// languages, so two or more still mean model-side detection.
+    #[serde(default)]
+    pub spoken_languages: Vec<String>,
     pub theme: String,
     pub output_format: String,
     pub hotkey: String,
@@ -695,6 +720,10 @@ pub struct AppSettings {
     /// never opens a local port.
     #[serde(default)]
     pub mcp_server_enabled: bool,
+    /// Set once the old hardcoded `language: en` default has been turned into
+    /// `auto` (see `migrate`). False only in files from before this field.
+    #[serde(default)]
+    pub english_default_migrated: bool,
 }
 
 fn default_ui_locale() -> String {
@@ -703,6 +732,19 @@ fn default_ui_locale() -> String {
 
 fn default_language() -> String {
     "auto".to_string()
+}
+
+/// Most languages a user can choose. Far more than anyone dictates in.
+const MAX_SPOKEN_LANGUAGES: usize = 8;
+
+/// The spoken-languages list an old single `language` value stands for.
+fn languages_of(language: &str) -> Vec<String> {
+    let language = language.trim();
+    if language.is_empty() || language.eq_ignore_ascii_case("auto") {
+        Vec::new()
+    } else {
+        vec![language.to_string()]
+    }
 }
 
 fn default_chinese_script() -> String {
@@ -714,6 +756,7 @@ impl Default for AppSettings {
         Self {
             model: DEFAULT_MODEL_ID.to_string(),
             language: default_language(),
+            spoken_languages: Vec::new(),
             theme: "dark".to_string(),
             output_format: "text".to_string(),
             // macOS defaults to the dedicated Dictation (mic) key, remapped to
@@ -776,6 +819,7 @@ impl Default for AppSettings {
             recording_overlay_position: default_overlay_position(),
             voice_threshold: default_voice_threshold(), // 50% VAD sensitivity
             mcp_server_enabled: false,                  // Off by default
+            english_default_migrated: true,             // Nothing to migrate in a new file
         }
     }
 }
@@ -790,38 +834,112 @@ impl AppSettings {
         }
 
         let config_path = Self::config_path()?;
-        let settings = if config_path.exists() {
-            let contents = fs::read_to_string(&config_path)?;
-            let mut settings = from_yaml(&contents)?;
-            settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
-            // One-time migration: "en" was the hardcoded default before any UI
-            // existed to change it, so it was never a deliberate user choice.
-            // Force-English silently mangles non-English speech on multilingual
-            // models (Qwen3-ASR); "auto" restores model-side detection.
-            let mut migrated = false;
-            if settings.language == "en" {
-                settings.language = default_language();
-                migrated = true;
-            }
-            // "as_is" was removed as an option; fold it into the Traditional default.
-            if settings.chinese_script == "as_is" {
-                settings.chinese_script = default_chinese_script();
-                migrated = true;
-            }
-            if migrated {
-                settings.save()?;
-            }
-            settings
-        } else {
-            let default = Self::default();
-            default.save()?;
-            default
-        };
+        let settings = Self::load_from(&config_path)?;
 
         if let Ok(mut guard) = SETTINGS_CACHE.write() {
             *guard = Some(settings.clone());
         }
         Ok(settings)
+    }
+
+    /// Read and migrate the settings file, or create it with the defaults.
+    /// Does not touch `SETTINGS_CACHE`.
+    fn load_from(path: &Path) -> Result<Self> {
+        if !path.exists() {
+            let default = Self::first_run(&crate::model_detection::languages::system_locales());
+            default.write_to(path)?;
+            return Ok(default);
+        }
+        let mut settings = from_yaml(&fs::read_to_string(path)?)?;
+        settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
+        if settings.migrate()
+            && let Err(e) = settings.write_to(path)
+        {
+            // Eg a read-only file. The settings themselves are fine to use, and
+            // the migration runs again on the next start.
+            log::warn!("[settings] could not save migrated settings: {e}");
+        }
+        Ok(settings)
+    }
+
+    /// The settings of a new install: the defaults, with the languages of the
+    /// system and its keyboards as the Spoken Languages. Only here, never in
+    /// `migrate`: an existing install that left the language on automatic keeps it.
+    fn first_run(system_locales: &[String]) -> Self {
+        let mut settings = Self::default();
+        settings.set_spoken_languages(
+            crate::model_detection::languages::first_run_spoken_languages(system_locales),
+        );
+        settings
+    }
+
+    /// Set the spoken languages (trimmed, lowercased, without repeats, capped)
+    /// and bring `language` in step: the one language, or "auto".
+    pub fn set_spoken_languages(&mut self, languages: Vec<String>) {
+        let mut list: Vec<String> = Vec::new();
+        for language in languages {
+            let code = language.trim().to_lowercase();
+            if !code.is_empty() && code != "auto" && !list.contains(&code) {
+                list.push(code);
+            }
+        }
+        list.truncate(MAX_SPOKEN_LANGUAGES);
+        self.language = match list.as_slice() {
+            [only] => only.clone(),
+            _ => default_language(),
+        };
+        self.spoken_languages = list;
+    }
+
+    /// Make `spoken_languages` and `language` agree when both arrive from
+    /// outside (a settings file, a whole-object save): the list is the setting,
+    /// and an empty list is filled from `language`.
+    fn reconcile_languages(&mut self) {
+        let list = if self.spoken_languages.is_empty() {
+            languages_of(&self.language)
+        } else {
+            std::mem::take(&mut self.spoken_languages)
+        };
+        self.set_spoken_languages(list);
+    }
+
+    /// True when Japanese is a spoken language and Chinese is not, so Han
+    /// characters in a transcript are kanji and must not be script-converted.
+    pub fn speaks_japanese_not_chinese(&self) -> bool {
+        let bare = |code: &String| code.split(['-', '_']).next().unwrap_or("").to_string();
+        let codes: Vec<String> = self.spoken_languages.iter().map(bare).collect();
+        codes.iter().any(|code| code == "ja") && !codes.iter().any(|code| code == "zh")
+    }
+
+    /// Bring a file from an older version up to date. Returns whether anything
+    /// changed and must be saved.
+    fn migrate(&mut self) -> bool {
+        let mut migrated = false;
+        // Once per install: "en" was the hardcoded default before any UI
+        // existed to change it, so in an old file it was never a deliberate
+        // choice. Force-English silently mangles non-English speech on
+        // multilingual models (Qwen3-ASR); "auto" restores model-side detection.
+        // The marker is what keeps an English the user picks later.
+        if !self.english_default_migrated {
+            if self.language == "en" {
+                self.language = default_language();
+            }
+            self.english_default_migrated = true;
+            migrated = true;
+        }
+        // Files from before `spoken_languages`: a picked language becomes a
+        // one-entry list. Also repairs a hand-edited file where the two disagree.
+        let before = (self.spoken_languages.clone(), self.language.clone());
+        self.reconcile_languages();
+        if before != (self.spoken_languages.clone(), self.language.clone()) {
+            migrated = true;
+        }
+        // "as_is" was removed as an option; fold it into the Traditional default.
+        if self.chinese_script == "as_is" {
+            self.chinese_script = default_chinese_script();
+            migrated = true;
+        }
+        migrated
     }
 
     /// Serialize to disk WITHOUT touching `SETTINGS_CACHE`.
@@ -830,15 +948,17 @@ impl AppSettings {
     /// persists while already holding the write guard, so it must not call
     /// anything that re-acquires the lock.
     fn write_to_disk(&self) -> Result<()> {
-        let config_path = Self::config_path()?;
+        self.write_to(&Self::config_path()?)
+    }
 
+    fn write_to(&self, config_path: &Path) -> Result<()> {
         // Create parent directory if it doesn't exist
         if let Some(parent) = config_path.parent() {
             fs::create_dir_all(parent)?;
         }
 
         let yaml = to_yaml(self)?;
-        fs::write(&config_path, yaml)?;
+        fs::write(config_path, yaml)?;
         Ok(())
     }
 
@@ -907,6 +1027,15 @@ impl AppSettings {
         settings.write_to_disk()
     }
 
+    /// The folder that holds `settings.yaml`.
+    pub fn config_dir() -> Result<PathBuf> {
+        let path = Self::config_path()?;
+        let dir = path
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("Config file has no parent folder"))?;
+        Ok(dir.to_path_buf())
+    }
+
     fn config_path() -> Result<PathBuf> {
         // Test/sandbox override so automated tests never touch the real user file.
         if let Some(dir) = std::env::var_os(CONFIG_DIR_ENV)
@@ -940,6 +1069,10 @@ pub async fn save_settings(settings: AppSettings) -> crate::error::CmdResult<()>
     settings.ui_scale_manual = settings.ui_scale_manual.clamp(UI_SCALE_MIN, UI_SCALE_MAX);
     settings.idle_unload_minutes = clamp_idle_unload_minutes(settings.idle_unload_minutes);
     settings.history_limit = clamp_history_limit(settings.history_limit);
+    // The frontend's own defaults lack this field. Without this, an English
+    // saved after a reset would be migrated away on the next start.
+    settings.english_default_migrated = true;
+    settings.reconcile_languages();
     if settings.ui_scale_mode != "manual" {
         settings.ui_scale_mode = "auto".to_string();
     }
@@ -1044,6 +1177,190 @@ pub async fn save_language_setting(language: String) -> crate::error::CmdResult<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One app start: what `load` does without the process-wide cache.
+    fn start_app(file: &Path) -> AppSettings {
+        AppSettings::load_from(file).expect("load settings")
+    }
+
+    /// The user picks English in Settings.
+    fn pick_english(file: &Path) {
+        let mut settings = start_app(file);
+        settings.set_spoken_languages(vec!["en".to_string()]);
+        settings.write_to(file).expect("save settings");
+    }
+
+    fn patch(settings: &mut AppSettings, json: &str) {
+        let patch: SettingsPatch = serde_json::from_str(json).unwrap();
+        patch.apply_to(settings);
+    }
+
+    #[test]
+    fn an_old_file_with_one_language_becomes_a_one_entry_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: zh\nenglish_default_migrated: true\n").unwrap();
+        let loaded = start_app(&file);
+        assert_eq!(loaded.spoken_languages, ["zh"]);
+        assert_eq!(loaded.language, "zh");
+        // Saved, so the next start reads the same thing.
+        let saved = fs::read_to_string(&file).unwrap();
+        assert!(saved.contains("spoken_languages"), "{saved}");
+        assert_eq!(start_app(&file).spoken_languages, ["zh"]);
+    }
+
+    #[test]
+    fn an_old_file_on_auto_has_no_spoken_languages() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: auto\n").unwrap();
+        let loaded = start_app(&file);
+        assert!(loaded.spoken_languages.is_empty());
+        assert_eq!(loaded.language, "auto");
+    }
+
+    #[test]
+    fn the_list_wins_when_a_file_has_both_and_they_disagree() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: de\nspoken_languages: [en, zh]\n").unwrap();
+        let loaded = start_app(&file);
+        assert_eq!(loaded.spoken_languages, ["en", "zh"]);
+        assert_eq!(loaded.language, "auto");
+    }
+
+    #[test]
+    fn language_follows_the_number_of_spoken_languages() {
+        let mut settings = AppSettings::default();
+        patch(&mut settings, r#"{"spoken_languages":["en","zh"]}"#);
+        assert_eq!(settings.language, "auto", "two languages");
+        patch(&mut settings, r#"{"spoken_languages":["ja"]}"#);
+        assert_eq!(settings.language, "ja", "one language");
+        patch(&mut settings, r#"{"spoken_languages":[]}"#);
+        assert_eq!(settings.language, "auto", "none");
+        assert!(settings.spoken_languages.is_empty());
+    }
+
+    #[test]
+    fn a_patch_with_only_the_old_language_key_still_works() {
+        let mut settings = AppSettings::default();
+        patch(&mut settings, r#"{"language":"ko"}"#);
+        assert_eq!(settings.spoken_languages, ["ko"]);
+        assert_eq!(settings.language, "ko");
+        patch(&mut settings, r#"{"language":"auto"}"#);
+        assert!(settings.spoken_languages.is_empty());
+        assert_eq!(settings.language, "auto");
+        // With both keys, the list is the setting.
+        patch(
+            &mut settings,
+            r#"{"language":"ko","spoken_languages":["fr"]}"#,
+        );
+        assert_eq!(settings.spoken_languages, ["fr"]);
+    }
+
+    #[test]
+    fn spoken_languages_are_cleaned_up_and_capped() {
+        let mut settings = AppSettings::default();
+        let messy = [" EN ", "en", "auto", "", "zh-TW"]
+            .map(String::from)
+            .to_vec();
+        settings.set_spoken_languages(messy);
+        assert_eq!(settings.spoken_languages, ["en", "zh-tw"]);
+
+        let many = (0..20).map(|i| format!("l{i}")).collect();
+        settings.set_spoken_languages(many);
+        assert_eq!(settings.spoken_languages.len(), MAX_SPOKEN_LANGUAGES);
+    }
+
+    #[test]
+    fn japanese_without_chinese_is_told_apart() {
+        let speaks = |codes: &[&str]| {
+            let mut settings = AppSettings::default();
+            settings.set_spoken_languages(codes.iter().map(|c| c.to_string()).collect());
+            settings.speaks_japanese_not_chinese()
+        };
+        assert!(speaks(&["ja"]));
+        assert!(speaks(&["en", "ja-JP"]));
+        assert!(!speaks(&["ja", "zh"]));
+        assert!(!speaks(&["ja", "zh-TW"]));
+        assert!(!speaks(&["en"]));
+        assert!(!speaks(&[]));
+    }
+
+    #[test]
+    fn upgrade_turns_the_old_english_default_into_auto_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "model: qwen3-asr-0.6b\nlanguage: en\n").unwrap();
+        assert_eq!(start_app(&file).language, "auto");
+
+        pick_english(&file);
+        assert_eq!(start_app(&file).language, "en");
+        assert_eq!(start_app(&file).language, "en");
+    }
+
+    #[test]
+    fn english_picked_after_an_upgrade_from_another_language_survives() {
+        for old in ["auto", "de"] {
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join("settings.yaml");
+            fs::write(&file, format!("language: {old}\n")).unwrap();
+            assert_eq!(start_app(&file).language, old);
+            pick_english(&file);
+            assert_eq!(start_app(&file).language, "en", "after {old}");
+        }
+    }
+
+    #[test]
+    fn a_new_install_speaks_the_system_languages() {
+        let locales =
+            |list: &[&str]| -> Vec<String> { list.iter().map(|l| l.to_string()).collect() };
+
+        let japanese = AppSettings::first_run(&locales(&["ja-JP"]));
+        assert_eq!(japanese.spoken_languages, vec!["ja"]);
+        assert_eq!(japanese.language, "ja");
+
+        // An English system with a Chinese input method: both, nothing forced.
+        let bilingual = AppSettings::first_run(&locales(&["en-US", "en-US", "zh-TW"]));
+        assert_eq!(bilingual.spoken_languages, vec!["en", "zh"]);
+        assert_eq!(bilingual.language, "auto");
+
+        // No locale, or a language no model knows: left for the model to detect.
+        for list in [&[][..], &["C.UTF-8"], &["he-IL"]] {
+            let settings = AppSettings::first_run(&locales(list));
+            assert!(settings.spoken_languages.is_empty());
+            assert_eq!(settings.language, "auto");
+        }
+    }
+
+    #[test]
+    fn a_read_only_file_still_loads_when_the_migration_cannot_be_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.yaml");
+        fs::write(&file, "language: en\ntheme: light\n").unwrap();
+        let writable = fs::metadata(&file).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(&file, read_only).unwrap();
+
+        let loaded = AppSettings::load_from(&file);
+        // Before any assert, or Windows cannot delete the temp dir.
+        fs::set_permissions(&file, writable).unwrap();
+        let loaded = loaded.expect("load a read-only file");
+        assert_eq!(loaded.language, "auto");
+        assert_eq!(loaded.theme, "light");
+    }
+
+    #[test]
+    fn english_picked_on_a_fresh_install_survives() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sub/settings.yaml");
+        // What a first launch picks depends on the machine's locale (en on CI's
+        // Windows runner, auto on its Linux one), so only the choice is checked.
+        start_app(&file);
+        pick_english(&file);
+        assert_eq!(start_app(&file).language, "en");
+    }
 
     #[test]
     fn transform_model_rejects_non_transform_ids() {
@@ -1213,6 +1530,7 @@ mod tests {
             "parakeet-tdt-0.6b-v3",
             "parakeet-eou-120m",
             "qwen3-asr-0.6b",
+            "cohere-transcribe-2-nano",
             "custom",
         ] {
             let settings: AppSettings =

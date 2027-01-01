@@ -15,9 +15,14 @@ SPDX-License-Identifier: MPL-2.0
 
   import { SettingsSection, SettingToggle, SettingSlider } from '../primitives';
   import { getSettingsContext } from '../context';
+  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { modelCleansTranscripts } from '#lib/types/models.ts';
   import { t } from '#lib/locales/index.ts';
 
   const { settings, updateSetting } = getSettingsContext();
+
+  // Some models leave out filler words themselves; the toggle then drives the model.
+  const cleansTranscripts = $derived(modelCleansTranscripts($modelStore.selectedModel));
 
   let durationValue = $state(30);
 
@@ -106,7 +111,9 @@ SPDX-License-Identifier: MPL-2.0
   <!-- Remove Filler Words -->
   <SettingToggle
     label={t('recordingSettings.removeFillerWords')}
-    hint={t('recordingSettings.removeFillerWordsHint')}
+    hint={cleansTranscripts
+      ? t('recordingSettings.removeFillerWordsHintModel')
+      : t('recordingSettings.removeFillerWordsHint')}
     checked={$settings?.remove_filler_words !== false}
     onchange={v => updateSetting('remove_filler_words', v)}
   />

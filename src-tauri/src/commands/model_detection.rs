@@ -8,7 +8,7 @@
 
 use crate::commands::recording::get_system_info;
 use crate::error::ToCmdErr;
-use crate::model_detection::is_non_english_system_locale;
+use crate::model_detection::languages::current_dictation_languages;
 use crate::model_detection::{ModelSelection, VramTier, select_optimal_model};
 use crate::models::is_onnx_model;
 use crate::settings::{AppSettings, DEFAULT_MODEL_ID};
@@ -100,7 +100,7 @@ pub async fn maybe_auto_detect_model() -> Result<Option<AutoDetectionResult>, St
     );
 
     // Run selection algorithm
-    let selection = select_optimal_model(vram_mb, ort_available, is_non_english_system_locale());
+    let selection = select_optimal_model(vram_mb, ort_available, &current_dictation_languages());
 
     log::info!(
         "Model auto-detection: selected {} (tier: {:?}, reason: {})",
@@ -156,7 +156,7 @@ pub async fn force_auto_detect_model() -> Result<AutoDetectionResult, String> {
     );
 
     // Run selection algorithm
-    let selection = select_optimal_model(vram_mb, ort_available, is_non_english_system_locale());
+    let selection = select_optimal_model(vram_mb, ort_available, &current_dictation_languages());
 
     log::info!(
         "Model auto-detection: selected {} (tier: {:?}, reason: {})",
@@ -178,14 +178,21 @@ pub async fn force_auto_detect_model() -> Result<AutoDetectionResult, String> {
 
 /// Get current GPU info and recommended model without changing settings.
 ///
-/// Useful for displaying recommendations in the UI.
+/// `languages` is what the model picker's language filter holds; without it
+/// (or with none checked) the user's Spoken Languages, then the system
+/// language, decide - the same as first-run detection.
 #[tauri::command]
-pub async fn get_model_recommendation() -> Result<AutoDetectionResult, String> {
+pub async fn get_model_recommendation(
+    languages: Option<Vec<String>>,
+) -> Result<AutoDetectionResult, String> {
     let system_info = get_system_info().await.to_cmd()?;
+    let languages = languages
+        .filter(|list| !list.is_empty())
+        .unwrap_or_else(current_dictation_languages);
     let selection = select_optimal_model(
         system_info.gpu_vram_mb,
         crate::is_onnx_runtime_available(),
-        is_non_english_system_locale(),
+        &languages,
     );
 
     Ok(AutoDetectionResult {

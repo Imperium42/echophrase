@@ -9,7 +9,7 @@
 //! MKV. MOV, M4V and ALAC share the same readers but have no fixture yet. Does
 //! NOT cover Opus/WebM-Opus, WMA,
 //! AMR/3GP, AC-3/DTS or DRM-protected files; those surface as
-//! [`AudioError::UnsupportedFormat`] with a "convert to MP3 or WAV" hint.
+//! [`AudioError::UnsupportedFormat`] with a "convert to MP3, M4A, FLAC or WAV" hint.
 //!
 //! The container is detected by CONTENT (the extension is only a hint), and
 //! output is always the canonical 16 kHz mono `f32` pipeline format. Use
@@ -30,7 +30,7 @@ use symphonia::core::meta::MetadataOptions;
 use crate::resample::StreamingResampler;
 use crate::{AudioBuffer, AudioError, Result, TARGET_SAMPLE_RATE, sample};
 
-const CONVERT_HINT: &str = "Convert it to MP3 or WAV and try again.";
+const CONVERT_HINT: &str = "Convert it to MP3, M4A, FLAC or WAV and try again.";
 
 /// Incremental decoder yielding 16 kHz mono `f32` blocks.
 pub struct DecodeStream {
@@ -304,7 +304,7 @@ mod tests {
         let path = dir.path().join("notes.mp3");
         std::fs::write(&path, "this is definitely not audio ".repeat(200)).unwrap();
         match open(&path) {
-            Err(AudioError::UnsupportedFormat(m)) => assert!(m.contains("MP3 or WAV")),
+            Err(AudioError::UnsupportedFormat(m)) => assert!(m.contains("MP3, M4A, FLAC or WAV")),
             other => panic!("expected UnsupportedFormat, got {:?}", other.err()),
         }
     }

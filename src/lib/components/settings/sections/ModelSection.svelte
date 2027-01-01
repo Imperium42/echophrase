@@ -22,7 +22,6 @@ SPDX-License-Identifier: MPL-2.0
   import { loadGpuInfo, type GpuInfo } from '#lib/utils/GpuUtil.ts';
   import { formatSize, getModelById } from '#lib/types/models.ts';
   import type { ChineseScript } from '#lib/types/settings.ts';
-  import { availableLanguages } from '#lib/types/settings.ts';
   import { t } from '#lib/locales/index.ts';
   import { customModelChanged, getCustomModelInfo } from '#lib/services/customModelService.ts';
 
@@ -60,9 +59,9 @@ SPDX-License-Identifier: MPL-2.0
     );
   });
 
-  // Chinese script conversion - only shown for models with Eastern language support
-  const supportsEasternLanguages = $derived(
-    getModelById(selectedModelValue)?.supportsEasternLanguages ?? false
+  // Chinese script conversion - only shown for models that transcribe Chinese
+  const transcribesChinese = $derived(
+    getModelById(selectedModelValue)?.languageCodes?.includes('zh') ?? false
   );
   const chineseScript = $derived(($settings?.chinese_script ?? 'traditional') as ChineseScript);
   const scriptOptions: { value: ChineseScript; label: string }[] = [
@@ -73,18 +72,6 @@ SPDX-License-Identifier: MPL-2.0
   function selectChineseScript(value: ChineseScript) {
     if (value !== chineseScript) {
       updateSetting('chinese_script', value);
-    }
-  }
-
-  // Transcription language hint - only shown for models that consume it (Qwen3-ASR)
-  const supportsLanguageHint = $derived(
-    getModelById(selectedModelValue)?.supportsLanguageHint ?? false
-  );
-  const transcriptionLanguage = $derived($settings?.language ?? 'auto');
-
-  function selectLanguage(value: string) {
-    if (value !== transcriptionLanguage) {
-      updateSetting('language', value);
     }
   }
 
@@ -199,31 +186,7 @@ SPDX-License-Identifier: MPL-2.0
         >
       {/if}
     </div>
-    {#if supportsLanguageHint && $modelStore.modelExists}
-      <div class="script-row">
-        <span class="script-label" title={t('modelSettings.languageTooltip')}>
-          {t('modelSettings.languageLabel')}
-        </span>
-        <div class="select-wrapper">
-          <select
-            class="select-field"
-            value={transcriptionLanguage}
-            onchange={e => selectLanguage(e.currentTarget.value)}
-          >
-            {#each availableLanguages as lang (lang.value)}
-              <option value={lang.value}>
-                {lang.value === 'auto' ? t('modelSettings.languageAuto') : lang.label}
-              </option>
-            {/each}
-          </select>
-          <svg class="select-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"
-            ></path>
-          </svg>
-        </div>
-      </div>
-    {/if}
-    {#if supportsEasternLanguages && $modelStore.modelExists}
+    {#if transcribesChinese && $modelStore.modelExists}
       <div class="script-row">
         <span class="script-label" title={t('modelSettings.chineseScriptTooltip')}>
           {t('modelSettings.chineseScriptLabel')}
@@ -439,43 +402,5 @@ SPDX-License-Identifier: MPL-2.0
   .script-segment.active {
     background: rgba(255, 255, 255, 0.1);
     color: #e4e4e7;
-  }
-
-  .select-wrapper {
-    position: relative;
-    min-width: 140px;
-  }
-
-  .select-field {
-    width: 100%;
-    padding: 0.375rem 1.75rem 0.375rem 0.625rem;
-    background: rgba(255, 255, 255, 0.04);
-    border: none;
-    border-radius: 0.25rem;
-    font-size: 0.75rem;
-    color: #d4d4d8;
-    cursor: pointer;
-    appearance: none;
-    transition: background 0.15s ease;
-  }
-
-  .select-field:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .select-field:focus {
-    outline: none;
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .select-arrow {
-    position: absolute;
-    right: 0.5rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1rem;
-    height: 1rem;
-    color: #71717a;
-    pointer-events: none;
   }
 </style>

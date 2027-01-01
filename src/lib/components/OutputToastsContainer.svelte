@@ -23,10 +23,22 @@ SPDX-License-Identifier: MPL-2.0
     scheduleToastDismiss,
     type OutputToast,
   } from '#lib/stores/outputToasts.ts';
-  import { lastRun, lastRuns, historyPeekRequested } from '#lib/stores/lastRun.ts';
+  import {
+    lastRun,
+    lastRuns,
+    historyPeekRequested,
+    type LastRunAction,
+  } from '#lib/stores/lastRun.ts';
   import { splitExtension } from '#lib/stores/transcribedFile.ts';
   import { demoChipsPinned } from '#lib/stores/demo.ts';
   import { rightProjection } from '#lib/stores/rightProjection.ts';
+  import { pageStore } from '#lib/stores/pageStore.ts';
+  import { tooltip } from '#lib/actions/tooltip.ts';
+  import {
+    TEXT_RULE_SETTING_KEYS,
+    type TextRuleId,
+  } from '#lib/composables/useTranscriptFormatter.ts';
+  import { diffChangedWords, type WordDiff } from '#lib/utils/wordDiff.ts';
   import { useCopyFeedback } from '#lib/composables/useCopyFeedback.ts';
   import { t } from '#lib/locales/index.ts';
   import { Icon, type IconName } from '#lib/icons/index.ts';
@@ -103,6 +115,13 @@ SPDX-License-Identifier: MPL-2.0
     file?: { stem: string; ext: string };
   }
 
+  /** What each output action is called on the history chip, in display order. */
+  const ACTION_CHIPS: { id: LastRunAction; labelKey: string; icon: IconName }[] = [
+    { id: 'copy_to_clipboard', labelKey: 'toast.copied', icon: 'clipboard' },
+    { id: 'paste_at_cursor', labelKey: 'toast.pasted', icon: 'paste' },
+    { id: 'save_as_file', labelKey: 'toast.saved', icon: 'save' },
+  ];
+
   let chips = $derived.by((): Chip[] => {
     if (!run) return [];
     const out: Chip[] = [];
@@ -133,31 +152,17 @@ SPDX-License-Identifier: MPL-2.0
         clickable: true,
       });
     }
-    for (const a of run.actions) {
-      if (a === 'copy_to_clipboard')
-        out.push({
-          key: 'copied',
-          label: t('toast.copied'),
-          icon: 'clipboard',
-          text: run.output,
-          clickable: !!run.output,
-        });
-      if (a === 'paste_at_cursor')
-        out.push({
-          key: 'pasted',
-          label: t('toast.pasted'),
-          icon: 'paste',
-          text: run.output,
-          clickable: !!run.output,
-        });
-      if (a === 'save_as_file')
-        out.push({
-          key: 'saved',
-          label: t('toast.saved'),
-          icon: 'save',
-          text: run.output,
-          clickable: !!run.output,
-        });
+    // Every action delivered the same text, so they share one chip
+    // ("Copied + Pasted") instead of stacking copies of it.
+    const delivered = ACTION_CHIPS.filter(action => run.actions.includes(action.id));
+    if (delivered.length > 0) {
+      out.push({
+        key: 'delivered',
+        label: delivered.map(action => t(action.labelKey)).join(' + '),
+        icon: delivered[delivered.length - 1].icon,
+        text: run.output,
+        clickable: !!run.output,
+      });
     }
     // Nothing delivered (eg the clipboard write failed): keep the transcript reachable.
     if (!out.some(chip => chip.key !== 'file' && chip.clickable)) {
@@ -171,6 +176,23 @@ SPDX-License-Identifier: MPL-2.0
     }
     return out;
   });
+
+  /** One tag per text rule that changed the shown run, with what it changed. */
+  interface RuleTag {
+    id: TextRuleId;
+    settingName: string;
+    before: string;
+    diff: WordDiff;
+  }
+
+  let ruleTags = $derived(
+    (run?.rules ?? []).map((rule): RuleTag => ({
+      id: rule.id,
+      settingName: t(TEXT_RULE_SETTING_KEYS[rule.id]),
+      before: rule.before,
+      diff: diffChangedWords(rule.before, rule.after),
+    }))
+  );
 
   /** Speed stats for the shown run, on the pager row (not a chip - the stack got crowded). */
   let speedLabel = $derived.by((): string | null => {
@@ -299,6 +321,18 @@ SPDX-License-Identifier: MPL-2.0
       projectClearTimer = null;
     }
     rightProjection.set({ label: chip.label, text: chip.text });
+  }
+  /** Show the text as it was before this rule, with the words it changed marked. */
+  function projectRule(tag: RuleTag): void {
+    if (projectClearTimer) {
+      clearTimeout(projectClearTimer);
+      projectClearTimer = null;
+    }
+    rightProjection.set({
+      label: t('lastRun.beforeRule', { setting: tag.settingName }),
+      text: tag.before,
+      segments: tag.diff.segments,
+    });
   }
   function projectOff(): void {
     if (projectClearTimer) clearTimeout(projectClearTimer);
@@ -493,6 +527,32 @@ SPDX-License-Identifier: MPL-2.0
                 </div>
               </div>
             {/if}
+          </div>
+        {/if}
+        {#if ruleTags.length > 0}
+          <!-- Text rules (not AI) that changed this transcript. Each opens its setting. -->
+          <div class="flex items-center gap-1.5">
+            {#each ruleTags as tag (tag.id)}
+              <button
+                type="button"
+                class="rule-tag"
+                use:tooltip={{
+                  text: t('lastRun.ruleTooltip', { setting: tag.settingName }),
+                  prefer: 'above',
+                }}
+                onmouseenter={() => projectRule(tag)}
+                onmouseleave={projectOff}
+                onfocus={() => projectRule(tag)}
+                onblur={projectOff}
+                onclick={() => pageStore.openSettingsWithSearch(tag.settingName)}
+                aria-label={t('lastRun.ruleTooltip', { setting: tag.settingName })}
+              >
+                {t(`lastRun.rules.${tag.id}`)}
+                {#if tag.diff.count > 1}
+                  <span class="rule-count">{tag.diff.count}</span>
+                {/if}
+              </button>
+            {/each}
           </div>
         {/if}
         {#each chips as chip (chip.key)}
@@ -703,6 +763,34 @@ SPDX-License-Identifier: MPL-2.0
   .pager-btn:disabled {
     opacity: 0.3;
     cursor: default;
+  }
+
+  /* A text rule that changed the shown run: a small tag that opens its setting. */
+  .rule-tag {
+    padding: 0.125rem 0.375rem;
+    border: 1px solid rgb(180 83 9 / 0.25); /* amber-700/25, like the chips */
+    border-radius: 0.375rem;
+    background-color: rgb(69 26 3 / 0.3); /* amber-950/30 */
+    font-size: 0.6875rem;
+    color: rgb(251 191 36 / 0.7);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 75ms;
+  }
+
+  /* How many places the rule changed, when more than one. */
+  .rule-count {
+    margin-left: 0.25rem;
+    padding: 0 0.25rem;
+    border-radius: 0.625rem;
+    background-color: rgb(245 158 11 / 0.25);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rule-tag:hover,
+  .rule-tag:focus-visible {
+    background-color: rgb(120 53 15 / 0.3); /* amber-900/30, matches chip hover */
+    color: rgb(253 230 138 / 0.9);
   }
 
   /* Speed of the shown run, left of the pager (dim, like the captions). */

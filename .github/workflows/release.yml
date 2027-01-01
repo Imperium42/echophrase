@@ -720,7 +720,8 @@ jobs:
         run: |
           bunx --bun vite build --mode ${{ needs.draft.outputs.channel == 'beta' && 'staging' || 'production' }}
           test -f static/_app/version.json || { echo "::error::vite build wrote no output (static/_app missing)"; exit 1; }
-          bunx tauri build --ci --target aarch64-apple-darwin ${{ needs.draft.outputs.channel == 'beta' && '--features devtools' || '' }}
+          # Developer ID builds only: see hardenedRuntime in tauri.conf.json5.
+          bunx tauri build --ci --target aarch64-apple-darwin ${{ steps.apple-signing-check.outputs.configured == 'true' && '--config ''{"bundle":{"macOS":{"hardenedRuntime":true}}}''' || '' }} ${{ needs.draft.outputs.channel == 'beta' && '--features devtools' || '' }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

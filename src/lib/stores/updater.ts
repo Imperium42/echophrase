@@ -11,6 +11,7 @@
 
 import { writable, derived, get } from 'svelte/store';
 import { translate } from '#lib/locales/index.ts';
+import { mustInvoke } from '#lib/ipc/invoke.ts';
 
 /** Update check state */
 export type UpdateStatus = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error';
@@ -273,8 +274,13 @@ export async function downloadAndInstall(): Promise<void> {
 
     console.log('[Updater] Downloading and installing...');
 
-    // TODO: Could add progress tracking via update.downloadAndInstall callbacks
-    await update.downloadAndInstall();
+    // TODO: Could add progress tracking via update.download callbacks
+    await update.download();
+    // Two steps, because on Windows install() ends the process and never returns.
+    await mustInvoke('prepare_for_update_install').catch(err =>
+      console.warn('[Updater] prepare_for_update_install failed:', err)
+    );
+    await update.install();
 
     state.update(s => ({ ...s, status: 'ready', progress: 100 }));
 

@@ -16,6 +16,7 @@ SPDX-License-Identifier: MPL-2.0
     requestPastePermission,
     showAccessibilityModal,
   } from '#lib/composables/useAccessibilityPermission.ts';
+  import { useTauriSettings } from '#lib/composables/useTauriSettings.ts';
   import { onDestroy } from 'svelte';
 
   /**
@@ -27,6 +28,14 @@ SPDX-License-Identifier: MPL-2.0
    * nothing - this modal supplies the missing WHY, and offers the clipboard as
    * a no-permission alternative so the request never feels mandatory.
    */
+
+  const { updateSetting } = useTauriSettings();
+
+  /** The no-permission way out: recording is blocked while paste is on and untrusted. */
+  function handleUseClipboard() {
+    updateSetting('output_to', ['copy_to_clipboard']);
+    handleClose();
+  }
 
   /** Polls trust while the user is away in System Settings, so the modal self-closes. */
   let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -107,6 +116,9 @@ SPDX-License-Identifier: MPL-2.0
         <Icon name="external-link" size={16} class="shrink-0" />
         <span>{t('accessibilityPermission.openSettings')}</span>
       </button>
+      <button class="secondary-button" onclick={handleUseClipboard} type="button">
+        {t('onboarding.axUseClipboard')}
+      </button>
       <button class="secondary-button" onclick={handleClose} type="button">
         {t('accessibilityPermission.notNow')}
       </button>
@@ -115,8 +127,6 @@ SPDX-License-Identifier: MPL-2.0
     {#if needsRestart}
       <p class="privacy-note">{t('accessibilityPermission.needsRestart')}</p>
     {/if}
-
-    <p class="privacy-note">{t('accessibilityPermission.clipboardFallback')}</p>
   </div>
 </ModalWindow>
 

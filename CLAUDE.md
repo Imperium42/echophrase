@@ -101,8 +101,9 @@ commands/               # Tauri command handlers
 transcription/          # ML backends (trait-based, swappable)
 ├── backend.rs          # TranscriptionBackend trait - interface for all backends
 ├── candle_whisper.rs   # Candle backend (Whisper safetensors; Metal on macOS, CPU elsewhere)
-├── onnx_backend.rs     # ONNX backend (generic ONNX models)
-└── parakeet.rs         # parakeet-rs backend (NVIDIA TDT with RNN-T decoding)
+├── onnx_backend.rs     # Parakeet (parakeet-rs, NVIDIA TDT) and custom ONNX models
+├── qwen3_asr/          # Qwen3-ASR (own ORT sessions, KV-cache decode)
+└── cohere_transcribe/  # Cohere Transcribe 2 (own ORT sessions, clean mode)
 
 cancel_hotkey.rs        # Global Esc cancel, registered only while Recording
                         #   (driven by tray_status::set; no-op on Linux; pattern from Handy)
@@ -120,7 +121,10 @@ vad.rs                  # Voice Activity Detection
 
 model_detection/        # Auto model selection
 ├── vram_analyzer.rs    # GPU VRAM detection
-└── model_selector.rs   # Model recommendation logic
+├── languages.rs        # Which languages each model transcribes (same lists as
+│                       #   `languageCodes` in src/lib/types/models.ts; a test compares them)
+└── model_selector.rs   # One rule for first run and the picker's Recommended badge:
+                        #   the first model that knows the languages and fits the hardware
 ```
 
 ### Speech-to-Text Pipeline
@@ -128,7 +132,7 @@ model_detection/        # Auto model selection
 1. **Recording**: Rust `AudioRecorder` (echo-audio/cpal) captures 16 kHz mono f32 chunks in memory on every platform
 2. **VAD** (optional): Silero VAD V5 detects speech segments (self-implemented with ort)
 3. **Backend selection**: TranscriptionBackend trait dispatches to appropriate backend
-4. **Preprocessing**: Audio → 16kHz mono → mel spectrogram (128 bins for Parakeet and Qwen3-ASR; disabled Candle Whisper takes 80 or 128)
+4. **Preprocessing**: Audio → 16kHz mono → mel spectrogram (128 bins for Parakeet, Qwen3-ASR and Cohere Transcribe, each with its own recipe; disabled Candle Whisper takes 80 or 128)
 5. **Inference**: GPU-accelerated (DirectML on Windows, CoreML/Metal on macOS), CPU on Linux/WSL
 6. **Output**: Transcription → clipboard or paste-at-cursor
 
@@ -138,6 +142,7 @@ model_detection/        # Auto model selection
 |---------|--------|--------|--------------|------|
 | parakeet-rs | NVIDIA Parakeet-TDT 0.6B v3 (default), Parakeet Lite 120M | ONNX (TDT decode) | DirectML/CoreML/CPU | 2GB |
 | Qwen3-ASR | Qwen3-ASR 0.6B | ONNX | DirectML/CoreML/CPU | Varies |
+| Cohere Transcribe | Cohere Transcribe 2 Nano (450M, 14 languages) | ONNX (fp16 encoder on DirectML, int8 on CPU) | DirectML (encoder only)/CPU; no CoreML | ~1.3GB, optional |
 | Candle | Whisper (disabled: `ONNX_ONLY_MODE = true` in `src/lib/types/models.ts`; registry entry kept as a template) | safetensors | Metal/CPU | 2-6GB |
 | ONNX (generic) | Any ONNX model | ONNX | DirectML/CoreML/CPU | Varies |
 
@@ -147,9 +152,13 @@ Models auto-download to `~/.cache/huggingface/hub/` on first use with progress s
 
 **DirectML fixed-shape gotcha (Parakeet TDT)**: a DirectML session runs only the FIRST input shape it sees on its fast path; any other audio length costs ~200 ms more per call. So on DirectML `load_parakeet_tdt` calls `set_pad_frames` (zero-pads the encoder FEATURES to 40 s = `chunking::MAX_CHUNK_SECS`) BEFORE the warm-up, and `keep_padding_if_faster` turns it back off when it measures slower (CPU fallback, slow GPU). Never pad the audio instead (empty transcripts on real voice), never reorder the warm-up, and CPU/CoreML never pad. `set_pad_frames` is our patch: parakeet-rs is pinned to our fork (`Imperium42/parakeet-rs`, branch `echophrase-patches`, 0.4.4 + two commits) by git `rev` in `src-tauri/Cargo.toml` until upstream takes it. Details: KNOWN_ISSUES.md ("DirectML: only the first input shape is fast"), numbers: BENCHMARKS.md.
 
+**Cohere Transcribe (`transcription/cohere_transcribe/`)**: the decoder always runs on the CPU (4 threads) and takes most of the time; only the encoder can use DirectML. The published fp16 encoder fails there, so `onnx_patch.rs` flips 139 `allowzero` bytes in memory, with the file's SHA256 and the patch count checked at load (KNOWN_ISSUES.md, "DirectML: Reshape with allowzero=1 fails"). It has the same fixed-shape rule as Parakeet: features padded to 3,504 frames (35 s, its chunk limit), first inference at that shape, padding kept only if it measures faster. If padding loses or the padded run takes over 150 ms (slow, busy or missing GPU), the int8 CPU encoder is timed too and the faster one wins. The model invents text for digital silence, so silent chunks are dropped (`chunking::drop_silent_chunks`, Qwen3-ASR too) and zero stretches inside a chunk get faint noise (`dither.rs`). The fp16 file is Windows-only and optional: never add it to the checker, and keep it FIRST in the registry's file list, so a download cancelled during it does not read as installed. macOS runs this model on the CPU (CoreML not measured). "Remove Filler Words" selects the model's clean mode through the prompt, so the frontend regex is skipped for models with `supportsCleanMode` (`applyFillerWordSetting`). `scripts/bench/cohere_transcribe.py` is the reference implementation; the real-model tests are described in `tests/audio/CLAUDE.md`.
+
 **Model Updates + int8 decoder (Parakeet TDT)**: a Model Update is a file added to a model users already have (`src-tauri/src/models/updates.rs`). The file goes in the registry's `model_files` (new downloads get it) but NEVER in the model's checker, or every existing install reads as "not downloaded"; the loader must work without it. After the startup preload the frontend asks `get_model_update`, shows the "Model Update" prompt (`stores/modelUpdate.ts`, the shared `UpdateModal` with its own texts and notes from `modelUpdate.notes.<id>`), and on accept calls `apply_model_update` (downloads only the missing file, SHA256-pinned) then `modelStore.reloadModel()`. Never restart the app for one, and do not use the normal preload to pick the file up: it finds the model already loaded and does nothing. The first update is `decoder_joint-model.int8.onnx`: when present, `load_parakeet_tdt` runs the decoder from it on the CPU (2 threads) on DirectML and CPU providers, because the decoder runs once per token and the fp32 one costs a GPU round trip per call. CoreML is left alone (not measured), so the update is not offered on CoreML: `models::updates::int8_decoder_runs_on` is the one rule both the loader and `pending_update` use (an update's `used_on` decides where it is offered), and it reads the same saved provider preference the loader does. New Parakeet downloads on macOS still fetch the 18 MB file (it is in `model_files`); it sits unused there. Numbers: BENCHMARKS.md.
 
-**Memory guards (Parakeet TDT)**: encoder working memory grows much faster than clip length and ORT keeps the peak, so a single 300s call pushed a real Windows install to ~4.5 GB (2026-11-14). Two guards: `transcription/chunking.rs` splits audio over 40s into ~30s chunks cut at the quietest frame near each boundary (clips up to 40s are still one call, text untouched), and `transcription/idle.rs` can unload the model after N idle minutes (OPT-IN: Settings > Optimization, `idle_unload_enabled` default false, `idle_unload_minutes` default 10, clamped 1-120, local-only; never during Recording/Transcribing; the next recording start reloads it in the background, ~7s warm). Measured numbers and the repro method: `BENCHMARKS.md`. Qwen3-ASR chunks too (`qwen3_asr/mod.rs`, via `chunking::plan_chunks_with`) and Candle Whisper runs its own 30 s seek loop. File input is capped at 2 hours of decoded audio (`transcription::MAX_FILE_SAMPLES`) until decode streams into the chunked backends.
+**Crash guard (`transcription/crash_guard.rs`)**: a bad model can kill the process inside native ORT or driver code, where no error handling sees it. `model-loading.json` (next to `settings.yaml`) names a model while it loads, and a leftover one at startup blocks that model until the user picks Try Again (`stores/modelLoadBlock.ts` shows the prompt; Record and file drops show it again). Any new way to load a model must hold a `crash_guard::begin` marker, and any new exit path must go through `shutdown::force_exit`, or quitting mid-load reads as a crash. Killing a dev build while its model loads triggers the prompt too.
+
+**Memory guards (Parakeet TDT)**: encoder working memory grows much faster than clip length and ORT keeps the peak, so a single 300s call pushed a real Windows install to ~4.5 GB (2026-11-14). Two guards: `transcription/chunking.rs` splits audio over 40s into ~30s chunks cut at the quietest frame near each boundary (clips up to 40s are still one call, text untouched), and `transcription/idle.rs` can unload the model after N idle minutes (OPT-IN: Settings > Optimization, `idle_unload_enabled` default false, `idle_unload_minutes` default 10, clamped 1-120, local-only; never during Recording/Transcribing; the next recording start reloads it in the background, ~7s warm). Measured numbers and the repro method: `BENCHMARKS.md`. Qwen3-ASR and Cohere Transcribe chunk too (`qwen3_asr/mod.rs`, `cohere_transcribe/mod.rs`, via `chunking::plan_chunks_with`) and Candle Whisper runs its own 30 s seek loop. File input is capped at 2 hours of decoded audio (`transcription::MAX_FILE_SAMPLES`) until decode streams into the chunked backends.
 
 **Model Preload Baselines** (`from_pretrained` wall time, for spotting regressions):
 
@@ -196,6 +205,16 @@ This allows:
 - Loaded by `scripts/env/load.mjs` before Tauri starts (validated by `scripts/env/schema.ts`)
 
 **`src/lib/config/environment.ts`** - Frontend URL config (website/docs links only; there is no API server).
+
+### Spoken Languages
+
+`spoken_languages` (Settings > Language) is the one language setting. `language` stays in
+`settings.yaml` but is derived from it (`AppSettings::set_spoken_languages`: the one language,
+else `auto`); never write `language` directly. No model can be limited to a set of languages,
+so two or more still mean model-side detection: do not word the UI as if they narrowed it.
+The UI language plays no part in transcription. A new install (no `settings.yaml` yet) starts
+with the system's and its keyboards' languages (`languages::system_locales`, no permission
+needed); never do that in `migrate`, an existing install on automatic stays there. Design notes: `docs/PLAN-spoken-languages.md`.
 
 ### No tiers, no account
 
@@ -321,7 +340,7 @@ the one switch point between disk and memory. Rules:
 - Live capture is IN-MEMORY on all platforms (cpal chunks -> `Vec<f32>` 16 kHz
   mono). There are no temp WAVs in the recording path; file input goes through
   `AudioSource::File` (still first-class for file-drop / `transcribe_audio`).
-- The Qwen3/ONNX/Candle dispatch lives ONLY in
+- The Qwen3/Cohere/ONNX/Candle dispatch lives ONLY in
   `src-tauri/src/transcription/mod.rs::transcribe_source`.
 - Open mic (VAD) runs on all platforms; the state machine consumes 256-sample
   chunks from `echo_audio::capture` (Silero v5 requirement).
@@ -371,13 +390,14 @@ buttons). Add an entry whenever you work around a bug you do not own.
 ## Coding Guidelines
 
 - **A consistent UX is the #1 rule.** Before adding any UI element or behavior, find how the app already does it and reuse that exact pattern (copy the markup/classes or the shared component), never invent a new one. Examples: setting explanations always use the shared `<HintTooltip hint=... />` "?" icon (`settings/primitives/HintTooltip.svelte`), never a hand-rolled copy or a native `title=` tooltip (it doesn't show in the webview). Keep it DRY: shared colors live as tokens in `src/app.css` `:root` (eg `--color-hint`), not hex values repeated per component; toggles use `SettingToggle` / `.toggle-switch`; a locked or forced-on toggle must actually refuse clicks, not just look grey.
+- **A tooltip must never be cut off by the window edge or by a scrolling container.** Never position a tooltip bubble with CSS next to its trigger (`position: absolute` + `left`/`right`/`bottom`): near an edge it hangs out of the window, and the app window is narrow (about 670 px). Use `<HintTooltip>` for the "?" icon, `<WarningTooltip>` for the amber one, and the `use:tooltip={{ text }}` action (`src/lib/actions/tooltip.ts`) on any other element. All three put the bubble on `<body>` and place it with `placeTooltip` (`src/lib/utils/tooltipPlacement.ts`), which clamps it inside the window and flips it above or below. The bubble's look is `.app-tooltip` in `src/app.css`. After adding one, hover it with the trigger at the left and right edge of a narrow window.
 - **Never use em dashes (`—`) anywhere.** Always replace with a hyphen `-` or reword. Applies to locale strings, code comments, doc strings, commit messages, PR descriptions, everything. Em dashes cause shell encoding issues and the project explicitly bans them. If you catch yourself typing one, stop and use `-`.
 - **Same ban covers the en dash (`–`)** - the medium-length one used traditionally for numeric
   ranges (`2020–2024`, `$89–$99`). It has the same encoding problem and is easier to emit by
   accident, since it looks almost like a hyphen. Write ranges with a plain hyphen: `2020-2024`.
   The regular hyphen `-` is always correct and is the preferred dash in all our copy.
   Grep for both at once: `grep -rn $'—\|–' <paths>`.
-- **Every new setting must be findable in Settings search.** The search box (`SettingsModal.svelte`) matches only the localized section title and the section's keywords, never the row labels. Keywords live in the locale files as one comma-separated string per section under `settingsSearch.<sectionKey>`, and a query matches keywords from all three locales whatever the UI language (`src/lib/utils/settingsSearch.ts`). When you add a setting, add the words a user would type for it (its name, plus what it does, eg `history`, `transcript`) to its section's `settingsSearch` entry in all three of `en.json`, `zh-TW.json` and `zh-CN.json` (native terms, not a copy of the English) in the same change, then search for them in the running app to confirm the section shows up.
+- **Every new setting must be findable in Settings search.** The search box (`SettingsModal.svelte`) matches the localized section title, the names of the section's settings (read from its locale block, see `SECTION_TEXTS` in `src/lib/utils/settingsSearch.ts`) and the section's extra keywords. Keywords live in the locale files as one comma-separated string per section under `settingsSearch.<sectionKey>`, and a query matches keywords from all three locales whatever the UI language (`src/lib/utils/settingsSearch.ts`). When you add a setting, add the other words a user would type for it (what it does, eg `history`, `transcript`; its name is found by itself) to its section's `settingsSearch` entry in all three of `en.json`, `zh-TW.json` and `zh-CN.json` (native terms, not a copy of the English) in the same change, then search for them in the running app to confirm the section shows up.
 - Use forward slashes in paths for cross-platform compatibility
 - Conventional commits for both commits and PR titles: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`
 - **Before pushing, ask: would a user notice this?** If yes, add a very brief entry to `CHANGELOG.md` under `## [Unreleased]` (`### Added` / `### Fixed` / `### Improved`) **in the same push** - not as a follow-up commit afterwards. `/deploy` turns `[Unreleased]` into the release notes, so anything missing at push time is missing from the release.

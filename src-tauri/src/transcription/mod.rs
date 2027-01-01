@@ -6,6 +6,8 @@ pub mod backend;
 // pub mod ct2_whisper;  // Disabled - migrating to Candle backend
 pub mod candle_whisper;
 pub mod chunking;
+pub mod cohere_transcribe;
+pub mod crash_guard;
 pub mod execution_provider;
 pub mod idle;
 pub mod onnx_backend;
@@ -59,8 +61,8 @@ pub(crate) async fn resolve_file_source(
 /// High-level transcription router: resolve `source` (file OR in-memory
 /// buffer) and dispatch to the backend selected in settings.
 ///
-/// This is the single entry point commands use - the Qwen3/ONNX/Candle
-/// three-way dispatch lives here and nowhere else. Pass `app` to enable
+/// This is the single entry point commands use - the Qwen3/Cohere/ONNX/Candle
+/// dispatch lives here and nowhere else. Pass `app` to enable
 /// Candle's realtime preview events; `None` runs preview-less.
 pub async fn transcribe_source(
     source: &AudioSource,
@@ -98,8 +100,21 @@ pub async fn transcribe_source(
     }
     crate::stop_timing::mark("silence_check");
 
+    // Refuses a model that took the app down last time, and marks this one while
+    // it could: until it is known to be loaded. A custom model always, since it
+    // loads on first use and its first inference is as likely to crash.
+    let model_ref = crash_guard::ModelRef::from_settings(model_id, &settings);
+    let _crash_marker =
+        if model_id == "custom" || !crate::commands::transcription::is_model_loaded(model_id) {
+            Some(crash_guard::begin(&model_ref).map_err(anyhow::Error::msg)?)
+        } else {
+            None
+        };
+
     let text = if model_id.starts_with("qwen3-asr") {
         transcribe_via_qwen3(source, model_id).await
+    } else if model_id.starts_with("cohere-transcribe") {
+        transcribe_via_cohere(source, model_id).await
     } else if model_id == "custom" || is_onnx_model(model_id) {
         // BYO custom models are ONNX-only (import only accepts .onnx files),
         // but "custom" is a sentinel, not a MODEL_REGISTRY entry - is_onnx_model's
@@ -125,9 +140,17 @@ pub async fn transcribe_source(
 
     // Optional Simplified <-> Traditional Chinese conversion, applied right
     // after ASR and before any grammar transform (which is English-only).
+    // "ja" also when Japanese is one of several spoken languages without
+    // Chinese: the language setting is "auto" then, but Han characters are kanji.
+    let spoken_language = if settings.speaks_japanese_not_chinese() {
+        "ja"
+    } else {
+        &settings.language
+    };
     Ok(crate::transform::convert_chinese_script(
         text,
         &settings.chinese_script,
+        spoken_language,
     ))
 }
 
@@ -141,6 +164,24 @@ async fn transcribe_via_qwen3(source: &AudioSource, model_id: &str) -> anyhow::R
         );
     }
     let backend = qwen3_asr::Qwen3AsrBackend::new(model_id);
+    log::info!(
+        "Using backend: {} (model: {})",
+        backend.backend_name(),
+        model_id
+    );
+    backend.transcribe(source).await
+}
+
+/// Cohere Transcribe backend (multilingual encoder-decoder with a clean mode).
+/// Sibling of the Qwen3-ASR path, guarded by ORT availability.
+async fn transcribe_via_cohere(source: &AudioSource, model_id: &str) -> anyhow::Result<String> {
+    if !crate::is_onnx_runtime_available() {
+        anyhow::bail!(
+            "ONNX Runtime is not available on this system. \
+             ONNX models require macOS 13.3+ or a compatible Linux/Windows system."
+        );
+    }
+    let backend = cohere_transcribe::CohereTranscribeBackend::new(model_id);
     log::info!(
         "Using backend: {} (model: {})",
         backend.backend_name(),

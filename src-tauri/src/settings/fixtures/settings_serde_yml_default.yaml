@@ -1,5 +1,6 @@
 model: parakeet-tdt-0.6b-v3
 language: auto
+spoken_languages: []
 theme: dark
 output_format: text
 hotkey: ctrl+shift+space
@@ -55,3 +56,4 @@ recording_overlay_enabled: true
 recording_overlay_position: bottom-center
 voice_threshold: 50
 mcp_server_enabled: false
+english_default_migrated: true

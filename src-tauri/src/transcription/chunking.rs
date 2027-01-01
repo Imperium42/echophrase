@@ -84,6 +84,15 @@ pub fn plan_chunks_with(
     ranges
 }
 
+/// Drop the chunks with nothing in them. A model may invent text for digital
+/// silence, and running it is wasted time in any case.
+pub fn drop_silent_chunks(ranges: Vec<Range<usize>>, samples: &[f32]) -> Vec<Range<usize>> {
+    ranges
+        .into_iter()
+        .filter(|range| !super::silence::is_near_silent(&samples[range.clone()]))
+        .collect()
+}
+
 /// Pick a cut index in `search_start..search_end`: the middle of the
 /// lowest-energy frame, preferring the frame closest to `target` on ties
 /// (steady noise or a long pause must still cut near the intended length).
@@ -239,6 +248,22 @@ mod tests {
             ranges[0].end,
             first_gap
         );
+    }
+
+    #[test]
+    fn silent_chunks_are_dropped_and_the_speech_around_them_kept() {
+        let mut audio = loud(10.0);
+        audio.extend(quiet(90.0));
+        audio.extend(loud(10.0));
+        let all = plan_chunks(&audio, SR);
+        let kept = drop_silent_chunks(all.clone(), &audio);
+        assert!(!kept.is_empty() && kept.len() < all.len());
+        assert_eq!(kept.first(), all.first());
+        assert_eq!(kept.last(), all.last());
+        assert!(kept.iter().all(|r| audio[r.clone()].contains(&0.5)));
+
+        let silence = quiet(90.0);
+        assert!(drop_silent_chunks(plan_chunks(&silence, SR), &silence).is_empty());
     }
 
     #[test]

@@ -21,7 +21,14 @@ SPDX-License-Identifier: MPL-2.0
     settingsInitialSearch,
     showImportCustomModelModal,
   } from '#lib/stores/pageStore.ts';
-  import { modelStore } from '#lib/stores/modelStore.ts';
+  import { modelStore, retryBlockedModel } from '#lib/stores/modelStore.ts';
+  import {
+    blockedModelId,
+    promptIfModelBlocked,
+    showBlockedModelModal,
+  } from '#lib/stores/modelLoadBlock.ts';
+  import { getModelById } from '#lib/types/models.ts';
+  import ConfirmModal from '#lib/components/ConfirmModal.svelte';
   import { transformModelStore } from '#lib/stores/transformModelStore.ts';
   import { transcription } from '#lib/stores/transcription.ts';
   import { executionProviderStore } from '#lib/stores/executionProvider.ts';
@@ -156,7 +163,8 @@ SPDX-License-Identifier: MPL-2.0
     cleanup: cleanupRecording,
   } = useRecording(
     () => $modelStore.modelExists,
-    () => downloadEvents.openModal()
+    () => downloadEvents.openModal(),
+    () => promptIfModelBlocked($modelStore.selectedModel)
   );
 
   // Subscribe to recording state
@@ -194,6 +202,11 @@ SPDX-License-Identifier: MPL-2.0
 
   // Model state
   $: currentSelectedModel = $modelStore.selectedModel;
+
+  $: blockedModelName =
+    ($blockedModelId === 'custom' && $tauriSettings?.custom_model_name) ||
+    getModelById($blockedModelId ?? '')?.name ||
+    '';
 
   // Model selector glow effect
   let modelSelectorGlowing = false;
@@ -557,6 +570,22 @@ SPDX-License-Identifier: MPL-2.0
     confirmLabel={t('whatsNew.gotIt')}
     onUpdate={closeWhatsNew}
     onLater={closeWhatsNew}
+  />
+
+  <!-- The app died while loading this model last time: ask before loading it again. -->
+  <ConfirmModal
+    isOpen={$showBlockedModelModal}
+    icon="warning"
+    title={t('modelLoadBlock.title')}
+    message={t('modelLoadBlock.message', { model: blockedModelName })}
+    confirmText={t('modelLoadBlock.tryAgain')}
+    cancelText={t('modelLoadBlock.chooseAnother')}
+    onConfirm={() => retryBlockedModel()}
+    onCancel={() => {
+      showBlockedModelModal.set(false);
+      downloadEvents.openModal('transcription');
+    }}
+    onDismiss={() => showBlockedModelModal.set(false)}
   />
 
   <!-- Model Update: same dialog, own texts. Never restarts the app. -->

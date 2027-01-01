@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use crate::error::ToCmdErr;
+use crate::transcription::crash_guard::{self, ModelRef};
 use serde::{Deserialize, Serialize};
 use std::sync::{
     LazyLock, Mutex,
@@ -739,6 +740,12 @@ pub async fn preload_whisper_model(app_handle: AppHandle) -> Result<(), String> 
         return Ok(());
     }
 
+    let model_ref = ModelRef::from_settings(&model_id, &settings);
+    if crash_guard::is_blocked(&model_ref) {
+        log::warn!("Not loading {model_id}: the app closed unexpectedly while loading it");
+        return Err(crash_guard::BLOCKED_ERROR.to_string());
+    }
+
     let result = preload_whisper_model_inner(app_handle).await;
     if result.is_ok() {
         if let Ok(mut loaded) = LOADED_MODEL.lock() {
@@ -771,6 +778,21 @@ async fn preload_whisper_model_inner(app_handle: AppHandle) -> Result<(), String
         let id = model_id.clone();
         return preload_with_events(&app_handle, "qwen3-asr", &model_id, move || {
             crate::transcription::qwen3_asr::preload(&id)
+        })
+        .await;
+    }
+
+    // Cohere Transcribe: registered as Onnx with its own loader, like Qwen3-ASR.
+    if model_id.starts_with("cohere-transcribe") {
+        if !crate::is_onnx_runtime_available() {
+            let msg =
+                "ONNX Runtime is not available on this system - skipping Cohere Transcribe preload";
+            log_debug(msg.to_string());
+            return Err(msg.to_string());
+        }
+        let id = model_id.clone();
+        return preload_with_events(&app_handle, "cohere-transcribe", &model_id, move || {
+            crate::transcription::cohere_transcribe::preload(&id)
         })
         .await;
     }
@@ -820,6 +842,9 @@ where
     F: FnOnce() -> anyhow::Result<()> + Send + 'static,
 {
     log_debug(format!("Preloading {} model: {}", backend, model_id));
+    let settings = crate::settings::AppSettings::load()
+        .map_err(|e| format!("Failed to load settings: {}", e))?;
+    let marker = crash_guard::begin(&ModelRef::from_settings(model_id, &settings))?;
     let started = std::time::Instant::now();
     let _ = app_handle.emit(
         "model-preload-started",
@@ -828,7 +853,11 @@ where
 
     let task_result = tokio::time::timeout(
         std::time::Duration::from_secs(PRELOAD_CEILING_SECS),
-        tokio::task::spawn_blocking(load),
+        // The marker moves into the task: after a timeout the load is still running.
+        tokio::task::spawn_blocking(move || {
+            let _marker = marker;
+            load()
+        }),
     )
     .await;
 
@@ -873,6 +902,23 @@ where
     outcome
 }
 
+/// Whether `model_id` is the model a preload last put in memory.
+pub fn is_model_loaded(model_id: &str) -> bool {
+    LOADED_MODEL
+        .lock()
+        .is_ok_and(|loaded| loaded.as_deref() == Some(model_id))
+}
+
+/// "Try Again" for the selected model after the app closed while loading it.
+/// Only lifts the block; the caller then loads the model as usual.
+#[tauri::command]
+pub fn allow_blocked_model() -> Result<(), String> {
+    let settings = crate::settings::AppSettings::load()
+        .map_err(|e| format!("Failed to load settings: {}", e))?;
+    crash_guard::allow(&ModelRef::from_settings(&settings.model, &settings));
+    Ok(())
+}
+
 /// Clear the Whisper model cache (call before switching models).
 #[tauri::command]
 pub fn clear_whisper_model_cache() {
@@ -898,13 +944,15 @@ pub fn clear_whisper_model_cache() {
 /// Used by the "Reload model" debug button to profile cold-load times.
 #[tauri::command]
 pub fn unload_model() {
-    log_debug("🗑️ Unloading all model caches (Candle + ONNX + Qwen3)...".to_string());
+    log_debug("🗑️ Unloading all model caches (Candle + ONNX + Qwen3 + Cohere)...".to_string());
     crate::transcription::candle_whisper::clear_model_cache();
     crate::transcription::onnx_backend::clear_onnx_cache();
     // Qwen3-ASR keeps its own cache (CACHED_QWEN3), so clearing the generic
     // ONNX cache does not touch it - without this it stayed resident (~2GB)
     // after switching to another model.
     crate::transcription::qwen3_asr::Qwen3AsrBackend::unload();
+    // Same for Cohere Transcribe (CACHED_COHERE).
+    crate::transcription::cohere_transcribe::CohereTranscribeBackend::unload();
     // Nothing is resident any more, so the next preload must be a real cold
     // load rather than hitting the already-loaded fast path.
     if let Ok(mut loaded) = LOADED_MODEL.lock() {

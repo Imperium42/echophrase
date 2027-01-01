@@ -81,6 +81,8 @@ tauri-plugin-updater = "~2.14.1"
 ndarray = "0.17"
 # FFT for the Qwen3-ASR Whisper-style log-mel frontend (pure Rust)
 rustfft = "6"
+# f16 encoder output of Cohere Transcribe -> f32 (candle already ships this version)
+half = "2.7.1"
 # Simplified <-> Traditional Chinese conversion (OpenCC lexicons, embedded dicts, no runtime I/O)
 opencc-fmmseg = "0.11"
 tauri-plugin-notification = "2.3.3"
@@ -103,7 +105,7 @@ candle-transformers = { version = "0.11.1" }
 # default-features = false on purpose: ort's default is `api-31`, and a 1.24 runtime returns
 # no API for that version, so every ORT call would panic. `api-24` = ONNX Runtime 1.24
 # (scripts/ensure-ort.mjs). Raise it together with the ORT version there, never alone.
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "api-24", "directml", "load-dynamic", "preload-dylibs"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "api-24", "half", "directml", "load-dynamic", "preload-dylibs"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Recording overlay as a non-activating NSPanel (floats over full-screen apps, never takes focus).
@@ -113,7 +115,7 @@ candle-nn = { version = "0.11.1", features = ["metal"] }
 candle-transformers = { version = "0.11.1", features = ["metal"] }
 dispatch = "0.2"  # GCD dispatch to main thread for enigo keyboard simulation
 # ONNX Runtime: load-dynamic for macOS too (CoreML EP for Apple Silicon).
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "api-24", "coreml", "load-dynamic", "preload-dylibs"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "api-24", "half", "coreml", "load-dynamic", "preload-dylibs"] }
 # AVFoundation bridge for explicit TCC microphone permission requests.
 # Without this, cpal/CoreAudio enumeration silently returns empty when the user
 # has not yet granted access and the system prompt never appears.
@@ -154,7 +156,7 @@ nvml-wrapper = "0.12"
 [target.'cfg(windows)'.dependencies]
 # Direct dep only to reach `set_default_guid` (see workspace [patch.crates-io]).
 tray-icon = "0.27"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_System_Threading", "Win32_System_Registry", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_Debug", "Win32_System_Threading", "Win32_System_Registry", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi"] }
 parakeet-rs = { git = "https://github.com/Imperium42/parakeet-rs", rev = "72749857200bb450541a92c55f276f8e371636fe", default-features = false, features = ["directml", "load-dynamic", "preload-dylibs"] }
 
 [features]

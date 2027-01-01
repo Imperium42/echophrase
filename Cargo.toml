@@ -33,6 +33,11 @@ codegen-units = 1     # Better optimization (slower compile, worth it)
 panic = "abort"       # Smaller panic handling code
 opt-level = 3         # Keep speed optimization (balanced choice)
 
+# Loading Cohere Transcribe on DirectML hashes a 767 MB file (onnx_patch.rs). Unoptimized,
+# that adds many seconds to every model load in dev builds and tests.
+[profile.dev.package.sha2]
+opt-level = 3
+
 # Never strip build scripts and proc-macros: a stripped proc-macro dylib loses the metadata
 # rustc needs to load it ("can't find crate for `ctor_proc_macro`") in host builds.
 [profile.release.build-override]

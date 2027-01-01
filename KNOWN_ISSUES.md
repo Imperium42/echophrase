@@ -22,6 +22,7 @@ real cause, where the workaround lives, and what would let us drop it.
 | [Tauri: new resource files not copied to dev exe](#tauri-new-resource-files-are-not-copied-next-to-the-dev-exe)    | Windows dev      | Workaround required      |
 | [DirectML: System32 copy too old](#directml-the-copy-in-system32-is-too-old-for-ort-124)                           | Windows runtime  | Workaround required      |
 | [DirectML: only the first input shape is fast](#directml-only-the-first-input-shape-is-fast)                       | Transcription    | Workaround required      |
+| [DirectML: Reshape with allowzero=1 fails](#directml-reshape-with-allowzero1-fails)                                | Transcription    | Workaround required      |
 | [tao panics after Windows ends the session](#tao-cannot-move-state-from-destroyed-after-wm_endsession)             | Windows shutdown | Workaround required      |
 | [Linux: F13-F24 hotkeys don't register](#linux-f13-f24-hotkeys-dont-register-on-a-stock-keymap)                    | Linux hotkeys    | User keymap fix          |
 | [WSLg: Ctrl+Shift+Space is reserved](#wslg-ctrlshiftspace-is-reserved-by-the-compositor)                           | WSL hotkeys      | Upstream, no fix         |
@@ -210,6 +211,40 @@ not slower (`keep_padding_if_faster`). CPU and CoreML never pad.
 commit is also alone on `fixed-shape-padding`. Drop the fork once upstream ships `set_pad_frames`
 and `from_pretrained_with_decoder_joint`). Nothing fails if you remove any of it or reorder the warm-up; you only
 lose the speed, so check the `[ONNX timing] fixed-shape padding on` log line after touching it.
+
+---
+
+## DirectML: Reshape with allowzero=1 fails
+
+**Upstream:** ONNX Runtime DirectML execution provider (ORT 1.24.4, DirectML 1.15.4), triggered by
+the [istupakov/cohere-transcribe-2.0-nano-onnx](https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx)
+export (revision `6ce832f`). Not reported yet.
+
+**Symptom.** The published Cohere Transcribe encoders load on DirectML and fail at the first
+inference:
+
+```
+Non-zero status code returned while running Reshape node. Name:'node_view_1'
+... MLOperatorAuthorImpl.cpp(2853) ... 80070057 The parameter is incorrect.
+```
+
+**Cause.** The PyTorch exporter wrote `allowzero=1` on 139 of the encoder's `Reshape` nodes, and
+those also use `-1`. DirectML rejects the combination, the CPU provider accepts it.
+
+**Workaround.** No encoder tensor has a zero-sized dimension, so `allowzero=0` means the same. The
+app reads `encoder-model.fp16.onnx`, sets those 139 bytes to 0 in memory and loads the session
+from memory. The file on disk stays as published. Its SHA256 and the number of patched nodes are
+checked at every load (the SHA256 after the patch in an ignored test); on any difference, or if DirectML fails for another reason, the int8 encoder runs on
+the CPU instead (slower, same text).
+
+The decoder has the same attribute and needs it (its cache starts with a length of zero), so it
+cannot be patched this way. It runs on the CPU, where it is faster anyway.
+
+**Enforced by:** `src-tauri/src/transcription/cohere_transcribe/onnx_patch.rs` and `encoder.rs`.
+The ignored test `directml_matches_cpu` fails if the encoder does not end up on DirectML.
+
+**Drop it when:** the export is republished with `allowzero=0`, or the DirectML we bundle accepts
+the attribute. Then load the file directly and update its pin in `model_download/manifest.rs`.
 
 ---
 

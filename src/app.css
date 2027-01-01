@@ -295,6 +295,18 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Native dropdown lists are drawn by the webview, which assumes a light page
+   unless told otherwise: a white list under our light text. Scoped to selects,
+   not :root, so the see-through overlay window keeps its transparent canvas. */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: theme(colors.zinc.900);
+  color: theme(colors.zinc.200);
+}
+
 /* Main window backdrop. Essentially black, lifted by one soft blue-violet bloom
    centered on the record button so the light has an obvious source instead of
    washing the whole window. Deliberately near-threshold: it should register as
@@ -889,4 +901,58 @@ vite-error-overlay * {
   .hotkey-shake {
     animation: none;
   }
+}
+
+/* Every tooltip bubble (HintTooltip and the `tooltip` action). Fixed to the
+   viewport and placed by placeTooltip(), so it is never clipped by an ancestor
+   and never leaves the window. */
+.app-tooltip {
+  position: fixed;
+  padding: 0.5rem 0.75rem;
+  background: rgba(39, 39, 42, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: #a1a1aa;
+  white-space: normal;
+  max-width: min(280px, calc(100vw - 16px));
+  min-width: min(180px, calc(100vw - 16px));
+  text-align: center;
+  line-height: 1.5;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s ease;
+  pointer-events: none;
+  z-index: 1000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.app-tooltip::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: var(--arrow-offset, 50%);
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-bottom-color: rgba(39, 39, 42, 0.95);
+}
+
+.app-tooltip.above::after {
+  bottom: auto;
+  top: 100%;
+  border-bottom-color: transparent;
+  border-top-color: rgba(39, 39, 42, 0.95);
+}
+
+.app-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.app-tooltip.warning {
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
 }

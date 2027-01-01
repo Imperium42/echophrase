@@ -9,7 +9,7 @@
 
 import { writable, type Readable, get } from 'svelte/store';
 import {
-  removeFillerWords,
+  applyFillerWordSetting,
   convertNumberWordsToDigits,
   convertSpokenPunctuation,
   fixBrandName,
@@ -17,6 +17,7 @@ import {
 
 /** The settings subset the live preview formats with. */
 interface PreviewFormatSettings {
+  model?: string;
   remove_filler_words?: boolean;
   use_numeric_digits?: boolean;
   convert_spoken_punctuation?: boolean;
@@ -204,9 +205,7 @@ export function useRealtimePreview(): RealtimePreview {
 
     if (!transformInfo?.isSilence) {
       // Apply filler word removal if enabled (default: true)
-      if (settings?.remove_filler_words !== false) {
-        processedText = removeFillerWords(processedText);
-      }
+      processedText = applyFillerWordSetting(processedText, settings);
 
       // Always spell the app's name right ("Echo phrase" -> "Echophrase")
       processedText = fixBrandName(processedText);

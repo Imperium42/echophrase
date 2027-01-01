@@ -12,14 +12,7 @@ import {
 import { useOutputHandler, type OutputMode } from '#lib/composables/useOutputHandler.ts';
 import { tauriSettings, type TauriSettings } from '#lib/composables/useTauriSettings.ts';
 import { defaultSettings } from '#lib/types/settings.ts';
-import {
-  removeFillerWords,
-  convertNumberWordsToDigits,
-  convertSpokenPunctuation,
-  fixBrandName,
-  appendTrailingSpace,
-  useTranscriptFormatter,
-} from '#lib/composables/useTranscriptFormatter.ts';
+import { applyTextRules, useTranscriptFormatter } from '#lib/composables/useTranscriptFormatter.ts';
 import { platformCache } from '#lib/stores/platformCache.ts';
 import { translate } from '#lib/locales/index.ts';
 import { promiseWithTimeout, TimeoutError } from '#lib/utils/promiseWithTimeout.ts';
@@ -30,6 +23,7 @@ import { planOutputModes, fileOutputModes } from '#lib/utils/outputPlan.ts';
 import { transcribedFileName, baseName } from '#lib/stores/transcribedFile.ts';
 import { getAudioFileSupport, checkFilePaths, fileExtension } from '#lib/utils/audioFileSupport.ts';
 import { devLog } from '#lib/utils/devLog.ts';
+import { ensureRecordingPermissions } from '#lib/composables/ensureRecordingPermissions.ts';
 import { addOutputToast } from '#lib/stores/outputToasts.ts';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { InvokeArgs } from '@tauri-apps/api/core';
@@ -319,7 +313,12 @@ function getMaxRecordingTime(): number {
 /**
  * Recording functionality - extracted from +page.svelte
  */
-export function useRecording(getModelExists?: () => boolean, showDownloadDialog?: () => void) {
+export function useRecording(
+  getModelExists?: () => boolean,
+  showDownloadDialog?: () => void,
+  /** True (after showing its own prompt) when the selected model must not be loaded. */
+  promptIfBlocked?: () => boolean
+) {
   // Reactive state - exactly like the original variables
   const isRecording = writable(false);
   const isProcessing = writable(false);
@@ -452,6 +451,16 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
     serverStatus.set('error');
   }
 
+  /** False when a permission is missing; the user has then been told. */
+  async function hasRecordingPermissions(): Promise<boolean> {
+    const gate = await ensureRecordingPermissions(resolveOutputModes(get(tauriSettings)));
+    if (gate === 'mic-denied') {
+      errorMessage.set(translate('errors.micPermissionDenied'));
+      setTimeout(() => errorMessage.set(''), 5000);
+    }
+    return gate === 'ok';
+  }
+
   async function startRecording() {
     console.log('🎙️ Starting recording (model existence already verified)...');
 
@@ -462,6 +471,8 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       setTimeout(() => errorMessage.set(''), 5000);
       return;
     }
+
+    if (!(await hasRecordingPermissions())) return;
 
     try {
       // One in-memory Rust recorder on every platform (echo-audio/cpal).
@@ -646,41 +657,14 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       try {
         const settings = get(tauriSettings);
 
-        // Apply filler word removal if enabled (default: true)
-        let cleanedText = transcribedText;
-        if (settings?.remove_filler_words !== false) {
-          cleanedText = removeFillerWords(transcribedText);
-          if (cleanedText !== transcribedText) {
-            console.log('🧹 Filler words removed from output');
-          }
-        }
-
-        // Always spell the app's name right ("Echo phrase" -> "Echophrase")
-        cleanedText = fixBrandName(cleanedText);
-
-        // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true).
-        // Runs before the trailing-space step so a converted "?" ends the sentence.
-        if (settings?.convert_spoken_punctuation !== false) {
-          cleanedText = convertSpokenPunctuation(cleanedText);
-        }
-
-        // Apply number-to-digit conversion if enabled
-        if (settings?.use_numeric_digits === true) {
-          const beforeConversion = cleanedText;
-          cleanedText = convertNumberWordsToDigits(cleanedText);
-          if (cleanedText !== beforeConversion) {
-            console.log('🔢 Number words converted to digits');
-          }
-        }
-
-        // Trailing space so the next dictation flows naturally (separate
-        // settings for mid-sentence pauses and complete sentences).
-        // Files are one-off results, not part of a flowing dictation.
-        if (source === 'mic') {
-          cleanedText = appendTrailingSpace(cleanedText, {
-            incomplete: settings?.append_space_incomplete !== false,
-            complete: settings?.append_space_complete !== false,
-          });
+        // Filler words, spoken punctuation, digits, trailing space
+        const {
+          text: cleanedText,
+          applied: appliedRules,
+          cleanedByModel,
+        } = applyTextRules(transcribedText, settings, { trailingSpace: source === 'mic' });
+        if (appliedRules.length > 0) {
+          console.log(`🧹 Text rules applied: ${appliedRules.map(rule => rule.id).join(', ')}`);
         }
 
         // Update transcriptionResult with cleaned text
@@ -724,6 +708,8 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
           transformed: originalTextBeforeTransform ? transcribedText : null,
           output: formattedOutput,
           actions: succeededActions,
+          rules: appliedRules,
+          cleanedByModel,
           speed: lastRunSpeed,
           at: Date.now(),
           fileName: source === 'file' ? (get(transcribedFileName) ?? undefined) : undefined,
@@ -757,6 +743,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       flashError(translate('fileTranscription.busy'));
       return;
     }
+    if (promptIfBlocked?.()) return;
     isProcessing.set(true);
     fileTranscribing = true;
     try {
@@ -973,6 +960,8 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
       setTimeout(() => errorMessage.set(''), 5000);
       return;
     }
+
+    if (!(await hasRecordingPermissions())) return;
 
     // Claim this call's own generation. Any cleanup/listener callback whose
     // captured id no longer matches openMicSessionGeneration belongs to a
@@ -1250,29 +1239,13 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
     try {
       const settings = get(tauriSettings);
 
-      // Apply filler word removal
-      let cleanedText = text;
-      if (settings?.remove_filler_words !== false) {
-        cleanedText = removeFillerWords(text);
-      }
-
-      // Always spell the app's name right ("Echo phrase" -> "Echophrase")
-      cleanedText = fixBrandName(cleanedText);
-
-      // Spoken "question mark" / "exclamation mark" -> ? / ! (default: true)
-      if (settings?.convert_spoken_punctuation !== false) {
-        cleanedText = convertSpokenPunctuation(cleanedText);
-      }
-
-      // Apply number-to-digit conversion if enabled
-      if (settings?.use_numeric_digits === true) {
-        cleanedText = convertNumberWordsToDigits(cleanedText);
-      }
-
-      // Trailing space for incomplete text and/or complete sentences
-      cleanedText = appendTrailingSpace(cleanedText, {
-        incomplete: settings?.append_space_incomplete !== false,
-        complete: settings?.append_space_complete !== false,
+      // Filler words, spoken punctuation, digits, trailing space
+      const {
+        text: cleanedText,
+        applied: appliedRules,
+        cleanedByModel,
+      } = applyTextRules(text, settings, {
+        trailingSpace: true,
       });
 
       // Format output
@@ -1310,6 +1283,8 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
         transformed: null,
         output: formattedOutput,
         actions,
+        rules: appliedRules,
+        cleanedByModel,
         speed: lastRunSpeed,
         at: Date.now(),
       });
@@ -1414,6 +1389,7 @@ export function useRecording(getModelExists?: () => boolean, showDownloadDialog?
     } else {
       // Check microphone availability first
       // Check if model exists BEFORE starting recording
+      if (promptIfBlocked?.()) return false;
       const modelExists = getModelExists?.();
       console.log('🎙️ Toggle recording - model exists check:', modelExists);
       if (!modelExists) {

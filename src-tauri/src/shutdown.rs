@@ -57,6 +57,8 @@ pub fn install_app_handle(handle: AppHandle) {
 /// final log line preceding this call is observable.
 pub fn force_exit(code: i32) -> ! {
     log::info!("force_exit({}) - running minimal pre-exit cleanup", code);
+    // First: quitting while a model loads must not read as a crash next time.
+    crate::transcription::crash_guard::clear_in_flight();
     unregister_shortcuts_best_effort();
 
     // macOS: restore the dedicated Dictation (mic) key to system Dictation by
