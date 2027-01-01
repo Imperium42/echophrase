@@ -106,6 +106,67 @@ pub struct ExecutionProviderSelection {
     pub status_message: String,
     /// True if running on CPU fallback (should show warning)
     pub is_cpu_fallback: bool,
+    /// True when the selected model runs on the CPU on this platform whatever
+    /// the setting says (see [`runs_on`]). Not a fallback, so no warning.
+    pub cpu_by_design: bool,
+}
+
+/// Where a model really runs when `provider` is chosen.
+///
+/// The Parakeet models load through parakeet-rs, which gets no GPU provider
+/// from us outside Windows, and Cohere Transcribe has a GPU encoder for
+/// DirectML only, so both run on the CPU elsewhere. The exception is a model
+/// whose accelerated variant is installed (`accelerated`): Parakeet TDT v3 on
+/// Core ML, after the user accepted its Model Update. This asks each loader's
+/// own rule, so the label and the loader cannot disagree. Every other model is
+/// reported as chosen: their loaders register the provider but do not tell us
+/// where the graph ended up.
+pub fn runs_on(model_id: &str, provider: ExecutionProviderType) -> ExecutionProviderType {
+    let has_variant = super::accelerated::available(model_id, provider);
+    runs_on_given(model_id, provider, has_variant)
+}
+
+/// [`runs_on`], with "an accelerated variant is installed and working" passed
+/// in, so the rule does not depend on what is on this machine's disk.
+fn runs_on_given(
+    model_id: &str,
+    provider: ExecutionProviderType,
+    has_variant: bool,
+) -> ExecutionProviderType {
+    use super::onnx_backend::OnnxModelType;
+    #[allow(deprecated)]
+    let through_parakeet_rs = matches!(
+        OnnxModelType::from_model_id(model_id),
+        OnnxModelType::ParakeetV3 | OnnxModelType::ParakeetV2 | OnnxModelType::ParakeetEOU
+    );
+    let cpu_only = if through_parakeet_rs {
+        // No GPU provider for parakeet-rs here, and no installed, working
+        // accelerated variant (Core ML on Mac) to run from instead.
+        provider.to_parakeet_provider().is_none() && !has_variant
+    } else {
+        model_id.starts_with("cohere-transcribe")
+            && !super::cohere_transcribe::has_gpu_encoder(provider)
+    };
+    if cpu_only {
+        ExecutionProviderType::Cpu
+    } else {
+        provider
+    }
+}
+
+impl ExecutionProviderSelection {
+    /// The same selection, corrected for the model that is selected.
+    pub fn for_model(mut self, model_id: &str) -> Self {
+        if self.active != ExecutionProviderType::Cpu
+            && runs_on(model_id, self.active) == ExecutionProviderType::Cpu
+        {
+            self.active = ExecutionProviderType::Cpu;
+            self.is_cpu_fallback = false;
+            self.cpu_by_design = true;
+            self.status_message = "Using CPU (this model does not use the GPU here)".to_string();
+        }
+        self
+    }
 }
 
 /// Hardware device discovered by ort's `Environment::devices()`.
@@ -132,7 +193,7 @@ pub struct DeviceInfo {
 
 /// Parse macOS version into (major, minor) tuple.
 #[cfg(target_os = "macos")]
-fn parse_macos_version() -> Option<(u32, u32)> {
+pub(crate) fn parse_macos_version() -> Option<(u32, u32)> {
     use std::sync::OnceLock;
     static CACHED: OnceLock<Option<(u32, u32)>> = OnceLock::new();
     *CACHED.get_or_init(|| {
@@ -390,7 +451,7 @@ pub fn get_execution_provider_status(preferred_str: Option<&str>) -> ExecutionPr
         provider: ExecutionProviderType::CoreMl,
         available: is_macos_13_3_or_later(),
         reason: if is_macos_13_3_or_later() {
-            "Apple Metal GPU acceleration".to_string()
+            "Apple Core ML (GPU and Neural Engine)".to_string()
         } else {
             "Requires macOS 13.3+".to_string()
         },
@@ -427,6 +488,7 @@ pub fn get_execution_provider_status(preferred_str: Option<&str>) -> ExecutionPr
         providers,
         status_message,
         is_cpu_fallback,
+        cpu_by_design: false,
     }
 }
 
@@ -496,6 +558,56 @@ mod tests {
         assert!(ExecutionProviderType::DirectMl.is_gpu());
         assert!(ExecutionProviderType::CoreMl.is_gpu());
         assert!(!ExecutionProviderType::Cpu.is_gpu());
+    }
+
+    #[test]
+    fn parakeet_is_reported_on_the_cpu_where_its_loader_has_no_gpu_provider() {
+        for model in [
+            "parakeet-tdt-0.6b-v3",
+            "parakeet-eou-120m",
+            "cohere-transcribe-2-nano",
+        ] {
+            let real = runs_on_given(model, ExecutionProviderType::CoreMl, false);
+            assert_eq!(real, ExecutionProviderType::Cpu, "{model}");
+        }
+        // With its Core ML variant installed, Parakeet v3 is on the GPU.
+        let accelerated =
+            runs_on_given("parakeet-tdt-0.6b-v3", ExecutionProviderType::CoreMl, true);
+        assert_eq!(accelerated, ExecutionProviderType::CoreMl);
+        // DirectML is only ever chosen on Windows, where Parakeet does use it.
+        let on_directml = runs_on_given(
+            "parakeet-tdt-0.6b-v3",
+            ExecutionProviderType::DirectMl,
+            false,
+        );
+        let expected = if cfg!(windows) {
+            ExecutionProviderType::DirectMl
+        } else {
+            ExecutionProviderType::Cpu
+        };
+        assert_eq!(on_directml, expected);
+        // Other models are reported as chosen.
+        let qwen = runs_on_given("qwen3-asr-0.6b", ExecutionProviderType::CoreMl, false);
+        assert_eq!(qwen, ExecutionProviderType::CoreMl);
+    }
+
+    #[test]
+    fn a_model_that_never_uses_the_gpu_is_not_a_cpu_fallback() {
+        let selection = ExecutionProviderSelection {
+            active: ExecutionProviderType::CoreMl,
+            preferred: None,
+            providers: Vec::new(),
+            status_message: String::new(),
+            is_cpu_fallback: false,
+            cpu_by_design: false,
+        };
+        // Parakeet Lite has no accelerated variant on any platform.
+        let parakeet = selection.clone().for_model("parakeet-eou-120m");
+        assert_eq!(parakeet.active, ExecutionProviderType::Cpu);
+        assert!(parakeet.cpu_by_design && !parakeet.is_cpu_fallback);
+        let qwen = selection.for_model("qwen3-asr-0.6b");
+        assert_eq!(qwen.active, ExecutionProviderType::CoreMl);
+        assert!(!qwen.cpu_by_design);
     }
 
     #[test]

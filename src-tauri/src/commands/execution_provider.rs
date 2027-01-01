@@ -21,15 +21,19 @@ use crate::transcription::execution_provider::{
 
 /// Get current execution provider status.
 ///
-/// Returns information about which EP is active and what's available, based
-/// on ort's native device enumeration.
+/// Returns which EP a model runs on and what's available. `model` is the
+/// model to report for (the UI passes the one it just selected, which may not
+/// be saved yet); without it, the saved model.
 #[tauri::command]
-pub async fn get_execution_provider() -> Result<ExecutionProviderSelection, String> {
+pub async fn get_execution_provider(
+    model: Option<String>,
+) -> Result<ExecutionProviderSelection, String> {
     let settings = AppSettings::load().to_cmd()?;
     // No ORT calls here -- status is built from settings + compiled-in knowledge.
-    Ok(get_execution_provider_status(
-        settings.execution_provider.as_deref(),
-    ))
+    Ok(
+        get_execution_provider_status(settings.execution_provider.as_deref())
+            .for_model(model.as_deref().unwrap_or(&settings.model)),
+    )
 }
 
 /// Enumerate every device ort can see on this system.

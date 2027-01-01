@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/83d38f31-bd85-476e-9106-469763e6f3db
 [![Downloads](https://img.shields.io/github/downloads/imperium42/echophrase-releases/total?color=a855f7&style=for-the-badge)](https://github.com/imperium42/echophrase-releases/releases)
 
 [![Windows](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)](#install)
-[![macOS](https://img.shields.io/badge/macOS-13.3%2B%20Silicon-000000?logo=apple&logoColor=white)](#install)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20Silicon-000000?logo=apple&logoColor=white)](#install)
 [![Linux](https://img.shields.io/badge/Linux-build%20from%20src-FCC624?logo=linux&logoColor=black)](#build-from-source)
 
 </div>
@@ -40,7 +40,7 @@ https://github.com/user-attachments/assets/83d38f31-bd85-476e-9106-469763e6f3db
 
 ## Install
 
-**[Download the installer](https://echophrase.com/download)** for Windows 11 or macOS 13.3+ (Apple Silicon). The app updates itself.
+**[Download the installer](https://echophrase.com/download)** for Windows 11 or macOS 14+ (Apple Silicon). The app updates itself.
 
 Prefer a package manager?
 
@@ -59,7 +59,7 @@ scoop install echophrase
 | Platform | Status | GPU |
 |---|---|---|
 | **Windows 11** | Official, signed builds. Windows 10 should work but is not tested or officially supported. | DirectML (any DirectX 12 GPU), bundled |
-| **macOS 13.3+ (Silicon)** | Official, signed and notarized builds. Intel Macs are not supported ([MAC.md](MAC.md)). | CoreML / Metal |
+| **macOS 14+ (Silicon)** | Official, signed and notarized builds. Intel Macs are not supported ([MAC.md](MAC.md)). | Core ML (GPU) for Parakeet TDT v3 after an optional Model Update, on macOS 14+; CPU for the other built-in models |
 | **Linux** | Community-supported: [build from source](#build-from-source). No official binaries; PRs welcome. | CPU only today |
 
 <details>
@@ -111,7 +111,7 @@ Each keeps its own license:
 
 | Model | Use | Size | Languages | License |
 |-------|-----|------|-----------|---------|
-| [NVIDIA Parakeet-TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) ([ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx)) | Speech-to-text (default) | 2.6GB | 25 European | CC-BY-4.0 |
+| [NVIDIA Parakeet-TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) ([ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx); optional [Core ML](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml) copy for the Mac GPU, 483 MB, converted by Fluid Inference) | Speech-to-text (default) | 2.6GB | 25 European | CC-BY-4.0 |
 | [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) ([ONNX](https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx)) | Speech-to-text | 2.0GB | 52, incl. Chinese | Apache-2.0 |
 | [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) ([ONNX](https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx)) | Speech-to-text | 0.5-1.3GB | 14, incl. Chinese, Japanese, Korean, Arabic | Apache-2.0 |
 | [NVIDIA Parakeet Realtime EOU 120M](https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1) ([ONNX](https://huggingface.co/altunenes/parakeet-rs)) | Speech-to-text (Parakeet Lite) | 0.5GB | English | NVIDIA Open Model License |

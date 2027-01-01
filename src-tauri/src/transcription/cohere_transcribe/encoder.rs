@@ -57,6 +57,13 @@ pub struct EncodedAudio {
     pub mask: DynValue,
 }
 
+/// True when the model has an encoder built for this provider. Only DirectML
+/// has one: on every other provider the whole model runs on the CPU. The
+/// provider label asks this same rule (`execution_provider::runs_on`).
+pub fn has_gpu_encoder(provider: ExecutionProviderType) -> bool {
+    provider == ExecutionProviderType::DirectMl
+}
+
 pub struct Encoder {
     session: Session,
     /// The two outputs we read. The other two (timestamps) are large.
@@ -77,7 +84,7 @@ impl Encoder {
         provider: ExecutionProviderType,
     ) -> Result<Self> {
         let fp16_encoder = model_dir.join(COHERE_TRANSCRIBE_FP16_ENCODER);
-        if provider == ExecutionProviderType::DirectMl {
+        if has_gpu_encoder(provider) {
             if !fp16_encoder.is_file() {
                 log::warn!(
                     "Cohere Transcribe: {COHERE_TRANSCRIBE_FP16_ENCODER} is not on disk, \

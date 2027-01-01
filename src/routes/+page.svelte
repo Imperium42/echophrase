@@ -57,7 +57,7 @@ SPDX-License-Identifier: MPL-2.0
     topRightReady,
   } from '#lib/composables/usePageLoadAnimation.ts';
   import { setupGlobalKeyboard } from '#lib/services/globalKeyboardService.ts';
-  import { isUnsupportedMac } from '#lib/stores/platformCache.ts';
+  import { isUnsupportedMac, platformCache } from '#lib/stores/platformCache.ts';
 
   // Onboarding & hints
   import { onboardingStore } from '#lib/stores/onboarding.ts';
@@ -97,6 +97,8 @@ SPDX-License-Identifier: MPL-2.0
   import LoadingOverlay from '#lib/components/LoadingOverlay.svelte';
   import {
     showUpdateModal,
+    showEndOfLifeModal,
+    endOfLife,
     updateVersion,
     updateReleaseNotes,
     resolveUpdatePrompt,
@@ -111,6 +113,8 @@ SPDX-License-Identifier: MPL-2.0
     modelUpdateProgress,
     applyModelUpdate,
     dismissModelUpdate,
+    revealLabelKey,
+    revealModelFiles,
   } from '#lib/stores/modelUpdate.ts';
   import UnsupportedPlatformBanner from '#lib/components/UnsupportedPlatformBanner.svelte';
   import OutputToastsContainer from '#lib/components/OutputToastsContainer.svelte';
@@ -559,6 +563,21 @@ SPDX-License-Identifier: MPL-2.0
     onLater={() => resolveUpdatePrompt(false)}
   />
 
+  <!-- End of life: the same dialog, shown in place of an update this OS cannot run. -->
+  <UpdateModal
+    isOpen={$showEndOfLifeModal}
+    title={t('endOfLife.title')}
+    subtitle={t('endOfLife.subtitle', { version: $endOfLife?.osVersion ?? '' })}
+    releaseNotes={t('endOfLife.notes', {
+      version: $endOfLife?.osVersion ?? '',
+      minimum: $endOfLife?.minimumVersion ?? '',
+    })}
+    acknowledgeOnly
+    confirmLabel={t('endOfLife.gotIt')}
+    onUpdate={() => showEndOfLifeModal.set(false)}
+    onLater={() => showEndOfLifeModal.set(false)}
+  />
+
   <!-- What's new: the same dialog, shown once after an update, with this build's own notes. -->
   <UpdateModal
     isOpen={$whatsNewOpen && !$showUpdateModal}
@@ -591,7 +610,7 @@ SPDX-License-Identifier: MPL-2.0
   <!-- Model Update: same dialog, own texts. Never restarts the app. -->
   {#if $pendingModelUpdate}
     <UpdateModal
-      isOpen={$showModelUpdateModal}
+      isOpen={$showModelUpdateModal && !$whatsNewOpen}
       title={t('modelUpdate.title')}
       subtitle={t('modelUpdate.subtitle', {
         model: $pendingModelUpdate.modelName,
@@ -600,6 +619,8 @@ SPDX-License-Identifier: MPL-2.0
       releaseNotes={t(`modelUpdate.notes.${$pendingModelUpdate.id}`)}
       confirmLabel={t('modelUpdate.updateNow')}
       footnote={t('modelUpdate.noRestart')}
+      linkLabel={$pendingModelUpdate.keepsOriginal ? t(revealLabelKey(platformCache.platform)) : ''}
+      onLink={() => revealModelFiles($pendingModelUpdate?.modelId ?? '')}
       busyLabel={$modelUpdatePhase === 'downloading'
         ? t('modelUpdate.downloading', { progress: String($modelUpdateProgress) })
         : $modelUpdatePhase === 'reloading'

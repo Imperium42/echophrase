@@ -12,6 +12,8 @@ interface ExecutionProviderState {
   active: string;
   preferred: string | null;
   isCpuFallback: boolean;
+  /** The selected model runs on the CPU here whatever the setting says: not a fallback. */
+  cpuByDesign: boolean;
   isLoading: boolean;
 }
 
@@ -22,6 +24,7 @@ function createExecutionProviderStore() {
     active: 'cpu',
     preferred: null,
     isCpuFallback: true,
+    cpuByDesign: false,
     isLoading: true,
   });
 
@@ -36,7 +39,7 @@ function createExecutionProviderStore() {
     return inFlightInit;
   }
 
-  async function doInitialize(): Promise<void> {
+  async function doInitialize(model?: string): Promise<void> {
     const t0 = performance.now();
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_, reject) => {
@@ -49,9 +52,12 @@ function createExecutionProviderStore() {
     try {
       console.log('[EP Store] Detecting GPU...');
       const ep = await Promise.race([
-        invoke<{ active: string; preferred: string | null; is_cpu_fallback: boolean }>(
-          'get_execution_provider'
-        ),
+        invoke<{
+          active: string;
+          preferred: string | null;
+          is_cpu_fallback: boolean;
+          cpu_by_design: boolean;
+        }>('get_execution_provider', { model }),
         timeoutPromise,
       ]);
       const elapsed = performance.now() - t0;
@@ -62,6 +68,7 @@ function createExecutionProviderStore() {
         active: ep.active,
         preferred: ep.preferred,
         isCpuFallback: ep.is_cpu_fallback,
+        cpuByDesign: ep.cpu_by_design,
         isLoading: false,
       });
     } catch (err) {
@@ -88,6 +95,7 @@ function createExecutionProviderStore() {
         active: normalizedProvider,
         preferred: normalizedProvider,
         isCpuFallback: normalizedProvider === 'cpu',
+        cpuByDesign: false,
       }));
     } catch (err) {
       console.error('[EP Store] Failed to set execution provider:', err);
@@ -95,8 +103,9 @@ function createExecutionProviderStore() {
     }
   }
 
-  async function refresh() {
-    await doInitialize();
+  /** Ask again, for `model` when given (the label depends on the model). */
+  async function refresh(model?: string) {
+    await doInitialize(model);
   }
 
   return {

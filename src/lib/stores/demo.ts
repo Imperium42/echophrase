@@ -39,12 +39,12 @@ export const demoChromeHidden = writable<boolean>(false);
 /** Model shown in the model chip during the demo. */
 export const DEMO_MODEL_ID = 'parakeet-tdt-0.6b-v3';
 /**
- * Execution provider shown in the model chip during the demo: the GPU provider the
- * recording platform really uses. DirectML is Windows-only, so a macOS recording
- * must show CoreML, or press shots and the demo video carry a wrong "DML" badge.
+ * Execution provider shown in the model chip during the demo: what the demo model
+ * (Parakeet) really runs on where the demo is recorded. That is DirectML on Windows
+ * and the CPU on a Mac, so press shots and the demo video never carry a wrong badge.
  */
-export function demoProvider(): 'core_ml' | 'direct_ml' {
-  return isMac() ? 'core_ml' : 'direct_ml';
+export function demoProvider(): 'cpu' | 'direct_ml' {
+  return isMac() ? 'cpu' : 'direct_ml';
 }
 /**
  * Hotkey the hint advertises during the demo, regardless of the user's binding: the platform

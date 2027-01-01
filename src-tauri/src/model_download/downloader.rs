@@ -58,21 +58,27 @@ pub async fn download_model_update(
 
     let entry = crate::models::get_model_info(model_id)
         .ok_or_else(|| format!("Unknown model: {model_id}"))?;
-    let update = crate::models::updates::MODEL_UPDATES
-        .iter()
-        .find(|update| update.model_id == model_id)
+    // The update this install is offered: a model can have several, each for
+    // other hardware (`used_on`).
+    let update = crate::models::updates::pending(model_id)
         .ok_or_else(|| format!("No update for model: {model_id}"))?;
     let model_dir = entry
         .resolve_model_dir()
         .ok_or_else(|| format!("Model {model_id} is not installed"))?;
+    let update_dir = update
+        .dir(&model_dir)
+        .ok_or_else(|| format!("No directory for update {}", update.id))?;
 
     let client = reqwest::Client::new();
     let total_expected_bytes = update.size_mb * 1_000_000;
     let mut cumulative_downloaded: u64 = 0;
 
     for (i, file_path) in update.files.iter().enumerate() {
-        let url = entry.file_url(file_path);
-        let final_path = model_dir.join(file_path);
+        let url = update.file_url(entry, file_path);
+        let final_path = update_dir.join(file_path);
+        if let Some(parent) = final_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         let freshly_downloaded = download_single_file(
             &client,
             &url,
@@ -86,7 +92,7 @@ pub async fn download_model_update(
         .await?;
         if freshly_downloaded {
             crate::model_download::manifest::verify_pinned_file(
-                entry.repo_id,
+                update.repo_id(entry),
                 file_path,
                 &final_path,
             )

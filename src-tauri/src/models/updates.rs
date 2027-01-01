@@ -14,7 +14,7 @@
 //! (`required_files`), or every existing install would read as "not
 //! downloaded". The loader falls back to the old files when it is absent.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::transcription::ExecutionProviderType;
 
@@ -34,6 +34,79 @@ pub fn int8_decoder_runs_on(provider: ExecutionProviderType) -> bool {
     }
 }
 
+/// Parakeet TDT 0.6B v3 converted to Core ML by Fluid Inference (weights
+/// CC-BY-4.0). `transcription::coreml_parakeet` runs it on the Apple GPU or
+/// Neural Engine. Pinned to one revision, so the files cannot change under us.
+pub const PARAKEET_TDT_COREML: UpdateSource = UpdateSource {
+    repo_id: "FluidInference/parakeet-tdt-0.6b-v3-coreml",
+    revision: "7dd20fe6b1797d35f5e3307e8b1732d9a178edfe",
+};
+
+/// The four compiled models and the vocabulary, as the Core ML loader reads them.
+pub const PARAKEET_TDT_COREML_FILES: &[&str] = &[
+    "Preprocessor.mlmodelc/coremldata.bin",
+    "Preprocessor.mlmodelc/metadata.json",
+    "Preprocessor.mlmodelc/model.mil",
+    "Preprocessor.mlmodelc/weights/weight.bin",
+    "Preprocessor.mlmodelc/analytics/coremldata.bin",
+    "Encoder.mlmodelc/coremldata.bin",
+    "Encoder.mlmodelc/metadata.json",
+    "Encoder.mlmodelc/model.mil",
+    "Encoder.mlmodelc/weights/weight.bin",
+    "Encoder.mlmodelc/analytics/coremldata.bin",
+    "Decoder.mlmodelc/coremldata.bin",
+    "Decoder.mlmodelc/metadata.json",
+    "Decoder.mlmodelc/model.mil",
+    "Decoder.mlmodelc/weights/weight.bin",
+    "Decoder.mlmodelc/analytics/coremldata.bin",
+    "JointDecisionv3.mlmodelc/coremldata.bin",
+    "JointDecisionv3.mlmodelc/metadata.json",
+    "JointDecisionv3.mlmodelc/model.mil",
+    "JointDecisionv3.mlmodelc/weights/weight.bin",
+    "JointDecisionv3.mlmodelc/analytics/coremldata.bin",
+    "parakeet_vocab.json",
+];
+
+/// Whether a Parakeet TDT model loaded with `provider` runs from the Core ML
+/// files. The one rule for the loader, the update offer and the provider
+/// label: Apple Silicon, macOS 14 or later (the files need it), and the Core
+/// ML setting (Auto resolves to it; choosing CPU keeps the ONNX CPU path).
+pub fn coreml_parakeet_runs_on(provider: ExecutionProviderType) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        provider == ExecutionProviderType::CoreMl
+            && crate::transcription::execution_provider::parse_macos_version()
+                .is_some_and(|(major, _)| major >= 14)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = provider;
+        false
+    }
+}
+
+/// Files that come from another repo than the model's own, for a variant of
+/// the model in another format. They are stored in that repo's own cache
+/// directory, next to the model's, and are never part of a normal download.
+pub struct UpdateSource {
+    pub repo_id: &'static str,
+    /// Commit the files are downloaded from.
+    pub revision: &'static str,
+}
+
+impl UpdateSource {
+    /// Where the files are stored (the standard Hugging Face cache layout).
+    pub fn dir(&self) -> Option<PathBuf> {
+        let cache = super::utils::get_hf_cache_dir().ok()?;
+        Some(
+            cache
+                .join(super::utils::repo_to_cache_name(self.repo_id))
+                .join("snapshots")
+                .join("main"),
+        )
+    }
+}
+
 pub struct ModelUpdate {
     /// Stable id; the frontend looks up its notes under `modelUpdate.notes.<id>`.
     pub id: &'static str,
@@ -44,15 +117,77 @@ pub struct ModelUpdate {
     /// Whether the files do anything for a model loaded with this provider.
     /// The update is not offered where this is false.
     pub used_on: fn(ExecutionProviderType) -> bool,
+    /// `None`: the files belong to the model's own repo and directory.
+    pub source: Option<UpdateSource>,
 }
 
-pub const MODEL_UPDATES: &[ModelUpdate] = &[ModelUpdate {
-    id: "parakeet-tdt-fast-decoder",
-    model_id: "parakeet-tdt-0.6b-v3",
-    files: &[PARAKEET_TDT_INT8_DECODER],
-    size_mb: 18,
-    used_on: int8_decoder_runs_on,
-}];
+impl ModelUpdate {
+    /// The directory this update's files are stored in.
+    pub fn dir(&self, model_dir: &Path) -> Option<PathBuf> {
+        match &self.source {
+            None => Some(model_dir.to_path_buf()),
+            Some(source) => source.dir(),
+        }
+    }
+
+    /// The repo the files are pinned under (`model_download::manifest`).
+    pub fn repo_id(&self, entry: &super::ModelRegistryEntry) -> &'static str {
+        self.source.as_ref().map_or(entry.repo_id, |s| s.repo_id)
+    }
+
+    /// Download URL of one of the files.
+    pub fn file_url(&self, entry: &super::ModelRegistryEntry, file: &str) -> String {
+        match &self.source {
+            None => entry.file_url(file),
+            Some(source) => format!(
+                "https://huggingface.co/{}/resolve/{}/{}",
+                source.repo_id, source.revision, file
+            ),
+        }
+    }
+
+    /// True when every file is on disk. A half-finished download is not installed.
+    pub fn is_installed(&self, model_dir: &Path) -> bool {
+        !is_missing_files(self, model_dir)
+    }
+}
+
+pub const MODEL_UPDATES: &[ModelUpdate] = &[
+    ModelUpdate {
+        id: "parakeet-tdt-fast-decoder",
+        model_id: "parakeet-tdt-0.6b-v3",
+        files: &[PARAKEET_TDT_INT8_DECODER],
+        size_mb: 18,
+        used_on: int8_decoder_runs_on,
+        source: None,
+    },
+    ModelUpdate {
+        id: PARAKEET_TDT_COREML_UPDATE,
+        model_id: "parakeet-tdt-0.6b-v3",
+        files: PARAKEET_TDT_COREML_FILES,
+        size_mb: 483,
+        used_on: coreml_parakeet_runs_on,
+        source: Some(PARAKEET_TDT_COREML),
+    },
+];
+
+pub const PARAKEET_TDT_COREML_UPDATE: &str = "parakeet-tdt-coreml";
+
+/// The update with `id`.
+pub fn update_by_id(id: &str) -> Option<&'static ModelUpdate> {
+    MODEL_UPDATES.iter().find(|update| update.id == id)
+}
+
+/// The Core ML files of `model_id`, when they are installed and a model loaded
+/// with `provider` runs from them. The loader and the provider label ask this.
+pub fn installed_coreml_dir(model_id: &str, provider: ExecutionProviderType) -> Option<PathBuf> {
+    let update = update_by_id(PARAKEET_TDT_COREML_UPDATE)?;
+    if update.model_id != model_id || !(update.used_on)(provider) {
+        return None;
+    }
+    let dir = update.source.as_ref()?.dir()?;
+    update.is_installed(&dir).then_some(dir)
+}
 
 /// What the frontend needs to offer an update.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -62,6 +197,43 @@ pub struct ModelUpdateInfo {
     pub model_id: &'static str,
     pub model_name: &'static str,
     pub size_mb: u64,
+    /// The update installs a second copy of the model and leaves the first in
+    /// place. The prompt then links to the first, so the user can see it.
+    pub keeps_original: bool,
+}
+
+/// The first copy of a model that an installed, working variant has replaced:
+/// nothing loads it any more unless the variant fails or the user picks the CPU.
+pub struct OldModel {
+    pub model_id: &'static str,
+    pub model_name: &'static str,
+    /// The model's own folder in the Hugging Face cache.
+    pub path: PathBuf,
+}
+
+/// The folder of `entry`'s own files in the Hugging Face cache.
+pub fn own_repo_dir(entry: &super::ModelRegistryEntry) -> Option<PathBuf> {
+    let cache = super::utils::get_hf_cache_dir().ok()?;
+    Some(cache.join(super::utils::repo_to_cache_name(entry.repo_id)))
+}
+
+/// Old copies that can be deleted now. Empty unless a variant is in use.
+pub fn old_models() -> Vec<OldModel> {
+    let provider = crate::transcription::onnx_backend::get_preferred_provider();
+    MODEL_UPDATES
+        .iter()
+        .filter(|update| update.source.is_some())
+        .filter(|update| crate::transcription::accelerated::available(update.model_id, provider))
+        .filter_map(|update| {
+            let entry = super::get_model_info(update.model_id)?;
+            let path = own_repo_dir(&entry)?;
+            path.is_dir().then_some(OldModel {
+                model_id: update.model_id,
+                model_name: entry.name,
+                path,
+            })
+        })
+        .collect()
 }
 
 /// The update `model_id` can take right now: the model is installed, at least
@@ -71,17 +243,24 @@ pub struct ModelUpdateInfo {
 /// offered the update on the next start.
 pub fn pending_update(model_id: &str) -> Option<ModelUpdateInfo> {
     let entry = super::get_model_info(model_id)?;
+    pending(model_id).map(|update| ModelUpdateInfo {
+        id: update.id,
+        model_id: update.model_id,
+        model_name: entry.name,
+        size_mb: update.size_mb,
+        keeps_original: update.source.is_some(),
+    })
+}
+
+/// [`pending_update`] as the registry entry: what the downloader fetches.
+pub fn pending(model_id: &str) -> Option<&'static ModelUpdate> {
+    let entry = super::get_model_info(model_id)?;
     if !entry.is_downloaded() {
         return None;
     }
     let model_dir = entry.resolve_model_dir()?;
     let provider = crate::transcription::onnx_backend::get_preferred_provider();
-    applicable_update(model_id, &model_dir, provider).map(|update| ModelUpdateInfo {
-        id: update.id,
-        model_id: update.model_id,
-        model_name: entry.name,
-        size_mb: update.size_mb,
-    })
+    applicable_update(model_id, &model_dir, provider)
 }
 
 fn applicable_update(
@@ -97,10 +276,10 @@ fn applicable_update(
 }
 
 fn is_missing_files(update: &ModelUpdate, model_dir: &Path) -> bool {
-    update
-        .files
-        .iter()
-        .any(|file| !model_dir.join(file).exists())
+    let Some(dir) = update.dir(model_dir) else {
+        return true;
+    };
+    update.files.iter().any(|file| !dir.join(file).exists())
 }
 
 #[cfg(test)]
@@ -112,6 +291,10 @@ mod tests {
         for update in MODEL_UPDATES {
             let entry = crate::models::get_model_info(update.model_id)
                 .unwrap_or_else(|| panic!("update {} names an unknown model", update.id));
+            if update.source.is_some() {
+                // Another repo's files: never part of the model's own download.
+                continue;
+            }
             for file in update.files {
                 assert!(
                     entry.model_files.contains(file),
@@ -147,7 +330,7 @@ mod tests {
         assert_eq!(offered(ExecutionProviderType::DirectMl), Some(update.id));
         assert_eq!(offered(ExecutionProviderType::Cpu), Some(update.id));
         // The loader ignores the file on CoreML, so the prompt would promise nothing.
-        assert_eq!(offered(ExecutionProviderType::CoreMl), None);
+        assert_ne!(offered(ExecutionProviderType::CoreMl), Some(update.id));
     }
 
     #[test]
@@ -161,5 +344,35 @@ mod tests {
             std::fs::write(dir.path().join(file), b"x").expect("write");
         }
         assert!(applicable_update(update.model_id, dir.path(), provider).is_none());
+    }
+
+    #[test]
+    fn every_file_of_an_update_from_another_repo_is_pinned() {
+        for update in MODEL_UPDATES {
+            let Some(source) = &update.source else {
+                continue;
+            };
+            assert_eq!(source.revision.len(), 40, "pin a full commit, not a branch");
+            for file in update.files {
+                let pin = crate::model_download::manifest::pinned_sha256(source.repo_id, file);
+                assert!(
+                    pin.is_some(),
+                    "{file} of {} has no pinned SHA256",
+                    update.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_core_ml_files_are_never_offered_off_the_core_ml_setting() {
+        let update = update_by_id(PARAKEET_TDT_COREML_UPDATE).expect("update");
+        assert!(!(update.used_on)(ExecutionProviderType::Cpu));
+        assert!(!(update.used_on)(ExecutionProviderType::DirectMl));
+        if !cfg!(target_os = "macos") {
+            assert!(!(update.used_on)(ExecutionProviderType::CoreMl));
+        }
+        let lite = installed_coreml_dir("parakeet-eou-120m", ExecutionProviderType::CoreMl);
+        assert!(lite.is_none(), "only Parakeet TDT v3 has Core ML files");
     }
 }

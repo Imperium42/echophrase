@@ -12,9 +12,9 @@ import { demoProvider } from '#lib/stores/demo.ts';
 describe('demoProvider', () => {
   beforeEach(() => platform.isMac.mockReset());
 
-  it('shows CoreML on macOS, never the Windows-only DirectML', () => {
+  it('shows the CPU on macOS, where Parakeet really runs, never DirectML or CoreML', () => {
     platform.isMac.mockReturnValue(true);
-    expect(demoProvider()).toBe('core_ml');
+    expect(demoProvider()).toBe('cpu');
   });
 
   it('shows DirectML elsewhere (Windows recordings)', () => {

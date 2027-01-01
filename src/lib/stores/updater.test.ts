@@ -14,11 +14,90 @@ vi.mock('#lib/utils/managedInstall.ts', () => ({
   getManagedInstall: () => getManagedInstall(),
   isManagedInstall: async () => (await getManagedInstall()).managed,
 }));
+const getOsSupport = vi.fn();
+vi.mock('#lib/utils/osSupport.ts', () => ({ getOsSupport: () => getOsSupport() }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: () => check() }));
 vi.mock('@tauri-apps/plugin-process', () => ({ relaunch: () => relaunch() }));
 vi.mock('#lib/ipc/invoke.ts', () => ({ mustInvoke: (command: string) => mustInvoke(command) }));
 
-import { checkForUpdates, downloadAndInstall, managedUpgrade, isUpdateAvailable } from './updater';
+import {
+  checkForUpdates,
+  downloadAndInstall,
+  managedUpgrade,
+  isUpdateAvailable,
+  endOfLife,
+  showEndOfLifeModal,
+} from './updater';
+
+const SUPPORTED_OS = { endOfLife: false, osVersion: '27.0', minimumVersion: '14' };
+const MACOS_13 = { endOfLife: true, osVersion: '13.6', minimumVersion: '14' };
+
+beforeEach(() => {
+  getOsSupport.mockReset();
+  getOsSupport.mockResolvedValue(SUPPORTED_OS);
+  localStorage.clear();
+  endOfLife.set(null);
+  showEndOfLifeModal.set(false);
+});
+
+describe('checkForUpdates on an end-of-life macOS', () => {
+  beforeEach(() => {
+    getManagedInstall.mockReset();
+    getManagedInstall.mockResolvedValue({ managed: false, manager: null, upgradeCommand: null });
+    check.mockReset();
+    getOsSupport.mockResolvedValue(MACOS_13);
+  });
+
+  it('shows the end-of-life notice instead of offering the update', async () => {
+    check.mockResolvedValue({ available: true, version: '2.0.0', body: 'Notes' });
+
+    expect(await checkForUpdates(true)).toBe(false);
+    expect(get(showEndOfLifeModal)).toBe(true);
+    expect(get(endOfLife)).toEqual({ osVersion: '13.6', minimumVersion: '14' });
+    expect(get(isUpdateAvailable)).toBe(false);
+  });
+
+  it('stops contacting the update server after the notice', async () => {
+    check.mockResolvedValue({ available: true, version: '2.0.0' });
+    await checkForUpdates(true);
+    showEndOfLifeModal.set(false);
+
+    expect(await checkForUpdates(false)).toBe(false);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(get(showEndOfLifeModal)).toBe(false);
+  });
+
+  it('keeps checking quietly while no newer release exists', async () => {
+    check.mockResolvedValue(null);
+
+    expect(await checkForUpdates(true)).toBe(false);
+    expect(await checkForUpdates(true)).toBe(false);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(get(showEndOfLifeModal)).toBe(false);
+  });
+
+  it('never installs an update', async () => {
+    check.mockResolvedValue({
+      available: true,
+      version: '2.0.0',
+      download: vi.fn(),
+      install: vi.fn(),
+    });
+
+    await downloadAndInstall();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('checks as usual again once macOS is updated', async () => {
+    check.mockResolvedValue({ available: true, version: '2.0.0' });
+    await checkForUpdates(true);
+    getOsSupport.mockResolvedValue(SUPPORTED_OS);
+
+    expect(await checkForUpdates(true)).toBe(true);
+    expect(get(endOfLife)).toBeNull();
+    expect(get(isUpdateAvailable)).toBe(true);
+  });
+});
 
 const BREW = {
   managed: true,

@@ -150,6 +150,7 @@
   "about": {
     "title": "About",
     "managedUpdateAvailable": "Version {version} is available. To upgrade, run:",
+    "endOfLife": "Updates are off on this Mac: Echophrase now needs macOS {minimum} or later, and this Mac runs macOS {version}. This version keeps working.",
     "copied": "Copied",
     "copyCommand": "Copy upgrade command",
     "latest": "Latest",
@@ -600,6 +601,7 @@
     "gpuDirectml": "GPU Acceleration: DirectML (Windows)",
     "gpuCpu": "GPU Acceleration: CPU (slow - not recommended)",
     "gpuCoreml": "GPU Acceleration: Apple CoreML",
+    "gpuCpuByDesign": "Runs on the CPU: this model does not use the GPU on this device",
     "transformEnabled": "Transform: Post-processing LLM chain (enabled)",
     "transformDisabled": "Transform: Post-processing LLM chain (disabled)",
     "transformSetupNeeded": "Transform model needs to be downloaded - click to set up"
@@ -610,7 +612,12 @@
     "idleUnloadPrefix": "Idle for",
     "idleUnloadSuffix": "mins",
     "idleUnloadHint": "Off by default. When on, Echophrase frees the speech model's memory (including GPU memory) after this many minutes without recording, which helps when it sits in the tray while you game. The catch: the next recording has to reload the model, about 7 seconds on a typical GPU (longer on slower machines or the very first time on a new GPU), and it reloads while you talk.",
-    "idleUnloadMinutesAria": "Minutes of inactivity before the model is unloaded"
+    "idleUnloadMinutesAria": "Minutes of inactivity before the model is unloaded",
+    "oldModelLabel": "Old copy of {model}",
+    "oldModelHint": "The GPU version is in use, so this older CPU copy is no longer loaded. It is kept as a backup: it is used if the GPU version ever fails, or if you choose CPU in GPU Acceleration. Deleting it frees the space; it is downloaded again only if you ask for it.",
+    "oldModelDelete": "Delete",
+    "oldModelConfirmTitle": "Delete the old model copy?",
+    "oldModelConfirmMessage": "This deletes the older CPU copy of {model} ({size}). The GPU version keeps working. Without the old copy there is no backup if the GPU version fails, and choosing CPU will need the model downloaded again."
   },
   "gpu": {
     "title": "GPU Acceleration",
@@ -630,7 +637,8 @@
     "providerCpuReason": "Force CPU for potato devices - useful for battery savings or when GPU is busy elsewhere.",
     "tooltipAuto": "Echophrase enumerates all available devices at runtime and picks the fastest one (DirectML > CoreML > NPU > CPU).",
     "tooltipDirectml": "Built into Windows. Works with any GPU (NVIDIA, AMD, Intel).",
-    "tooltipCoreml": "Native Apple Silicon acceleration. Best performance on Mac.",
+    "tooltipCoreml": "Apple Core ML acceleration, for models that support it. Parakeet TDT v3 uses the GPU once its Model Update is installed; until then it runs on the CPU.",
+    "cpuByDesign": "The selected model runs on the CPU on this device, whichever option is chosen here.",
     "tooltipCpu": "WARNING: Not recommended. Very slow transcription speed and reduced accuracy. In all honesty, if you have to use CPU, this app will frustrate you ;)",
     "metalRequiresMacos13": "Metal GPU requires macOS 13 (Ventura) or later. Your Mac uses CPU mode instead.",
     "metalUnavailable": "Using CPU (Metal unavailable on this macOS version)",
@@ -651,8 +659,12 @@
     "reloading": "Reloading the model...",
     "failed": "The model update failed. It will be offered again the next time you start the app.",
     "notes": {
-      "parakeet-tdt-fast-decoder": "### Faster transcription\n- Longer dictations (around 30 seconds) transcribe up to 15% faster. Short ones stay as fast as they were.\n- Adds one small file (18 MB) to the model you already have. Nothing else is downloaded again."
-    }
+      "parakeet-tdt-fast-decoder": "### Faster transcription\n- Longer dictations (around 30 seconds) transcribe up to 15% faster. Short ones stay as fast as they were.\n- Adds one small file (18 MB) to the model you already have. Nothing else is downloaded again.",
+      "parakeet-tdt-coreml": "### Use your Mac's GPU\n- Transcription runs about 2.5 to 4x faster. Measured on an M5 Pro; the gain varies by Mac.\n- Downloads a version of this model built for Apple's GPU and Neural Engine (483 MB, from Hugging Face).\n- The model you already have stays as a backup. Once the GPU version is in use you can delete it in Settings > Optimization."
+    },
+    "showCurrentFinder": "Show current model in Finder",
+    "showCurrentExplorer": "Show current model in File Explorer",
+    "showCurrentFiles": "Show current model in file manager"
   },
   "update": {
     "managedLead": "Upgrade with your package manager:",
@@ -677,6 +689,12 @@
     "error": "Update failed",
     "retry": "Retry",
     "close": "Close"
+  },
+  "endOfLife": {
+    "title": "This is the last version for your Mac",
+    "subtitle": "macOS {version} is no longer supported",
+    "gotIt": "Got it",
+    "notes": "Echophrase now needs **macOS {minimum} or later**. This Mac runs macOS {version}, so this is the last version it can use.\n\n- This version keeps working exactly as it does today.\n- Echophrase stops checking for updates on this Mac.\n- To get new versions, update macOS, then use Check for Updates in Settings > About."
   },
   "whatsNew": {
     "title": "What's new",
@@ -804,7 +822,7 @@
     "model": "model, whisper, download, ai, transcription, distil, cohere, multilingual, chinese, japanese, korean, arabic",
     "customModel": "custom model, byo, onnx, import, huggingface",
     "gpu": "gpu, directml, acceleration, nvidia, graphics, vram",
-    "optimization": "optimization, memory, ram, unload, idle, model, gaming, vram",
+    "optimization": "optimization, memory, ram, unload, idle, model, gaming, vram, old model, delete model, free space, disk",
     "transform": "transform, grammar, ai, rewrite, rules, post-processing",
     "output": "output, clipboard, paste, copy, file, save, post-record",
     "audio": "audio, microphone, mic, input, device, recording device",

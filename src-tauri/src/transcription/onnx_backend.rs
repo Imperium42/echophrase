@@ -448,6 +448,13 @@ fn transcribe_parakeet_v3(model_id: &str, samples: &[f32]) -> Result<String> {
         return Err(anyhow!("ONNX Runtime is not available on this system"));
     }
 
+    // The GPU variant, when the user has installed it (`accelerated`). It does
+    // its own windowing for long audio. `None` falls through to ONNX below.
+    if let Some(text) = super::accelerated::transcribe(model_id, samples) {
+        crate::stop_timing::mark("inference");
+        return Ok(text);
+    }
+
     // Fast path: return cached model without acquiring the load lock.
     let fast = {
         let cache = CACHED_PARAKEET_TDT.lock();
@@ -1394,6 +1401,15 @@ pub fn preload_onnx_model(model_id: &str, app: &AppHandle) -> Result<()> {
             let load_started = std::time::Instant::now();
             emit_preload_status(app, "loading", 0, None);
 
+            // The GPU variant replaces the ONNX load when it is installed: the
+            // ONNX model (about 2.7 GB in memory) is then loaded only if the
+            // variant ever fails.
+            if super::accelerated::preload(model_id).is_some() {
+                let elapsed = load_started.elapsed();
+                emit_preload_status(app, "done", elapsed.as_millis() as u64, None);
+                return Ok(());
+            }
+
             // Spawn a heartbeat thread that emits "loading" every 5s
             let app_hb = app.clone();
             let model_id_hb = model_id.to_string();
@@ -1597,6 +1613,7 @@ pub fn preload_onnx_model(model_id: &str, app: &AppHandle) -> Result<()> {
 
 /// Clear the ONNX session cache
 pub fn clear_onnx_cache() {
+    super::accelerated::unload();
     {
         let mut cache = CACHED_ONNX_SESSION.lock();
         *cache = None;

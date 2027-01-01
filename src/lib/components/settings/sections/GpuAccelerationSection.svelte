@@ -45,6 +45,7 @@ SPDX-License-Identifier: MPL-2.0
     providers: ExecutionProviderStatus[];
     status_message: string;
     is_cpu_fallback: boolean;
+    cpu_by_design?: boolean;
   }
 
   let epStatus = $state<ExecutionProviderSelection | null>(null);
@@ -173,6 +174,16 @@ SPDX-License-Identifier: MPL-2.0
       // 'auto' clears the override; Rust translates it to execution_provider = None
       await invoke('set_preferred_execution_provider', { provider });
       selectError = null;
+      // Keep the main chip and the Active row in step with the new choice.
+      await executionProviderStore.refresh();
+      const fresh = await invoke<ExecutionProviderSelection>('get_execution_provider');
+      if (epStatus)
+        epStatus = {
+          ...epStatus,
+          active: fresh.active,
+          cpu_by_design: fresh.cpu_by_design,
+          is_cpu_fallback: fresh.is_cpu_fallback,
+        };
     } catch (err) {
       console.error('[GpuAcceleration] Failed to set provider:', err);
       selectError = String(err);
@@ -197,6 +208,9 @@ SPDX-License-Identifier: MPL-2.0
           : epStatus.active}
       </span>
     </div>
+    {#if epStatus.cpu_by_design}
+      <p class="ep-item-reason by-design-note">{t('gpu.cpuByDesign')}</p>
+    {/if}
 
     <div class="ep-list">
       <!-- Auto (recommended) - clears the override -->
@@ -438,6 +452,11 @@ SPDX-License-Identifier: MPL-2.0
     font-weight: 500;
     background: rgba(34, 197, 94, 0.15);
     color: #4ade80;
+  }
+
+  .by-design-note {
+    margin: 0 0 0.5rem 0.625rem;
+    text-wrap: pretty;
   }
 
   .ep-item-reason {

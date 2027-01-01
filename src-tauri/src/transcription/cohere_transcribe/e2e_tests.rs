@@ -651,7 +651,30 @@ async fn missing_or_damaged_fp16_encoder_falls_back_to_the_cpu() {
     }
 }
 
-/// Load time and latency of the three speech models on the same clips, through
+/// The highest memory footprint this process has had, as Activity Monitor
+/// counts it. It never falls, so run one model per process
+/// (`ECHOPHRASE_BENCH_MODEL`) and name the clips shortest first.
+#[cfg(target_os = "macos")]
+fn peak_ram() -> String {
+    // SAFETY: `info` is a zeroed `rusage_info_v4`, the struct this flavor fills.
+    let peak = unsafe {
+        let mut info: libc::rusage_info_v4 = std::mem::zeroed();
+        let buffer = (&raw mut info).cast();
+        match libc::proc_pid_rusage(libc::getpid(), libc::RUSAGE_INFO_V4, buffer) {
+            0 => Some(info.ri_lifetime_max_phys_footprint),
+            _ => None,
+        }
+    };
+    peak.map_or("unknown".into(), |bytes| format!("{} MB", bytes >> 20))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn peak_ram() -> String {
+    "not measured".into()
+}
+
+/// Load time, latency and peak memory of every speech model in the registry
+/// (`ECHOPHRASE_BENCH_TEXT=1` also prints each transcript), through
 /// the app's own path (no capture, no paste). Prints a table for BENCHMARKS.md;
 /// build with `--release`. Clips: `ECHOPHRASE_BENCH_CLIPS`, a folder of WAVs.
 #[tokio::test]
@@ -673,16 +696,15 @@ async fn bench_speech_models() {
     clips.sort();
 
     let only = std::env::var("ECHOPHRASE_BENCH_MODEL").ok();
-    for (model_id, provider) in [
-        (MODEL_ID, None),
-        (MODEL_ID, Some("cpu")),
-        (PARAKEET_ID, None),
-        ("qwen3-asr-0.6b", None),
-    ] {
+    // Every speech model in the registry, on the default provider and on the
+    // CPU, so a new model is measured with no change here.
+    let speech_models = crate::models::MODEL_REGISTRY
+        .iter()
+        .filter(|entry| matches!(entry.category, crate::models::ModelCategory::Transcription));
+    for (entry, provider) in speech_models.flat_map(|entry| [(entry, None), (entry, Some("cpu"))]) {
+        let model_id = entry.id;
         let label = format!("{model_id} ({})", provider.unwrap_or("default provider"));
-        let downloaded =
-            crate::models::get_model_info(model_id).is_some_and(|entry| entry.is_downloaded());
-        if !downloaded || only.as_ref().is_some_and(|only| !label.contains(only)) {
+        if !entry.is_downloaded() || only.as_ref().is_some_and(|only| !label.contains(only)) {
             println!("SKIP: {label}");
             continue;
         }
@@ -694,7 +716,11 @@ async fn bench_speech_models() {
         // The first call loads the model; the short clip adds little to it.
         let started = std::time::Instant::now();
         transcribe_in_app(&repo_fixture()).await;
-        println!("[{label}] load + first clip {:?}", started.elapsed());
+        println!(
+            "[{label}] load + first clip {:?}, peak RAM {}",
+            started.elapsed(),
+            peak_ram()
+        );
 
         for clip in &clips {
             let samples = AudioSource::from_path(clip)
@@ -712,13 +738,17 @@ async fn bench_speech_models() {
             }
             millis.sort_by(f64::total_cmp);
             println!(
-                "[{label}] {} {seconds:.1}s: median {:.0} ms (min {:.0}, max {:.0}), {} words",
+                "[{label}] {} {seconds:.1}s: median {:.0} ms (min {:.0}, max {:.0}), {} words, peak RAM {}",
                 clip.file_name().unwrap_or_default().to_string_lossy(),
                 millis[RUNS / 2],
                 millis[0],
                 millis[RUNS - 1],
-                normalized(&text).len()
+                normalized(&text).len(),
+                peak_ram()
             );
+            if std::env::var_os("ECHOPHRASE_BENCH_TEXT").is_some() {
+                println!("[{label}] text: {text}");
+            }
         }
         if let Ok(seconds) = std::env::var("ECHOPHRASE_BENCH_HOLD") {
             // Time to read this process's memory from outside.

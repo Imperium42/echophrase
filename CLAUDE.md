@@ -57,7 +57,7 @@ cd src-tauri && cargo add <crate>  # Add Rust crate
 - **Backend**: Tauri 2.0 (Rust 2024 edition)
 - **ML Frameworks**: Trait-based backends - Candle (safetensors), ONNX Runtime (parakeet-rs for NVIDIA TDT)
 - **Audio**: `crates/echo-audio` (shared audio core: cpal capture, resampling, WAV I/O, AudioSource) + Voice Activity Detection (self-implemented Silero VAD V5). Live capture is fully in-memory on all platforms - no temp WAVs.
-- **GPU**: DirectML (Windows), CoreML (macOS); Linux/WSL is CPU-only. There is no CUDA. ORT is loaded dynamically via ort `load-dynamic`
+- **GPU**: DirectML (Windows); Linux/WSL is CPU-only. macOS: Parakeet and Cohere Transcribe run on the CPU (their loaders get no CoreML provider), only Qwen3-ASR and custom ONNX models register CoreML. `execution_provider::runs_on` is the one rule for what a model really runs on, and the UI label uses it. There is no CUDA. ORT is loaded dynamically via ort `load-dynamic`
 - **No server, no account**: since the v1.0.0 open-source move, the app is fully free and local. There is no login, tier, trial, payment, heartbeat, MOTD or server cloud sync. The only network calls are model downloads (huggingface.co) and the CrabNebula updater (cdn.crabnebula.app). There is no telemetry or analytics (removed 2026-11-23); see [TELEMETRY.md](TELEMETRY.md).
 - **Icons**: import `<Icon>` from `#lib/icons` only - never directly from `@lucide/svelte` or `simple-icons`. Add new icons to `src/lib/icons/registry.ts` (Lucide v1 for functional, Simple Icons for brand logos).
 - **Styling**: Tailwind CSS 4.x
@@ -133,14 +133,14 @@ model_detection/        # Auto model selection
 2. **VAD** (optional): Silero VAD V5 detects speech segments (self-implemented with ort)
 3. **Backend selection**: TranscriptionBackend trait dispatches to appropriate backend
 4. **Preprocessing**: Audio → 16kHz mono → mel spectrogram (128 bins for Parakeet, Qwen3-ASR and Cohere Transcribe, each with its own recipe; disabled Candle Whisper takes 80 or 128)
-5. **Inference**: GPU-accelerated (DirectML on Windows, CoreML/Metal on macOS), CPU on Linux/WSL
+5. **Inference**: GPU-accelerated on Windows (DirectML); CPU on Linux/WSL and, for Parakeet and Cohere Transcribe, on macOS
 6. **Output**: Transcription → clipboard or paste-at-cursor
 
 ### Model Support
 
 | Backend | Models | Format | GPU Provider | VRAM |
 |---------|--------|--------|--------------|------|
-| parakeet-rs | NVIDIA Parakeet-TDT 0.6B v3 (default), Parakeet Lite 120M | ONNX (TDT decode) | DirectML/CoreML/CPU | 2GB |
+| parakeet-rs | NVIDIA Parakeet-TDT 0.6B v3 (default), Parakeet Lite 120M | ONNX (TDT decode) | DirectML/CPU (CPU on macOS) | 2GB |
 | Qwen3-ASR | Qwen3-ASR 0.6B | ONNX | DirectML/CoreML/CPU | Varies |
 | Cohere Transcribe | Cohere Transcribe 2 Nano (450M, 14 languages) | ONNX (fp16 encoder on DirectML, int8 on CPU) | DirectML (encoder only)/CPU; no CoreML | ~1.3GB, optional |
 | Candle | Whisper (disabled: `ONNX_ONLY_MODE = true` in `src/lib/types/models.ts`; registry entry kept as a template) | safetensors | Metal/CPU | 2-6GB |
@@ -266,8 +266,8 @@ Why there is no CUDA, and what was removed: [ADR 0001: no CUDA](https://docs.ech
 
 ### macOS (Apple Silicon)
 - Apple Silicon required (M1/M2/M3/M4) - Intel Macs not supported
-- macOS 13.3+ (`minimumSystemVersion` in `tauri.conf.json5`; ORT 1.24 needs C++20 `std::to_chars`)
-- Metal GPU acceleration via ONNX Runtime
+- macOS 14+ is the supported minimum (the Core ML Parakeet models need 14.0; ADR 0011). `minimumSystemVersion` in `tauri.conf.json5` stays at 13.3 on purpose: older installs on macOS 13 have no OS check in their updater, so the release they update to must still launch there. It then shows the end-of-life notice and stops checking for updates (`commands/os_support.rs`, `stores/updater.ts`). Never raise `minimumSystemVersion` without solving that first
+- Parakeet TDT v3 runs on the GPU through Core ML once the user accepts its Model Update (`transcription/coreml_parakeet`, reached through `transcription/accelerated.rs`; files from `models/updates.rs`, never downloaded without the prompt: ADR 0010). Without it, Parakeet and Cohere Transcribe run on the CPU. Measured 2027-01-01 on an M5 Pro, 30 s clip: 0.45 s CPU, 0.18 s Core ML. CoreML through ONNX Runtime is registered only for Qwen3-ASR and custom ONNX models, and how much of those graphs it takes is not measured
 
 ### ONNX Runtime (load-dynamic, auto-installed for dev)
 

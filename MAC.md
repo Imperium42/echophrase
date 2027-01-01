@@ -2,7 +2,7 @@
 
 ## Supported Hardware
 
-**Apple Silicon Macs only (M1 or later, macOS 13+)**
+**Apple Silicon Macs only (M1 or later, macOS 14+)**
 
 Intel Macs are **not supported**. We tested extensively on a 2017 MacBook Air (macOS 12.6, Intel x86_64) and explored every option:
 
@@ -18,7 +18,9 @@ Users on Intel Macs can browse the UI but recording is disabled with an explanat
 | Backend | API | Notes |
 |---------|-----|-------|
 | Candle | Metal | `Device::new_metal(0)` - requires macOS 13+ |
-| ONNX | CoreML EP | Requires macOS 13.3+ (ORT dylib requirement) |
+| ONNX: Qwen3-ASR, custom models | CoreML EP | Requires macOS 13.3+ (ORT dylib requirement). How much of the graph CoreML takes is not measured |
+| Parakeet TDT v3, Core ML variant | Core ML (encoder on the GPU) | Optional Model Update (483 MB), macOS 14+. Falls back to the ONNX CPU path if it fails. `transcription/coreml_parakeet` |
+| ONNX: Parakeet, Cohere Transcribe | none (CPU) | Their loaders get no CoreML provider. The app labels them CPU |
 
 ## WKWebView / Safari Quirks
 
@@ -78,8 +80,10 @@ To do only that step: `bun run setup:ort`.
 
 | Feature | Minimum macOS | Notes |
 |---------|--------------|-------|
-| App (shipped minimum) | 13.3+ | `minimumSystemVersion` in `tauri.conf.json5` |
+| App (supported minimum) | 14.0+ | ADR 0011. macOS 13 gets an end-of-life notice and no further updates |
+| App (still launches on) | 13.3+ | `minimumSystemVersion` in `tauri.conf.json5`: kept at 13.3 so an install on macOS 13 that updates can still start and show the notice |
+| Core ML Parakeet models | 14.0+ | The model files are Core ML spec version 8 (`availability.macOS = 14.0`) |
 | Tailwind v4 gradients (oklab) | 13.1+ | Safari 16.2 |
 | Metal GPU (Candle) | 13.0+ | MTLDevice.architecture selector |
 | ONNX Runtime 1.24.x | 13.3+ | C++20 std::to_chars |
-| **Full functionality** | **13.3+** | **Apple Silicon required** |
+| **Full functionality** | **14.0+** | **Apple Silicon required** |

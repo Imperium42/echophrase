@@ -89,6 +89,12 @@ impl ModelRegistryEntry {
     /// For bundled models, resolves the on-disk resource directory and asks
     /// the checker. For DLC models, uses the standard HF cache lookup.
     pub fn is_downloaded(&self) -> bool {
+        // An installed, working accelerated variant stands in for the model's
+        // own files, which the user may have deleted (Settings > Optimization).
+        let provider = crate::transcription::onnx_backend::get_preferred_provider();
+        if crate::transcription::accelerated::available(self.id, provider) {
+            return true;
+        }
         if self.bundled {
             return match resolve_bundled_resource_dir(self) {
                 Some(dir) => self.checker.is_downloaded(&dir),

@@ -554,3 +554,21 @@ plus `flush()`.
 - parakeet-rs 0.4.4 pins `ort` to exactly 2.0.0-rc.15. It loaded our ONNX
   Runtime 1.24.4 and DirectML 1.15.4 without changes in the spike, and the
   opset 23 export ran on DirectML.
+
+## Parakeet TDT v3 on Apple Silicon: CPU vs Core ML (2027-01-01)
+
+One Apple M5 Pro (24 GB, macOS 27.0.1), release build, through the app's own loader (`bench_speech_models`), median of 7 warm runs. Clips are synthesized speech (`say -r 170`), so accuracy here is only a word-count sanity check, not a word error rate. CPU is ONNX Runtime; Core ML is `transcription/coreml_parakeet` with the encoder on the GPU.
+
+| Clip | CPU | Core ML | Ratio |
+|---|---:|---:|---:|
+| 5 s | 89 ms | 35 ms | 2.5x |
+| 15 s | 231 ms | 59 ms | 3.9x |
+| 30 s | 453 ms | 176 ms | 2.6x |
+| 60 s | 922 ms | 291 ms | 3.2x |
+| 3 min 54 s | 3606 ms | 1040 ms | 3.5x |
+
+- Load plus first clip: 3.2 s CPU, 4.6 s Core ML.
+- Peak process memory (`ri_lifetime_max_phys_footprint`): 2747 MB CPU, 198 MB Core ML. The Core ML figure may not count memory held on the GPU side.
+- Not measured: other Macs, real recorded speech, a cold first load, clips over 4 minutes.
+
+Repro: `ECHOPHRASE_BENCH_CLIPS=<dir of 16 kHz wavs> ECHOPHRASE_BENCH_MODEL=parakeet-tdt-0.6b-v3 cargo test -p echophrase --release --lib cohere_transcribe::e2e_tests::bench_speech_models -- --ignored --nocapture --test-threads=1` (needs `ORT_DYLIB_PATH`; the Core ML rows need the Model Update installed).

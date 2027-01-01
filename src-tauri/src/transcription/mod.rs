@@ -2,11 +2,14 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+pub mod accelerated;
 pub mod backend;
 // pub mod ct2_whisper;  // Disabled - migrating to Candle backend
 pub mod candle_whisper;
 pub mod chunking;
 pub mod cohere_transcribe;
+#[cfg(target_os = "macos")]
+pub mod coreml_parakeet;
 pub mod crash_guard;
 pub mod execution_provider;
 pub mod idle;
