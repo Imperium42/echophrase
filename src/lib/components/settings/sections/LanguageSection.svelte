@@ -153,22 +153,6 @@ SPDX-License-Identifier: MPL-2.0
       <HintTooltip hint={t('languageSettings.spokenHint')} />
     </span>
     <div class="spoken-control">
-      {#each spoken as code (code)}
-        <span class="language-chip" use:tooltip={{ text: languageLabel(code, locale.current) }}>
-          {languageName(code, locale.current)}
-          <button
-            class="chip-remove"
-            aria-label={t('languageSettings.spokenRemove', {
-              language: languageName(code, locale.current),
-            })}
-            onclick={() => removeLanguage(code)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-              <path stroke-linecap="round" stroke-width="2.5" d="M6 6l12 12M18 6L6 18"></path>
-            </svg>
-          </button>
-        </span>
-      {/each}
       {#if spoken.length < MAX_SPOKEN_LANGUAGES && offered.length > 0}
         <div class="select-wrapper add-wrapper">
           <select
@@ -207,6 +191,26 @@ SPDX-License-Identifier: MPL-2.0
       {/if}
     </div>
   </div>
+  {#if spoken.length > 0}
+    <div class="spoken-chips">
+      {#each spoken as code (code)}
+        <span class="language-chip" use:tooltip={{ text: languageLabel(code, locale.current) }}>
+          {languageName(code, locale.current)}
+          <button
+            class="chip-remove"
+            aria-label={t('languageSettings.spokenRemove', {
+              language: languageName(code, locale.current),
+            })}
+            onclick={() => removeLanguage(code)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-width="2.5" d="M6 6l12 12M18 6L6 18"></path>
+            </svg>
+          </button>
+        </span>
+      {/each}
+    </div>
+  {/if}
   {#if model && missing.length > 0}
     <p class="spoken-note missing" role="status">
       <Icon name="warning" size={14} class="inline align-text-bottom text-amber-300" />
@@ -275,25 +279,25 @@ SPDX-License-Identifier: MPL-2.0
     background: rgba(255, 255, 255, 0.08);
   }
 
-  /* Chips wrap under each other in a narrow window; the label stays on the first line. */
-  .spoken-row {
-    align-items: flex-start;
-  }
-
   .spoken-label {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    flex-shrink: 0;
-    padding-top: 0.25rem;
   }
 
   .spoken-control {
     display: flex;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  /* The chosen languages sit on their own row(s), under the "Add a language" menu. */
+  .spoken-chips {
+    display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.375rem;
-    min-width: 0;
+    margin-bottom: 0.375rem;
   }
 
   .language-chip {

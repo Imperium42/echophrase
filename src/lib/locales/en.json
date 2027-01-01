@@ -294,8 +294,7 @@
     "step3": "Come back here - it updates automatically",
     "openSettings": "Open Settings",
     "notNow": "Not now",
-    "needsRestart": "Toggle already on? Restart Echophrase to finish - macOS only reports this change to apps at launch.",
-    "clipboardFallback": "Or skip it: your transcript is already on the clipboard."
+    "needsRestart": "Toggle already on? Restart Echophrase to finish - macOS only reports this change to apps at launch."
   },
   "accessibility": {
     "title": "Accessibility",
@@ -701,8 +700,8 @@
     "spokenNoteOne": "Always transcribes as {language}.",
     "spokenNoteSeveral": "The model detects the language of each dictation by itself. It cannot be limited to these languages.",
     "spokenNoteModelDetects": "{model} detects the language by itself. It cannot be told one.",
-    "spokenNoteMixed": "{model} is weak at switching language inside one sentence. {better} handles it better.",
-    "spokenNoteMixedNoBetter": "{model} is weak at switching language inside one sentence.",
+    "spokenNoteMixed": "Mixing languages mid-sentence? Try {better}.",
+    "spokenNoteMixedNoBetter": "{model} is weak at mixing languages mid-sentence.",
     "spokenWarningMissing": "{model} does not know {languages}.",
     "spokenChooseModel": "Choose a model",
     "beta": "BETA",

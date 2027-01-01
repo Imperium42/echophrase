@@ -251,7 +251,8 @@ SPDX-License-Identifier: MPL-2.0
             {$rightProjection?.label ?? ''}
           </div>
           <p
-            class="preview-text {projectionSizeClass} font-normal leading-relaxed text-left whitespace-pre-wrap break-words text-amber-200/90 max-h-[32vh] overflow-y-auto custom-scrollbar"
+            class="preview-text {projectionSizeClass} font-normal leading-relaxed text-left whitespace-pre-wrap break-words text-amber-200/90 overflow-y-auto custom-scrollbar"
+            style="max-height: max(4rem, calc(50vh / var(--ui-zoom, 1) - 13rem));"
           >
             {#if $rightProjection?.segments}
               {#each $rightProjection.segments as segment, i (i)}{#if segment.changed}<mark

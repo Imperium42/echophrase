@@ -84,6 +84,10 @@
       // by CI when secrets are configured) overrides this for Developer ID
       // signing + notarization. See .github/workflows/release.yml.
       "signingIdentity": "-",
+      // Off by default: an ad-hoc signed app with Hardened Runtime refuses to load
+      // libonnxruntime.dylib (no shared Team ID). release.yml turns it on with
+      // `--config` when it signs with a Developer ID (notarization requires it).
+      "hardenedRuntime": false,
       // libonnxruntime.dylib is staged by CI into macos-frameworks/ before
       // `tauri build`. Kept OUT of resources/ on purpose so the cross-platform
       // bundle.resources glob doesn't duplicate the dylib into Contents/Resources/.

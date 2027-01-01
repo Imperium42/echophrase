@@ -23,6 +23,7 @@ import { planOutputModes, fileOutputModes } from '#lib/utils/outputPlan.ts';
 import { transcribedFileName, baseName } from '#lib/stores/transcribedFile.ts';
 import { getAudioFileSupport, checkFilePaths, fileExtension } from '#lib/utils/audioFileSupport.ts';
 import { devLog } from '#lib/utils/devLog.ts';
+import { ensureRecordingPermissions } from '#lib/composables/ensureRecordingPermissions.ts';
 import { addOutputToast } from '#lib/stores/outputToasts.ts';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { InvokeArgs } from '@tauri-apps/api/core';
@@ -450,6 +451,16 @@ export function useRecording(
     serverStatus.set('error');
   }
 
+  /** False when a permission is missing; the user has then been told. */
+  async function hasRecordingPermissions(): Promise<boolean> {
+    const gate = await ensureRecordingPermissions(resolveOutputModes(get(tauriSettings)));
+    if (gate === 'mic-denied') {
+      errorMessage.set(translate('errors.micPermissionDenied'));
+      setTimeout(() => errorMessage.set(''), 5000);
+    }
+    return gate === 'ok';
+  }
+
   async function startRecording() {
     console.log('🎙️ Starting recording (model existence already verified)...');
 
@@ -460,6 +471,8 @@ export function useRecording(
       setTimeout(() => errorMessage.set(''), 5000);
       return;
     }
+
+    if (!(await hasRecordingPermissions())) return;
 
     try {
       // One in-memory Rust recorder on every platform (echo-audio/cpal).
@@ -947,6 +960,8 @@ export function useRecording(
       setTimeout(() => errorMessage.set(''), 5000);
       return;
     }
+
+    if (!(await hasRecordingPermissions())) return;
 
     // Claim this call's own generation. Any cleanup/listener callback whose
     // captured id no longer matches openMicSessionGeneration belongs to a

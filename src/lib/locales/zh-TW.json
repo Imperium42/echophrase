@@ -294,8 +294,7 @@
     "step3": "回到這裡 - 應用程式會自動偵測變更",
     "openSettings": "開啟設定",
     "notNow": "暫時不要",
-    "needsRestart": "開關已開啟卻仍無效？請重新啟動 Echophrase - macOS 只會在應用程式啟動時回報此變更。",
-    "clipboardFallback": "也可略過：轉錄內容已複製到剪貼板。"
+    "needsRestart": "開關已開啟卻仍無效？請重新啟動 Echophrase - macOS 只會在應用程式啟動時回報此變更。"
   },
   "accessibility": {
     "title": "無障礙",
@@ -701,8 +700,8 @@
     "spokenNoteOne": "一律以{language}轉錄。",
     "spokenNoteSeveral": "模型會自行判斷每次聽寫的語言，無法限定只用這幾種語言。",
     "spokenNoteModelDetects": "{model} 會自行判斷語言，無法指定。",
-    "spokenNoteMixed": "{model} 不擅長處理同一句話裡切換語言，{better} 的效果較好。",
-    "spokenNoteMixedNoBetter": "{model} 不擅長處理同一句話裡切換語言。",
+    "spokenNoteMixed": "一句話中混用語言？建議改用 {better}。",
+    "spokenNoteMixedNoBetter": "{model} 不擅長在一句話中混用語言。",
     "spokenWarningMissing": "{model} 不支援{languages}。",
     "spokenChooseModel": "選擇模型",
     "beta": "測試版",

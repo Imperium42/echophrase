@@ -5,7 +5,7 @@ All notable changes to Echophrase will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. Uses the GPU on Windows and the CPU on macOS. On Windows and macOS it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU or an Apple chip.
+- New optional model: Cohere Transcribe 2 Nano. 14 languages including Chinese, Japanese, Korean and Arabic, and it leaves out "um" and repeated words by itself when Remove Filler Words is on. On Windows and macOS it is the automatic pick for new installs on a Chinese, Japanese, Korean, Arabic or Vietnamese system with a 4 GB+ GPU or an Apple chip. Fair warning: Nano wants a beefy rig with both a decent GPU+CPU. Even the bravest potatoes may not be able to handle it.
 - Spoken Languages in Settings > Language: pick the languages you dictate in, from every language the models know (39, up from 15). One language is always used as is; with several, the model works out the language by itself. You get a warning when the selected model does not know one of them. A new install starts with the languages of your system and keyboards.
 - The model list has a Languages filter, filled in from your Spoken Languages, and a Hardware filter. Models that do not match are folded away with the reason, and the Recommended badge follows the languages you picked.
 - History shows a small tag when a text rule changed your transcript, such as number words turned into digits, or when the model left out filler words itself. Hover a rule's tag to see the text as it was, with the changed words marked, and click a tag to open its setting.
@@ -20,6 +20,8 @@ All notable changes to Echophrase will be documented in this file.
 - A file that cannot be read now suggests more formats to convert to (MP3, M4A, FLAC or WAV).
 
 ### Fixed
+- Long transcripts in History no longer run underneath the model name at the bottom of the window.
+- macOS: missing microphone or paste permissions are now asked for as soon as you press record, not after you release.
 - Choosing English as the spoken language is remembered after a restart. It used to go back to Auto-detect every time.
 - Qwen3-ASR no longer adds a stray "Current." or "None" for a silent part of a long recording or file.
 - Japanese transcripts no longer have their kanji changed by the Chinese script setting.
@@ -30,6 +32,7 @@ All notable changes to Echophrase will be documented in this file.
 - About: the link tooltips stay inside the window.
 
 ### Developers
+- Mac builds made without a signing certificate can transcribe again: they failed with "ONNX Runtime is not available" because Hardened Runtime blocked the bundled library. It is now only turned on for Developer ID signed releases.
 - `use:tooltip` (`src/lib/actions/tooltip.ts`) and `placeTooltip` are the one way to show and place a tooltip.
 - `applyTextRules` is the one place the text rules run, and it reports which ones changed the text.
 - `languageCodes` on a model in `models.ts` lists its languages. The backend's lists are in `model_detection/languages.rs`; a test keeps the two the same.
