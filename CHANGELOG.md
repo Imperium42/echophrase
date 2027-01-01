@@ -8,6 +8,7 @@ All notable changes to Echophrase will be documented in this file.
 - macOS: Parakeet TDT v3 and Cohere Transcribe 2 Nano can now use your Mac's GPU, with far less memory: Parakeet is about 2.5 to 4x faster and Cohere about 1.8 to 2.4x (measured on an M5 Pro). The app offers it as a Model Update for the model you use (483 MB for Parakeet, 454 MB for Cohere) and downloads nothing until you accept. Needs macOS 14 or later; if the GPU path ever fails, dictation carries on using the CPU. The older copy of the model stays as a backup, and once the GPU version is in use you can delete it in Settings > Optimization to free the space.
 
 ### Improved
+- macOS: the welcome tour can no longer be skipped past the permissions step by accident. Skip appears once you have answered the microphone prompt and picked how transcripts are pasted.
 - macOS 13 is no longer supported, and this is the last version for it. It keeps working; when a newer version comes out, the app tells you once and stops checking for updates on that Mac. Update to macOS 14 or later to get new versions.
 
 ### Fixed
