@@ -592,3 +592,24 @@ Same machine, clips and method as the Parakeet section above. CPU is ONNX Runtim
 - Not measured: other Macs, real recorded speech, other languages, a first load after a macOS update.
 
 Repro: as above with `ECHOPHRASE_BENCH_MODEL=cohere-transcribe-2-nano`. Transcript comparison: the ignored test `coreml_cohere::tests::agrees_with_the_onnx_engine`.
+
+### Our own decoder (2027-01-02)
+
+The Core ML decoder model took most of the time (218 of 262 ms on the 30 s clip, 1.5 ms per token). `transcription/coreml_cohere/decoder` replaces it: the same computation from the same weight file, as integer arithmetic on the CPU's fast cores (design and reasons in that module's docs). The encoder and the cross-attention projection are still Core ML. Same machine, clips and method; both columns measured the same day, the Core ML decoder through `ECHOPHRASE_COREML_DECODER=1`.
+
+| Clip | Core ML decoder | Our decoder | Ratio |
+|---|---:|---:|---:|
+| 5 s | 88 ms | 47 ms | 1.9x |
+| 15 s | 154 ms | 82 ms | 1.9x |
+| 30 s | 257 ms | 128 ms | 2.0x |
+| 60 s | 524 ms | 193 ms | 2.7x |
+| 3 min 54 s | 2057 ms | 542 ms | 3.8x |
+
+- Run to run these move by about 5% (two runs: 47/48, 81/83, 125/132, 191/195, 536/548 ms).
+- Where the time goes at 30 s: features 7 ms, encoder 24 to 31 ms, projection 3 ms, copying its output 1.4 ms, decoding 80 ms (137 steps of 0.59 ms). The encoder always runs its fixed 35 s shape, so a 5 s clip still pays 29 ms before the first token: that is the floor for short clips. The GPU is also slower after a pause: 24 ms back to back, 31 ms with 40 ms or more between runs.
+- One step of the decoder reads 72 MB of weights. The matrix passes alone take 0.42 ms on five threads; the same passes as Metal compute kernels took 0.72 ms (and 0.91 ms when each step is submitted on its own), which is why the decoder is on the CPU. A whole step takes 0.59 ms on five threads (all five fastest cores of this Mac, the default) and 0.60 ms on eight.
+- Long recordings gain more because the clips are encoded on a second thread while the decoder works, and the decoder advances up to four clips in one pass over the weights.
+- Load plus first clip: 2.0 s with either decoder. Peak process memory: 339 MB at 5 s to 393 MB at 3 min 54 s (Core ML decoder: 276 to 307 MB). The difference is the 76 MB weight file, held in memory.
+- Transcripts against the Core ML decoder (`coreml_cohere::tests::text_matches_the_core_ml_decoder`): 362 of 365 clips identical (the 5 bench clips and 360 short cuts, 17,857 words). The three differences are near ties: two in the last word of a clip cut mid-word ("spread." for "spreadsheet.", a dropped "it."), one "6.30" for "6 30".
+- Scores against the Core ML decoder (`logits_match_the_core_ml_decoder`): over 551 steps the largest difference in any token's score is 0.22 (mean of the per-step largest 0.095), and the best token is the same in every step. Core ML computes in Float16; ours is exact integer sums of 16-bit activations.
+- Not measured: any other Mac (M1 to M4, or one with fewer fast cores), macOS 14 to 26, real recorded speech, other languages, a Mac under memory pressure or on battery in Low Power Mode.

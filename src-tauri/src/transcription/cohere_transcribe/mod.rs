@@ -53,6 +53,20 @@ pub(super) trait ClipEngine {
         language: Option<&str>,
         clean: bool,
     ) -> Result<String>;
+
+    /// Transcribe the clips of one recording: their texts, in the same order.
+    /// An engine that can work on several clips at once overrides this.
+    fn transcribe_all(
+        &mut self,
+        clips: &[&[f32]],
+        language: Option<&str>,
+        clean: bool,
+    ) -> Result<Vec<String>> {
+        clips
+            .iter()
+            .map(|clip| self.transcribe(clip, language, clean))
+            .collect()
+    }
 }
 
 const SAMPLE_RATE: usize = echo_audio::TARGET_SAMPLE_RATE as usize;
@@ -225,10 +239,12 @@ pub(super) fn run(
     }
 
     // An empty chunk is not retried: here it means the model heard no speech.
-    let text = chunking::drop_silent_chunks(plan_chunks(samples), samples)
+    let clips: Vec<&[f32]> = chunking::drop_silent_chunks(plan_chunks(samples), samples)
         .into_iter()
-        .map(|range| engine.transcribe(&samples[range], language, options.clean))
-        .collect::<Result<Vec<String>>>()?
+        .map(|range| &samples[range])
+        .collect();
+    let text = engine
+        .transcribe_all(&clips, language, options.clean)?
         .iter()
         .fold(String::new(), |joined, part| join_texts(joined, part));
 
