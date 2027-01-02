@@ -44,7 +44,7 @@
     "lint": "bunx --bun eslint src",
     "lint:fix": "bunx --bun eslint src --fix",
     "format": "bunx --bun prettier --write \"src/**/*.{js,ts,svelte,css,md,json}\"",
-    "format:check": "bunx --bun prettier --check src/**/*.{js,ts,svelte,css,md}",
+    "format:check": "bunx --bun prettier --check \"src/**/*.{js,ts,svelte,css,md}\"",
     "env:validate": "bun scripts/env/validate.mjs",
     "env:check-deps": "bun scripts/env/validate.mjs --check-paths",
     "tauri": "tauri",

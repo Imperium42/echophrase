@@ -14,6 +14,7 @@ import {
   convertSpokenPunctuation,
   fixBrandName,
 } from './useTranscriptFormatter';
+import { applyEnglishSpellingSetting } from '#lib/utils/britishSpelling.ts';
 
 /** The settings subset the live preview formats with. */
 interface PreviewFormatSettings {
@@ -21,6 +22,8 @@ interface PreviewFormatSettings {
   remove_filler_words?: boolean;
   use_numeric_digits?: boolean;
   convert_spoken_punctuation?: boolean;
+  english_spelling?: string;
+  spoken_languages?: string[];
 }
 
 const WORDS_PER_PAGE = 30;
@@ -214,6 +217,9 @@ export function useRealtimePreview(): RealtimePreview {
       if (settings?.convert_spoken_punctuation !== false) {
         processedText = convertSpokenPunctuation(processedText);
       }
+
+      // UK spelling if chosen (default: US, which leaves the text alone)
+      processedText = applyEnglishSpellingSetting(processedText, settings);
 
       // Apply number-to-digit conversion if enabled
       if (settings?.use_numeric_digits === true) {

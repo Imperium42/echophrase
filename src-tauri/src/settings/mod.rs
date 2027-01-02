@@ -53,6 +53,18 @@ fn default_hotkey_mode() -> String {
     "hybrid".to_string()
 }
 
+fn default_english_spelling() -> String {
+    "us".to_string()
+}
+
+/// "uk" in any case stays; anything else is the default.
+fn normalize_english_spelling(spelling: &str) -> String {
+    match spelling.trim().to_lowercase().as_str() {
+        "uk" => "uk".to_string(),
+        _ => default_english_spelling(),
+    }
+}
+
 /// Map any hotkey mode string onto the supported set (`toggle`, `hold`,
 /// `hybrid`); case-insensitive, unknown values fall back to `hybrid`.
 fn normalize_hotkey_mode(mode: &str) -> String {
@@ -348,6 +360,8 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub convert_spoken_punctuation: Option<bool>,
     #[serde(default)]
+    pub english_spelling: Option<String>,
+    #[serde(default)]
     pub hotkey_mode: Option<String>,
     #[serde(default)]
     pub hotkey_cancel_enabled: Option<bool>,
@@ -500,6 +514,9 @@ impl SettingsPatch {
         if let Some(hotkey) = self.hotkey {
             s.hotkey = hotkey.to_lowercase();
         }
+        if let Some(spelling) = self.english_spelling {
+            s.english_spelling = normalize_english_spelling(&spelling);
+        }
         if let Some(mode) = self.hotkey_mode {
             s.hotkey_mode = normalize_hotkey_mode(&mode);
         }
@@ -586,6 +603,10 @@ pub struct AppSettings {
     pub append_space_complete: bool, // Append trailing space after complete sentences (. ! ?)
     #[serde(default = "default_true")]
     pub convert_spoken_punctuation: bool, // Turn spoken "question mark" / "exclamation mark" into ? / !
+    /// English spelling of transcripts: "us" (as the model wrote it) or "uk"
+    /// (respelled by the frontend, `src/lib/utils/britishSpelling.ts`).
+    #[serde(default = "default_english_spelling")]
+    pub english_spelling: String,
     /// Push to Talk hotkey behavior: "hybrid" (tap toggles, hold+release stops),
     /// "toggle", or "hold". Unknown values behave as hybrid on the frontend.
     #[serde(default = "default_hotkey_mode")]
@@ -764,6 +785,7 @@ impl Default for AppSettings {
             append_space_incomplete: true, // Append trailing space for incomplete sentences by default
             append_space_complete: true, // ...and after complete sentences, so dictations don't glue together
             convert_spoken_punctuation: true, // Spoken "question mark" -> ?
+            english_spelling: default_english_spelling(), // Leave the model's spelling alone
             hotkey_mode: default_hotkey_mode(), // Tap toggles, hold+release stops
             hotkey_cancel_enabled: true, // Global Esc cancels while recording
             restore_clipboard_after_paste: false, // Keep the transcript on the clipboard
@@ -825,6 +847,7 @@ impl AppSettings {
         }
         let mut settings = from_yaml(&fs::read_to_string(path)?)?;
         settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
+        settings.english_spelling = normalize_english_spelling(&settings.english_spelling);
         if settings.migrate()
             && let Err(e) = settings.write_to(path)
         {
@@ -1033,6 +1056,7 @@ pub async fn save_settings(settings: AppSettings) -> crate::error::CmdResult<()>
     let mut settings = settings;
     settings.hotkey = settings.hotkey.to_lowercase();
     settings.hotkey_mode = normalize_hotkey_mode(&settings.hotkey_mode);
+    settings.english_spelling = normalize_english_spelling(&settings.english_spelling);
     settings.transform_model = settings.transform_model.map(sanitize_transform_model_id);
     settings.hotkey_aliases = normalize_hotkey_aliases(settings.hotkey_aliases);
 
@@ -1480,6 +1504,24 @@ mod tests {
         let yaml = to_yaml(&settings).unwrap();
         let reloaded: AppSettings = serde_saphyr::from_str(&yaml).unwrap();
         assert!(!reloaded.convert_spoken_punctuation);
+    }
+
+    #[test]
+    fn english_spelling_defaults_to_us_and_patches() {
+        // Pre-upgrade settings.yaml without the key keeps the model's spelling
+        let mut settings: AppSettings =
+            serde_saphyr::from_str("model: parakeet-tdt-0.6b-v3\n").unwrap();
+        assert_eq!(settings.english_spelling, "us");
+
+        let patch: SettingsPatch = serde_json::from_str(r#"{"english_spelling":"UK"}"#).unwrap();
+        patch.apply_to(&mut settings);
+        assert_eq!(settings.english_spelling, "uk");
+        let reloaded: AppSettings = serde_saphyr::from_str(&to_yaml(&settings).unwrap()).unwrap();
+        assert_eq!(reloaded.english_spelling, "uk");
+
+        let patch: SettingsPatch = serde_json::from_str(r#"{"english_spelling":"nope"}"#).unwrap();
+        patch.apply_to(&mut settings);
+        assert_eq!(settings.english_spelling, "us");
     }
 
     #[test]

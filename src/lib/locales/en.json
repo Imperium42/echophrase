@@ -628,6 +628,7 @@
     "spokenLanguages": "Spoken Languages",
     "spokenHint": "The languages you dictate in. With one, a model that can be told a language always uses it: the most reliable for short dictations. With several, the model works out the language by itself. Switching language inside one sentence works better on Qwen3-ASR than on Cohere Transcribe Nano.",
     "spokenAdd": "Add a language",
+    "spokenAuto": "Auto",
     "spokenRemove": "Remove {language}",
     "spokenGroupModel": "Supported by {model}",
     "spokenGroupOther": "Needs another model",
@@ -639,6 +640,11 @@
     "spokenNoteMixedNoBetter": "{model} is weak at mixing languages mid-sentence.",
     "spokenWarningMissing": "{model} does not know {languages}.",
     "spokenChooseModel": "Choose a model",
+    "englishSpelling": "English Spelling",
+    "englishSpellingHint": "UK writes transcripts with British spelling, eg colour, organise, centre. US leaves the model's spelling as is. Names, and words whose spelling depends on the meaning (check/cheque), are not changed.",
+    "englishSpellingUs": "US",
+    "englishSpellingUk": "UK",
+    "englishSpellingNote": "Also changes words that are spelled the same in {languages}, eg color.",
     "beta": "BETA",
     "en": "English",
     "zh-TW": "Chinese (Traditional)",
@@ -664,6 +670,7 @@
     "rules": {
       "fillerWords": "-um",
       "spokenPunctuation": "word→?!",
+      "britishSpelling": "US→UK",
       "numericDigits": "Abc→123"
     }
   },
@@ -735,7 +742,7 @@
     "beta": "Beta"
   },
   "settingsSearch": {
-    "language": "language, locale, translation, i18n, spoken, speak, dictation, bilingual, multilingual, mixed, code-switching, auto-detect",
+    "language": "language, locale, translation, i18n, spoken, speak, dictation, bilingual, multilingual, mixed, code-switching, auto-detect, color, colour, british, american, uk, us, gb, organise, organize",
     "model": "model, whisper, download, ai, transcription, distil, cohere, multilingual, chinese, japanese, korean, arabic",
     "gpu": "gpu, directml, acceleration, nvidia, graphics, vram",
     "optimization": "optimization, memory, ram, unload, idle, model, gaming, vram, old model, delete model, free space, disk",

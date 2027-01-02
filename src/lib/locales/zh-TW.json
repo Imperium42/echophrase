@@ -628,6 +628,7 @@
     "spokenLanguages": "口說語言",
     "spokenHint": "你聽寫時所說的語言。只選一種時，可指定語言的模型會固定使用該語言，短句聽寫最可靠。選多種時，模型會自行判斷語言。在同一句話裡切換語言，Qwen3-ASR 的效果比 Cohere Transcribe Nano 好。",
     "spokenAdd": "新增語言",
+    "spokenAuto": "自動",
     "spokenRemove": "移除{language}",
     "spokenGroupModel": "{model} 支援",
     "spokenGroupOther": "需要其他模型",
@@ -639,6 +640,11 @@
     "spokenNoteMixedNoBetter": "{model} 不擅長在一句話中混用語言。",
     "spokenWarningMissing": "{model} 不支援{languages}。",
     "spokenChooseModel": "選擇模型",
+    "englishSpelling": "英文拼寫",
+    "englishSpellingHint": "選「英式」時，轉錄文字會改用英式拼寫，例如 colour、organise、centre。選「美式」時，保留模型原本的拼寫。專有名詞，以及拼法因意思而異的字（check/cheque）不會更改。",
+    "englishSpellingUs": "美式",
+    "englishSpellingUk": "英式",
+    "englishSpellingNote": "在{languages}中拼法相同的字也會一併更改，例如 color。",
     "beta": "測試版",
     "en": "英文",
     "zh-TW": "繁體中文",
@@ -664,6 +670,7 @@
     "rules": {
       "fillerWords": "-um",
       "spokenPunctuation": "word→?!",
+      "britishSpelling": "US→UK",
       "numericDigits": "Abc→123"
     }
   },
@@ -735,7 +742,7 @@
     "beta": "Beta"
   },
   "settingsSearch": {
-    "language": "語言, 介面語言, 翻譯, 地區, 口說, 說話, 聽寫, 雙語, 多語言, 混合, 中英夾雜, 自動偵測",
+    "language": "語言, 介面語言, 翻譯, 地區, 口說, 說話, 聽寫, 雙語, 多語言, 混合, 中英夾雜, 自動偵測, 英式英文, 美式英文, 英式, 美式, 拼字, 拼法",
     "model": "模型, 語音模型, 下載, AI, 轉錄, 辨識, whisper, cohere, 多語言, 多語, 中文, 日文, 日語, 韓文, 韓語, 阿拉伯文, 阿拉伯語",
     "gpu": "GPU, 顯示卡, 顯卡, 加速, 硬體加速, DirectML, VRAM, 顯存",
     "optimization": "最佳化, 優化, 記憶體, 卸載, 閒置, 遊戲, 效能, VRAM，舊模型，刪除模型，釋出空間，磁碟",

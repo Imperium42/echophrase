@@ -219,6 +219,12 @@ describe('applyTextRules', () => {
     expect(result.applied[2].before).toBe('I have twelve cats?');
   });
 
+  it('reports UK spelling, and treats a word after a spoken "?" as a sentence start', () => {
+    const result = run('is it gray question mark color it', { english_spelling: 'uk' });
+    expect(result.text).toBe('is it grey? Colour it');
+    expect(result.applied.map(rule => rule.id)).toEqual(['spokenPunctuation', 'britishSpelling']);
+  });
+
   it('reports nothing when no rule changed the text', () => {
     expect(run('I have cats.')).toEqual({
       text: 'I have cats.',
@@ -263,7 +269,8 @@ describe('applyTextRules', () => {
           name
         ];
         expect(settingName, key).toBeTruthy();
-        expect(matchesSettingsSection(settingName, 'recording', ''), settingName).toBe(true);
+        const section = block.replace('Settings', '');
+        expect(matchesSettingsSection(settingName, section, ''), settingName).toBe(true);
       }
     }
   });

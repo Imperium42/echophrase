@@ -24,6 +24,7 @@ use_numeric_digits: false
 append_space_incomplete: true
 append_space_complete: true
 convert_spoken_punctuation: true
+english_spelling: us
 hotkey_mode: hybrid
 hotkey_cancel_enabled: true
 restore_clipboard_after_paste: false
