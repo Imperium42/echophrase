@@ -1,7 +1,7 @@
 {
   "name": "echophrase",
   "license": "MPL-2.0",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Privacy-1st gpu speech→text desktop app",
   "author": "Imperium42",
   "homepage": "https://echophrase.com",
@@ -39,6 +39,7 @@
     "test:transcription": "bun scripts/env/load.mjs wsl cargo test test_transcribe_audio_file --manifest-path src-tauri/Cargo.toml --lib -- --ignored --nocapture",
     "test:transcription:win": "pwsh.exe -ExecutionPolicy Bypass -File scripts/win/test-transcription.ps1",
     "test:vad": "bun scripts/env/load.mjs wsl cargo test test_vad --manifest-path src-tauri/Cargo.toml --lib -- --nocapture",
+    "check:changelog": "bun scripts/check-changelog.mjs",
     "check": "bunx --bun svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "bunx --bun svelte-check --tsconfig ./tsconfig.json --watch",
     "lint": "bunx --bun eslint src",

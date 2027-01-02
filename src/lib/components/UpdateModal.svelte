@@ -38,6 +38,8 @@ SPDX-License-Identifier: MPL-2.0
      * instead of the Update Now button. The notes sit behind a text link.
      */
     managedUpgrade?: { command: string | null } | null;
+    /** Picture above the notes. When it fails to load, `videoSrc` is tried. */
+    imageSrc?: string;
     /** WebM clip above the notes. Hidden when the webview can't play it or it fails to load. */
     videoSrc?: string;
     /** Only one button, labelled `confirmLabel`, that closes (no update to start). */
@@ -59,6 +61,7 @@ SPDX-License-Identifier: MPL-2.0
     busyLabel = '',
     errorText = '',
     managedUpgrade = null,
+    imageSrc = '',
     videoSrc = '',
     acknowledgeOnly = false,
   }: Props = $props();
@@ -71,8 +74,11 @@ SPDX-License-Identifier: MPL-2.0
       return false;
     }
   }
-  let videoFailed = $state(false);
-  let showVideo = $derived(!!videoSrc && !videoFailed && canPlayWebm());
+  // The sources that failed, not flags: the source changes once the version is known.
+  let failedImage = $state('');
+  let failedVideo = $state('');
+  let showImage = $derived(!!imageSrc && failedImage !== imageSrc);
+  let showVideo = $derived(!showImage && !!videoSrc && failedVideo !== videoSrc && canPlayWebm());
 
   // "### Developers" changelog sections stay hidden unless the user opts in.
   // Per-device convenience, so localStorage (wrapped: it can throw or be empty).
@@ -156,15 +162,18 @@ SPDX-License-Identifier: MPL-2.0
       {/if}
     {/if}
 
-    {#if showVideo}
+    {#if showImage}
+      <!-- The notes below say the same in words. -->
+      <img class="whats-new-media" src={imageSrc} alt="" onerror={() => (failedImage = imageSrc)} />
+    {:else if showVideo}
       <video
-        class="whats-new-video"
+        class="whats-new-media"
         src={videoSrc}
         autoplay
         loop
         muted
         playsinline
-        onerror={() => (videoFailed = true)}
+        onerror={() => (failedVideo = videoSrc)}
       ></video>
     {/if}
     {#if releaseNotes && notesVisible}
@@ -279,7 +288,7 @@ SPDX-License-Identifier: MPL-2.0
     color: #a1a1aa;
   }
 
-  .whats-new-video {
+  .whats-new-media {
     width: 100%;
     /* Portrait clips (a recording of the app window) would push the notes off screen. */
     max-height: 18rem;

@@ -4,18 +4,25 @@
 
 /**
  * "What's new" popup: on the first start after an update, the new build shows
- * its own CHANGELOG section once, plus the clip bundled with it
- * (static/whats-new/whats-new.webm, replaced every release). Everything is
- * bundled, so this makes no network call. The update prompt can't do this: it
- * runs in the OLD build, which doesn't have the new notes or clip.
+ * its own CHANGELOG section once, plus the picture or clip bundled with it
+ * (static/whats-new/vX.Y.Z.png or .webm). Everything is bundled, so this makes
+ * no network call. The update prompt can't do this: it runs in the OLD build,
+ * which doesn't have the new notes or picture.
  */
 
 import { writable } from 'svelte/store';
 
 /** Last version whose notes were shown (or skipped). Per device, like the dev-notes toggle. */
 export const WHATS_NEW_SEEN_KEY = 'whats-new-seen-version';
-/** Served from static/. Each release replaces it; missing = no clip. */
-export const WHATS_NEW_VIDEO_SRC = '/whats-new/whats-new.webm';
+
+/**
+ * The picture and the clip of `version`, served from static/. Missing = not
+ * shown. The name holds the version: one fixed name kept showing the v1.5.1
+ * clip in the releases after it.
+ */
+export function whatsNewMedia(version: string): { image: string; video: string } {
+  return { image: `/whats-new/v${version}.png`, video: `/whats-new/v${version}.webm` };
+}
 
 export const whatsNewOpen = writable(false);
 export const whatsNewVersion = writable('');
@@ -53,7 +60,7 @@ export function shouldShowWhatsNew(
 
 /**
  * Notes for this build. Dev builds keep their version number while the work
- * sits in [Unreleased], so dev reads that section instead.
+ * sits in [Unreleased], so dev reads that section first.
  */
 async function loadNotes(version: string): Promise<string> {
   // Lazy chunk: the changelog is only loaded when the popup is about to show.
@@ -61,7 +68,8 @@ async function loadNotes(version: string): Promise<string> {
     import('virtual:changelog'),
     import('#lib/utils/releaseNotes.ts'),
   ]);
-  return changelogSection(changelog, import.meta.env.DEV ? 'Unreleased' : version);
+  const unreleased = import.meta.env.DEV ? changelogSection(changelog, 'Unreleased') : '';
+  return unreleased || changelogSection(changelog, version);
 }
 
 /** Call once the app version is known. Shows the popup at most once per version. */

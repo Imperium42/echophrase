@@ -103,6 +103,9 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      # Before anything is drafted: these notes go to every user.
+      - name: Changelog is ready for this version
+        run: bun scripts/check-changelog.mjs --release
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Svelte type check
@@ -129,7 +132,7 @@ jobs:
           # Source release notes from CHANGELOG.md (public-facing, cumulative).
           # Strip the top-level "# Changelog" header and any preamble, keep all
           # version sections (newest first - matches CHANGELOG ordering convention).
-          # [Unreleased] is skipped: v1.6.0 showed an empty one in the update window.
+          # [Unreleased] is skipped too, though the check job already refuses one.
           if [ -f CHANGELOG.md ]; then
             awk '
               /^## \[/ { found = ($0 !~ /^## \[Unreleased\]/) }
@@ -137,7 +140,8 @@ jobs:
             ' CHANGELOG.md | grep -v '^<!-- discord:' > notes.md || true
           fi
           if [ ! -s notes.md ]; then
-            echo "- Bug fixes and improvements." > notes.md
+            echo "::error::CHANGELOG.md gave no release notes"
+            exit 1
           fi
           echo "----- Release notes -----"
           cat notes.md
