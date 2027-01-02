@@ -30,7 +30,8 @@ symphonia = { version = "0.6.1", default-features = false, features = ["aac", "a
 strip = true          # Remove debug symbols (~15-20MB savings)
 lto = true            # Link-time optimization (10-20% reduction)
 codegen-units = 1     # Better optimization (slower compile, worth it)
-panic = "abort"       # Smaller panic handling code
+panic = "unwind"      # Not "abort": the catch_unwind guards around ONNX Runtime and the Core ML
+                      # engines fall back to another path, and "abort" turns them all off
 opt-level = 3         # Keep speed optimization (balanced choice)
 
 # Loading Cohere Transcribe on DirectML hashes a 767 MB file (onnx_patch.rs). Unoptimized,

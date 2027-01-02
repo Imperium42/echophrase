@@ -12,7 +12,7 @@
 //!
 //! - [`preload`] and [`transcribe`] return `None` when there is no variant for
 //!   this model here, and the caller carries on with its own (ONNX) path.
-//! - A variant that fails to load or to transcribe is dropped for the rest of
+//! - A variant that fails (or panics) while loading or transcribing is dropped for the rest of
 //!   the session and the same `None` is returned, so a broken GPU path costs
 //!   one log line, never a failed dictation. [`unload`] (a model reload) lets
 //!   it try again.
@@ -21,6 +21,7 @@
 //! Transcribe 2 Nano (`coreml_cohere`), both on Apple Core ML. A new one is a new arm in `loader` plus its
 //! `ModelUpdate` entry, and its backend asking here first.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use parking_lot::Mutex;
@@ -129,7 +130,7 @@ fn ensure_loaded<'a>(slot: &'a mut Option<Loaded>, model_id: &str) -> Option<&'a
     if slot.as_ref().is_none_or(|l| l.model_id != model_id) {
         *slot = None;
         let started = std::time::Instant::now();
-        match load_variant(model_id)? {
+        match guarded(|| load_variant(model_id).transpose()).transpose()? {
             Ok(variant) => {
                 log::info!(
                     "[Accelerated] {} loaded on {} in {:.2}s",
@@ -170,6 +171,14 @@ fn has_cpu_copy(model_id: &str) -> bool {
     crate::models::get_model_info(model_id).is_some_and(|entry| entry.own_files_downloaded())
 }
 
+/// Run an engine call, with a panic in it as an `Err`. The engine may be left
+/// half-updated, so the caller drops it on any error. Works in release builds
+/// only while the profile unwinds, which `lib.rs` checks at compile time.
+fn guarded<T>(call: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
+    catch_unwind(AssertUnwindSafe(call))
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("the engine panicked")))
+}
+
 fn give_up(model_id: &str, step: &str, error: &anyhow::Error) {
     // With the model's own files deleted (Settings > Optimization) there is no
     // CPU path to hand over to: keep the variant eligible, so the next call
@@ -200,7 +209,7 @@ pub fn preload(model_id: &str) -> Option<()> {
 pub fn transcribe(model_id: &str, samples: &[f32]) -> Option<String> {
     let mut slot = LOADED.lock();
     let loaded = ensure_loaded(&mut slot, model_id)?;
-    match loaded.variant.transcribe(samples) {
+    match guarded(|| loaded.variant.transcribe(samples)) {
         Ok(text) => Some(text),
         Err(e) => {
             give_up(model_id, "transcription", &e);
@@ -239,6 +248,25 @@ mod tests {
 
     pub(super) const FAKE_MODEL: &str = "m";
     pub(super) static FAKE_HAS_CPU_COPY: AtomicBool = AtomicBool::new(true);
+
+    struct Panics;
+    impl Variant for Panics {
+        fn transcribe(&mut self, _: &[f32]) -> anyhow::Result<String> {
+            panic!("a bug in the engine")
+        }
+        fn runs_on(&self) -> &'static str {
+            "fake"
+        }
+    }
+
+    /// The build refuses `panic = "abort"` too (`lib.rs`), but pull requests
+    /// build no release profile, so this is what fails there.
+    #[test]
+    fn release_builds_can_catch_a_panic() {
+        let manifest = include_str!("../../../Cargo.toml");
+        assert!(manifest.contains("\npanic = \"unwind\""));
+        assert!(!manifest.contains("\npanic = \"abort\""));
+    }
 
     struct Fake(bool);
     impl Variant for Fake {
@@ -292,6 +320,15 @@ mod tests {
         unload();
         put(true);
         assert_eq!(transcribe("m", &[0.0]).as_deref(), Some("hello"));
+
+        // A panic is a failure like any other.
+        *LOADED.lock() = Some(Loaded {
+            model_id: "m".into(),
+            variant: Box::new(Panics),
+        });
+        assert_eq!(transcribe("m", &[0.0]), None, "the caller falls back");
+        assert!(!is_active("m"), "the broken variant is dropped");
+        unload();
 
         // With the CPU copy deleted there is nothing to hand over to: the
         // variant stays eligible and works again on the next call.
