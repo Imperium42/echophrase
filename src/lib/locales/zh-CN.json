@@ -644,6 +644,7 @@
     "englishSpellingUs": "美式",
     "englishSpellingUk": "英式",
     "englishSpellingNote": "口说语言中有其他使用拉丁字母的语言时不会应用，因为有些词的拼法相同。",
+    "englishSpellingNoteAdd": "请先在口说语言中添加英文。",
     "beta": "测试版",
     "en": "英文",
     "zh-TW": "繁体中文",

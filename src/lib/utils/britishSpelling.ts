@@ -50,15 +50,14 @@ function usesLatinScript(code: string): boolean {
   }
 }
 
-/** True when English is a spoken language, or none is chosen. */
+/** True when English is one of the chosen spoken languages. */
 export function speaksEnglish(spokenLanguages: string[]): boolean {
-  return (
-    spokenLanguages.length === 0 || spokenLanguages.some(code => bareLanguageCode(code) === 'en')
-  );
+  return spokenLanguages.some(code => bareLanguageCode(code) === 'en');
 }
 
 /**
- * Whether the rule may run. Another language in the Latin alphabet can share a word with
+ * Whether the rule may run: English must be chosen, so with no languages chosen it is off.
+ * Another language in the Latin alphabet can share a word with
  * the list ("color" is Spanish too), and nothing says which language a transcript is in.
  */
 export function canUseBritishSpelling(spokenLanguages: string[]): boolean {

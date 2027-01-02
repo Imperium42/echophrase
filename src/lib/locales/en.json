@@ -644,6 +644,7 @@
     "englishSpellingUs": "US",
     "englishSpellingUk": "UK",
     "englishSpellingNote": "Off while another Latin-alphabet language is in Spoken Languages: some words are spelled the same in both.",
+    "englishSpellingNoteAdd": "Add English to Spoken Languages to use this.",
     "beta": "BETA",
     "en": "English",
     "zh-TW": "Chinese (Traditional)",

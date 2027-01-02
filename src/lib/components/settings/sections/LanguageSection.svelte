@@ -16,8 +16,8 @@ SPDX-License-Identifier: MPL-2.0
    *   the model detects; one = models that can be told a language always use it;
    *   several = the model still detects (no model can be limited to a set), and the
    *   choice drives the coverage warning here and the model picker's filter.
-   * - English Spelling: US or UK, applied to the finished transcript. Only shown when
-   *   English can be spoken.
+   * - English Spelling: US or UK, applied to the finished transcript. Off unless
+   *   English is a spoken language.
    */
 
   import { SettingsSection, HintTooltip } from '../primitives';
@@ -248,32 +248,34 @@ SPDX-License-Identifier: MPL-2.0
     <p class="spoken-note">{note}</p>
   {/if}
 
-  {#if speaksEnglish(spoken)}
-    <div class="setting-row">
-      <span class="setting-label spoken-label">
-        {t('languageSettings.englishSpelling')}
-        <HintTooltip hint={t('languageSettings.englishSpellingHint')} />
-      </span>
-      <div class="select-wrapper">
-        <select
-          class="select-field"
-          value={canRespell ? ($settings?.english_spelling ?? 'us') : 'us'}
-          disabled={!canRespell}
-          aria-label={t('languageSettings.englishSpelling')}
-          onchange={changeSpelling}
-        >
-          <option value="us">{t('languageSettings.englishSpellingUs')}</option>
-          <option value="uk">{t('languageSettings.englishSpellingUk')}</option>
-        </select>
-        <svg class="select-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"
-          ></path>
-        </svg>
-      </div>
+  <div class="setting-row">
+    <span class="setting-label spoken-label">
+      {t('languageSettings.englishSpelling')}
+      <HintTooltip hint={t('languageSettings.englishSpellingHint')} />
+    </span>
+    <div class="select-wrapper">
+      <select
+        class="select-field"
+        value={canRespell ? ($settings?.english_spelling ?? 'us') : 'us'}
+        disabled={!canRespell}
+        aria-label={t('languageSettings.englishSpelling')}
+        onchange={changeSpelling}
+      >
+        <option value="us">{t('languageSettings.englishSpellingUs')}</option>
+        <option value="uk">{t('languageSettings.englishSpellingUk')}</option>
+      </select>
+      <svg class="select-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"
+        ></path>
+      </svg>
     </div>
-    {#if !canRespell}
-      <p class="spoken-note">{t('languageSettings.englishSpellingNote')}</p>
-    {/if}
+  </div>
+  {#if !canRespell}
+    <p class="spoken-note">
+      {speaksEnglish(spoken)
+        ? t('languageSettings.englishSpellingNote')
+        : t('languageSettings.englishSpellingNoteAdd')}
+    </p>
   {/if}
 </SettingsSection>
 

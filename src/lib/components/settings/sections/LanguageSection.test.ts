@@ -41,7 +41,10 @@ describe('English Spelling in the Language section', () => {
     expect(getByText(en.languageSettings.englishSpellingNote)).toBeInTheDocument();
   });
 
-  it('is hidden when English is not spoken', () => {
-    expect(open(['ja'], 'uk').queryByLabelText(NAME)).toBeNull();
+  it.each([[[]], [['ja']]])('is off, and says why, when %j leaves English out', languages => {
+    const { getByLabelText, getByText } = open(languages, 'uk');
+    expect(getByLabelText(NAME)).toBeDisabled();
+    expect((getByLabelText(NAME) as HTMLSelectElement).value).toBe('us');
+    expect(getByText(en.languageSettings.englishSpellingNoteAdd)).toBeInTheDocument();
   });
 });
