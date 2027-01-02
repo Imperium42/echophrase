@@ -99,6 +99,7 @@ Method, per-stage numbers and how to reproduce:
 - **Open mic** - hands-free dictation that detects when you speak
 - **Local speech models** - auto-downloaded on first use, integrity-checked, [25+ languages](#models)
 - **Grammar cleanup** - optional, on-device, after transcription
+- **English variants** - US or UK spelling (color → colour)
 - **CLI and MCP server** - script it, or let AI agents record and transcribe ([CLI](https://docs.echophrase.com/cli), [MCP](https://docs.echophrase.com/mcp-server))
 - **JSON output** with timestamps and custom metadata
 - **App interface** in English and Chinese (Simplified and Traditional); more translations welcome
