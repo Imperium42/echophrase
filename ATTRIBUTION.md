@@ -13,6 +13,7 @@ not captured by dependency tooling).
 - **DirectML** (`DirectML.dll`, Windows) - Microsoft, redistributed under the Microsoft DirectML license (proprietary, redistributable; not open source). https://www.nuget.org/packages/Microsoft.AI.DirectML
 - **Silero VAD** (`silero_vad.onnx`, embedded) - Silero Team, MIT License. https://github.com/snakers4/silero-vad
 - **Whisper mel filterbanks** (`mel_filters*.bytes`, embedded) - OpenAI, MIT License. https://github.com/openai/whisper
+- **VarCon** (`src/lib/data/british-spelling.json`, a modified extract) - Kevin Atkinson, Benjamin Titze and Geoff Kuenning, permissive license (LICENSES/LicenseRef-VarCon.txt). https://wordlist.aspell.net/varcon-readme
 - **Noto Color Emoji subset** (`static/fonts/emoji`) - Google, SIL Open Font License 1.1 (OFL-1.1). https://github.com/googlefonts/noto-emoji
 
 ## BSD Zero Clause License (0BSD) - 1

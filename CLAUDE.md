@@ -400,6 +400,12 @@ buttons). Add an entry whenever you work around a bug you do not own.
   The regular hyphen `-` is always correct and is the preferred dash in all our copy.
   Grep for both at once: `grep -rn $'—\|–' <paths>`.
 - **Every new setting must be findable in Settings search.** The search box (`SettingsModal.svelte`) matches the localized section title, the names of the section's settings (read from its locale block, see `SECTION_TEXTS` in `src/lib/utils/settingsSearch.ts`) and the section's extra keywords. Keywords live in the locale files as one comma-separated string per section under `settingsSearch.<sectionKey>`, and a query matches keywords from all three locales whatever the UI language (`src/lib/utils/settingsSearch.ts`). When you add a setting, add the other words a user would type for it (what it does, eg `history`, `transcript`; its name is found by itself) to its section's `settingsSearch` entry in all three of `en.json`, `zh-TW.json` and `zh-CN.json` (native terms, not a copy of the English) in the same change, then search for them in the running app to confirm the section shows up.
+- **Before finishing a change, ask: could this make the docs wrong or incomplete?** New or changed
+  settings, models, defaults, shortcuts, platforms, CLI/MCP behavior and build steps usually do. Check
+  the docs site (the separate `echophrase-docs` repo, <https://docs.echophrase.com>; settings are in
+  `src/content/docs/config/settings.mdx`) as well as `README.md` and this file, and update what the
+  change affects, or say in the PR that no docs needed a change. Pushing the docs site's `main`
+  deploys it, so ask the maintainer first.
 - Use forward slashes in paths for cross-platform compatibility
 - Conventional commits for both commits and PR titles: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`
 - **Before pushing, ask: would a user notice this?** If yes, add a very brief entry to `CHANGELOG.md` under `## [Unreleased]` (`### Added` / `### Fixed` / `### Improved`) **in the same push** - not as a follow-up commit afterwards. `/deploy` turns `[Unreleased]` into the release notes, so anything missing at push time is missing from the release.

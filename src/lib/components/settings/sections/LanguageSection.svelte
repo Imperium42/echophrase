@@ -8,7 +8,7 @@ SPDX-License-Identifier: MPL-2.0
   /**
    * Language Section
    *
-   * Two unrelated choices, side by side so they are not mistaken for one:
+   * Three choices, side by side so they are not mistaken for one:
    * - UI Language: the app's display language. Each option shows the language's native
    *   name, its name in the current UI language when that differs, and a BETA marker
    *   for incomplete translations.
@@ -16,6 +16,8 @@ SPDX-License-Identifier: MPL-2.0
    *   the model detects; one = models that can be told a language always use it;
    *   several = the model still detects (no model can be limited to a set), and the
    *   choice drives the coverage warning here and the model picker's filter.
+   * - English Spelling: US or UK, applied to the finished transcript. Only shown when
+   *   English can be spoken.
    */
 
   import { SettingsSection, HintTooltip } from '../primitives';
@@ -24,6 +26,7 @@ SPDX-License-Identifier: MPL-2.0
   import { LOCALES, isValidLocale } from '#lib/locales/index.ts';
   import { modelStore } from '#lib/stores/modelStore.ts';
   import { getAvailableModels, getModelById } from '#lib/types/models.ts';
+  import { canUseBritishSpelling, speaksEnglish } from '#lib/utils/britishSpelling.ts';
   import { missingLanguages } from '#lib/utils/modelCompatibility.ts';
   import {
     bareLanguageCode,
@@ -117,6 +120,13 @@ SPDX-License-Identifier: MPL-2.0
     select.value = '';
     if (!code || spoken.includes(code)) return;
     void updateSetting('spoken_languages', [...spoken, code]);
+  }
+
+  const canRespell = $derived(canUseBritishSpelling(spoken));
+
+  function changeSpelling(event: Event): void {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    void updateSetting('english_spelling', value === 'uk' ? 'uk' : 'us');
   }
 
   function removeLanguage(code: string): void {
@@ -237,6 +247,34 @@ SPDX-License-Identifier: MPL-2.0
   {:else}
     <p class="spoken-note">{note}</p>
   {/if}
+
+  {#if speaksEnglish(spoken)}
+    <div class="setting-row">
+      <span class="setting-label spoken-label">
+        {t('languageSettings.englishSpelling')}
+        <HintTooltip hint={t('languageSettings.englishSpellingHint')} />
+      </span>
+      <div class="select-wrapper">
+        <select
+          class="select-field"
+          value={canRespell ? ($settings?.english_spelling ?? 'us') : 'us'}
+          disabled={!canRespell}
+          aria-label={t('languageSettings.englishSpelling')}
+          onchange={changeSpelling}
+        >
+          <option value="us">{t('languageSettings.englishSpellingUs')}</option>
+          <option value="uk">{t('languageSettings.englishSpellingUk')}</option>
+        </select>
+        <svg class="select-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"
+          ></path>
+        </svg>
+      </div>
+    </div>
+    {#if !canRespell}
+      <p class="spoken-note">{t('languageSettings.englishSpellingNote')}</p>
+    {/if}
+  {/if}
 </SettingsSection>
 
 <style>
@@ -272,6 +310,11 @@ SPDX-License-Identifier: MPL-2.0
   .select-field:hover {
     background: rgba(255, 255, 255, 0.06);
     color: #d4d4d8;
+  }
+
+  .select-field:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .select-field:focus {

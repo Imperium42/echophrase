@@ -639,6 +639,11 @@
     "spokenNoteMixedNoBetter": "{model} 不擅长在一句话中混用语言。",
     "spokenWarningMissing": "{model} 不支持{languages}。",
     "spokenChooseModel": "选择模型",
+    "englishSpelling": "英文拼写",
+    "englishSpellingHint": "选“英式”时，转录文字会改用英式拼写，例如 colour、organise、centre。选“美式”时，保留模型原本的拼写。专有名词，以及拼法因意思而异的词（check/cheque）不会更改。",
+    "englishSpellingUs": "美式",
+    "englishSpellingUk": "英式",
+    "englishSpellingNote": "口说语言中有其他使用拉丁字母的语言时不会应用，因为有些词的拼法相同。",
     "beta": "测试版",
     "en": "英文",
     "zh-TW": "繁体中文",
@@ -664,6 +669,7 @@
     "rules": {
       "fillerWords": "-um",
       "spokenPunctuation": "word→?!",
+      "britishSpelling": "US→UK",
       "numericDigits": "Abc→123"
     }
   },
@@ -735,7 +741,7 @@
     "beta": "Beta"
   },
   "settingsSearch": {
-    "language": "语言, 界面语言, 翻译, 地区, 口说, 说话, 听写, 双语, 多语言, 混合, 中英夹杂, 自动检测",
+    "language": "语言, 界面语言, 翻译, 地区, 口说, 说话, 听写, 双语, 多语言, 混合, 中英夹杂, 自动检测, 英式英语, 美式英语, 英式, 美式, 拼法",
     "model": "模型, 语音模型, 下载, AI, 转录, 识别, whisper, cohere, 多语言, 多语种, 中文, 日语, 日文, 韩语, 韩文, 阿拉伯语",
     "gpu": "GPU, 显卡, 加速, 硬件加速, DirectML, VRAM, 显存",
     "optimization": "优化, 内存, 卸载, 闲置, 空闲, 游戏, 性能, VRAM，旧模型，删除模型，释放空间，磁盘",

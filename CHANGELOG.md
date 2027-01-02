@@ -4,6 +4,9 @@ All notable changes to Echophrase will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- English Spelling in Settings > Language: choose UK to get British spelling in your transcripts (colour, organise, centre). The default, US, changes nothing. Names, and words whose spelling depends on the meaning (check/cheque), are left alone.
+
 ### Improved
 - macOS: Parakeet on the GPU is about 1.7x faster on a 30-second recording and 2x on a 60-second one (measured on an M5 Pro).
 

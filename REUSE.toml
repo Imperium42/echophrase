@@ -38,6 +38,13 @@ precedence = "override"
 SPDX-FileCopyrightText = "2022 OpenAI"
 SPDX-License-Identifier = "MIT"
 
+# US -> UK spelling list, derived from VarCon (scripts/gen-british-spelling.mjs).
+[[annotations]]
+path = "src/lib/data/british-spelling.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2000-2020 Kevin Atkinson, 2016 Benjamin Titze, 1993 Geoff Kuenning"
+SPDX-License-Identifier = "LicenseRef-VarCon"
+
 # ONNX Runtime notices, copied verbatim from the pinned nupkg (scripts/ensure-ort.mjs).
 [[annotations]]
 path = "src-tauri/licenses/onnxruntime-*"

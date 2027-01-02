@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { modelCleansTranscripts } from '#lib/types/models.ts';
+import { applyEnglishSpellingSetting } from '#lib/utils/britishSpelling.ts';
 import { bareLanguageCode } from '#lib/utils/languageNames.ts';
 import type { TranscriptionResult } from '#lib/types/transcription.ts';
 
@@ -225,12 +226,13 @@ export function convertNumberWordsToDigits(text: string): string {
  * A text rule with its own setting that can change a transcript after the
  * model is done. Plain rules only: a model's own clean mode is not one.
  */
-export type TextRuleId = 'fillerWords' | 'spokenPunctuation' | 'numericDigits';
+export type TextRuleId = 'fillerWords' | 'spokenPunctuation' | 'britishSpelling' | 'numericDigits';
 
 /** The setting behind each rule: its name's locale key (also what Settings search finds it by). */
 export const TEXT_RULE_SETTING_KEYS: Record<TextRuleId, string> = {
   fillerWords: 'recordingSettings.removeFillerWords',
   spokenPunctuation: 'recordingSettings.convertSpokenPunctuation',
+  britishSpelling: 'languageSettings.englishSpelling',
   numericDigits: 'recordingSettings.normalizeNumbers',
 };
 
@@ -239,6 +241,7 @@ export interface TextRuleSettings {
   model?: string;
   spoken_languages?: string[];
   convert_spoken_punctuation?: boolean;
+  english_spelling?: string;
   use_numeric_digits?: boolean;
   append_space_incomplete?: boolean;
   append_space_complete?: boolean;
@@ -294,6 +297,13 @@ export function applyTextRules(
     }
     cleaned = converted;
   }
+
+  // After spoken punctuation, so a word after a converted "?" counts as a sentence start.
+  const respelled = applyEnglishSpellingSetting(cleaned, settings);
+  if (respelled !== cleaned) {
+    applied.push({ id: 'britishSpelling', before: cleaned, after: respelled });
+  }
+  cleaned = respelled;
 
   if (settings?.use_numeric_digits === true) {
     const converted = convertNumberWordsToDigits(cleaned);

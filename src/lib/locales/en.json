@@ -639,6 +639,11 @@
     "spokenNoteMixedNoBetter": "{model} is weak at mixing languages mid-sentence.",
     "spokenWarningMissing": "{model} does not know {languages}.",
     "spokenChooseModel": "Choose a model",
+    "englishSpelling": "English Spelling",
+    "englishSpellingHint": "UK writes transcripts with British spelling, eg colour, organise, centre. US leaves the model's spelling as is. Names, and words whose spelling depends on the meaning (check/cheque), are not changed.",
+    "englishSpellingUs": "US",
+    "englishSpellingUk": "UK",
+    "englishSpellingNote": "Off while another Latin-alphabet language is in Spoken Languages: some words are spelled the same in both.",
     "beta": "BETA",
     "en": "English",
     "zh-TW": "Chinese (Traditional)",
@@ -664,6 +669,7 @@
     "rules": {
       "fillerWords": "-um",
       "spokenPunctuation": "word→?!",
+      "britishSpelling": "US→UK",
       "numericDigits": "Abc→123"
     }
   },
@@ -735,7 +741,7 @@
     "beta": "Beta"
   },
   "settingsSearch": {
-    "language": "language, locale, translation, i18n, spoken, speak, dictation, bilingual, multilingual, mixed, code-switching, auto-detect",
+    "language": "language, locale, translation, i18n, spoken, speak, dictation, bilingual, multilingual, mixed, code-switching, auto-detect, color, colour, british, american, uk, us, gb, organise, organize",
     "model": "model, whisper, download, ai, transcription, distil, cohere, multilingual, chinese, japanese, korean, arabic",
     "gpu": "gpu, directml, acceleration, nvidia, graphics, vram",
     "optimization": "optimization, memory, ram, unload, idle, model, gaming, vram, old model, delete model, free space, disk",

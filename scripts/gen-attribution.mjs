@@ -197,6 +197,9 @@ function renderMarkdown(blocks, counts) {
     "- **Whisper mel filterbanks** (`mel_filters*.bytes`, embedded) - OpenAI, MIT License. https://github.com/openai/whisper",
   );
   lines.push(
+    "- **VarCon** (`src/lib/data/british-spelling.json`, a modified extract) - Kevin Atkinson, Benjamin Titze and Geoff Kuenning, permissive license (LICENSES/LicenseRef-VarCon.txt). https://wordlist.aspell.net/varcon-readme",
+  );
+  lines.push(
     "- **Noto Color Emoji subset** (`static/fonts/emoji`) - Google, SIL Open Font License 1.1 (OFL-1.1). https://github.com/googlefonts/noto-emoji",
   );
   lines.push("");
@@ -233,6 +236,11 @@ function renderNotices(blocks) {
     "Noto Color Emoji (subset): Google, SIL Open Font License 1.1 (see LICENSES/OFL-1.1.txt in the source repo).",
     "",
   ];
+  out.push("=".repeat(78));
+  out.push("VarCon (US to UK spelling list; a modified extract of the original)");
+  out.push("-".repeat(78));
+  out.push(readFileSync(resolve(clientRoot, "LICENSES/LicenseRef-VarCon.txt"), "utf8").trim());
+  out.push("");
   for (const b of blocks) {
     out.push("=".repeat(78));
     out.push(`${b.name} (${b.spdx})`);
