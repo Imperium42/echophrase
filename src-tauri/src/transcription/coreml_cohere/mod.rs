@@ -30,7 +30,9 @@
 //! ML decoder model runs instead, once per token: each step takes the whole KV
 //! cache and returns it with one more slot written, and the returned arrays go
 //! straight back in as the next step's inputs. `ECHOPHRASE_COREML_DECODER=1`
-//! forces that path, to compare the two.
+//! forces that path, to compare the two. Our decoder was written on an M5 Pro
+//! and its speed depends on the chip, so the warm-up times a few steps of both
+//! and the Core ML one also takes over where it is faster.
 //!
 //! Prompt and text share 256 cache slots, so a clip yields at most 251 tokens
 //! (the ONNX export allows 506).
@@ -44,8 +46,9 @@ mod decoder;
 
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, ensure};
 
@@ -107,10 +110,15 @@ const DECODER_MODEL: &str = "cohere_decoder_cache_external_v5_int8.mlmodelc";
 /// weights serves four tokens (`decoder::Quantized`); more only queue.
 const MAX_STREAMS: usize = 4;
 
+/// Steps of each decoder the warm-up times.
+const TRIAL_STEPS: usize = 16;
+
 /// The loaded engine. `Send` but not `Sync`, like the Core ML models in it.
 pub struct CoreMlCohere {
     audio: AudioModels,
     decoder: TextDecoder,
+    /// The Core ML decoder model on disk.
+    decoder_path: PathBuf,
     vocab: Vocab,
     languages: HashMap<String, i64>,
 }
@@ -171,6 +179,7 @@ impl CoreMlCohere {
                 frontend: MelFrontend::new(MEL_BINS),
             },
             decoder,
+            decoder_path: dir.join(DECODER_MODEL),
             vocab,
             languages,
         })
@@ -185,9 +194,51 @@ impl CoreMlCohere {
     }
 
     /// One throwaway clip. The GPU compiles the encoder on its first run in
-    /// every process, which takes about 2 s.
+    /// every process, which takes about 2 s. Then the faster decoder is kept.
     pub fn warm_up(&mut self) -> Result<()> {
-        self.transcribe(&tone(16_000), None, false).map(drop)
+        self.transcribe(&tone(16_000), None, false)?;
+        // Core ML failing its trial is no reason to lose a decoder that works.
+        if let Err(error) = self.keep_faster_decoder() {
+            log::warn!("Cohere Transcribe: could not compare the decoders: {error:#}");
+        }
+        Ok(())
+    }
+
+    /// Time our decoder against the Core ML one on this Mac, and switch to
+    /// the Core ML one if it is faster.
+    fn keep_faster_decoder(&mut self) -> Result<()> {
+        let TextDecoder::Own(own) = &mut self.decoder else {
+            return Ok(());
+        };
+        let prompt = self.vocab.prompt(&self.languages, None, false)?;
+        let Some((cross, frames)) = self.audio.encode(&tone(10 * 16_000))? else {
+            return Ok(());
+        };
+        let model = Model::load(&self.decoder_path, ComputeUnits::Cpu)?;
+        let mut state = CoreMlDecoderState::new(frames)?;
+        let core_ml = median_step(|step| {
+            let logits = state.step(&model, &cross, step, prompt[0])?;
+            std::hint::black_box(argmax(&logits));
+            Ok(())
+        })?;
+        let mut streams = [own.start(decoder_audio(&cross, frames)?, &prompt)?];
+        let awake = own.awake();
+        // No token has the id -1: the stream never ends early.
+        let ours = median_step(|_| own.step(&mut streams, -1))?;
+        drop(awake);
+
+        let keep = ours <= core_ml;
+        log::info!(
+            "Cohere Transcribe: a decoder step takes {:.2} ms with ours, {:.2} ms with Core ML: \
+             using {}",
+            ours.as_secs_f64() * 1e3,
+            core_ml.as_secs_f64() * 1e3,
+            if keep { "ours" } else { "Core ML" }
+        );
+        if !keep {
+            self.decoder = TextDecoder::CoreMl(model);
+        }
+        Ok(())
     }
 
     /// The token ids of each clip, without the end token.
@@ -365,6 +416,19 @@ fn decode_all(
         Ok(())
     })?;
     Ok(tokens)
+}
+
+/// The median time of [`TRIAL_STEPS`] calls: one slow step (the first, or one
+/// the system interrupted) does not decide.
+fn median_step(mut step: impl FnMut(usize) -> Result<()>) -> Result<Duration> {
+    let mut times = (0..TRIAL_STEPS)
+        .map(|index| {
+            let started = Instant::now();
+            step(index).map(|()| started.elapsed())
+        })
+        .collect::<Result<Vec<_>>>()?;
+    times.sort();
+    Ok(times[TRIAL_STEPS / 2])
 }
 
 fn warn_cut_short(tokens: usize) {

@@ -268,6 +268,53 @@ fn text_matches_the_core_ml_decoder() {
     );
 }
 
+#[test]
+fn one_slow_step_does_not_decide_the_trial() {
+    let mut calls = 0;
+    let median = median_step(|step| {
+        calls += 1;
+        if step == 0 {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        Ok(())
+    })
+    .expect("steps");
+    assert_eq!(calls, TRIAL_STEPS);
+    assert!(median < Duration::from_millis(100), "{median:?}");
+    assert!(median_step(|_| Err(anyhow!("broken"))).is_err());
+}
+
+/// Both outcomes of the trial: ours stays here, and the engine still
+/// transcribes after a switch.
+#[test]
+#[ignore = "needs the Core ML files"]
+fn the_warm_up_keeps_the_faster_decoder() {
+    let Some(dir) = model_dir() else { return };
+    let mut engine = CoreMlCohere::load_with(&dir, true).expect("load");
+    engine.warm_up().expect("warm-up");
+    assert!(matches!(engine.decoder, TextDecoder::Own(_)));
+    for _ in 0..3 {
+        let started = Instant::now();
+        engine.keep_faster_decoder().expect("trial");
+        println!("trial took {:.0} ms", started.elapsed().as_secs_f64() * 1e3);
+        assert!(matches!(engine.decoder, TextDecoder::Own(_)));
+    }
+
+    let (_, samples) = clips().into_iter().next().expect("a clip");
+    let expected = engine.transcribe(&samples, None, true).expect("text");
+
+    // A Mac where ours is slower: every step of it waits.
+    let TextDecoder::Own(own) = &mut engine.decoder else {
+        panic!("our decoder did not load");
+    };
+    own.slow_down(Duration::from_millis(20));
+    engine.keep_faster_decoder().expect("trial");
+    assert!(matches!(engine.decoder, TextDecoder::CoreMl(_)));
+    let text = engine.transcribe(&samples, None, true).expect("text");
+    assert_eq!(text, expected);
+    assert!(!text.is_empty());
+}
+
 /// Where the time of one clip goes, stage by stage (medians of 9 runs).
 #[test]
 #[ignore = "needs the Core ML files"]

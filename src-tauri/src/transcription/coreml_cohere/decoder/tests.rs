@@ -225,6 +225,7 @@ fn a_stream_refuses_a_prompt_it_cannot_decode() {
         weights: matrix(4, 16),
         pool: Pool::new(1).expect("pool"),
         scratch: Scratch::default(),
+        delay: std::time::Duration::ZERO,
     };
     let audio = || {
         let array = vec![0u16; HEADS * HEAD];

@@ -88,6 +88,9 @@ pub(in crate::transcription) struct Decoder {
     weights: Weights,
     pool: Pool,
     scratch: Scratch,
+    /// Added to every step, to play a Mac this decoder is slow on.
+    #[cfg(test)]
+    delay: std::time::Duration,
 }
 
 /// What the cross attention reads of one clip: per layer, the keys and values
@@ -202,7 +205,14 @@ impl Decoder {
             weights: Weights::load(model)?,
             pool: Pool::new(kernel::decode_threads())?,
             scratch: Scratch::default(),
+            #[cfg(test)]
+            delay: std::time::Duration::ZERO,
         })
+    }
+
+    #[cfg(test)]
+    pub(in crate::transcription) fn slow_down(&mut self, delay: std::time::Duration) {
+        self.delay = delay;
     }
 
     /// Keep the worker threads ready until the guard is dropped. Hold it
@@ -247,6 +257,8 @@ impl Decoder {
         streams: &mut [Stream],
         end_of_text: i64,
     ) -> Result<()> {
+        #[cfg(test)]
+        std::thread::sleep(self.delay);
         let mut slots: Vec<Slot> = Vec::new();
         let mut tokens: Vec<u32> = Vec::new();
         for (index, stream) in streams.iter().enumerate() {
@@ -295,6 +307,7 @@ impl Decoder {
             weights,
             pool,
             scratch,
+            ..
         } = self;
         let n = slots.len();
         let Scratch {
