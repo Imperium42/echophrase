@@ -3,7 +3,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, expect, it } from 'vitest';
-import { shouldShowWhatsNew } from './whatsNew.ts';
+import { shouldShowWhatsNew, whatsNewMedia } from './whatsNew.ts';
+
+describe('whatsNewMedia', () => {
+  it('belongs to one version, so an old one is never shown', () => {
+    expect(whatsNewMedia('1.7.0').image).toBe('/whats-new/v1.7.0.png');
+    expect(whatsNewMedia('1.7.0').video).toBe('/whats-new/v1.7.0.webm');
+  });
+});
 
 describe('shouldShowWhatsNew', () => {
   it('shows once per new version for an onboarded user', () => {

@@ -90,7 +90,7 @@ SPDX-License-Identifier: MPL-2.0
     whatsNewNotes,
     maybeShowWhatsNew,
     closeWhatsNew,
-    WHATS_NEW_VIDEO_SRC,
+    whatsNewMedia,
   } from '#lib/stores/whatsNew.ts';
   import LoadingOverlay from '#lib/components/LoadingOverlay.svelte';
   import {
@@ -566,7 +566,8 @@ SPDX-License-Identifier: MPL-2.0
     title={t('whatsNew.title')}
     subtitle={t('update.versionLabel', { version: $whatsNewVersion })}
     releaseNotes={$whatsNewNotes}
-    videoSrc={WHATS_NEW_VIDEO_SRC}
+    imageSrc={whatsNewMedia($whatsNewVersion).image}
+    videoSrc={whatsNewMedia($whatsNewVersion).video}
     acknowledgeOnly
     confirmLabel={t('whatsNew.gotIt')}
     onUpdate={closeWhatsNew}

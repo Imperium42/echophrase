@@ -451,6 +451,11 @@ buttons). Add an entry whenever you work around a bug you do not own.
   notes like "See echophrase.com for details". A successful release also posts a one-line
   summary to the #echophrase Discord (`DISCORD_WEBHOOK_URL` secret; text from the
   `<!-- discord: ... -->` line in the CHANGELOG section).
+- **The changelog is checked** by `scripts/check-changelog.mjs`: on every PR, and with `--release`
+  first thing in `release.yml` (no `[Unreleased]` heading left, the version's notes on top and
+  filled, a Discord line, a `static/whats-new/vX.Y.Z.png` or `.webm` for the "What's new" popup, the same
+  version in all three files and the tag). Run
+  `bun scripts/check-changelog.mjs --release` before tagging.
 - **No forced updates.** Installs get the normal in-app update prompt.
 - Linux binaries are not published (Linux is community-supported; build from
   source). CI still compiles Linux as a check.

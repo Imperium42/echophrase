@@ -2,7 +2,8 @@
 
 All notable changes to Echophrase will be documented in this file.
 
-## [Unreleased]
+## [v1.7.0] - 2027-01-02
+<!-- discord: new uk english spelling setting, parakeet and cohere nano up to 2.7x faster on the mac gpu -->
 
 ### Added
 - English Spelling in Settings > Language: choose UK to get British spelling in your transcripts (colour, organise, centre). The default, US, changes nothing. Names, and words whose spelling depends on the meaning (check/cheque), are left alone.
@@ -14,6 +15,10 @@ All notable changes to Echophrase will be documented in this file.
 
 ### Fixed
 - If part of a speech model crashes, the app now falls back to another way of running it or shows an error, where it used to close.
+- The "What's new" window shows a picture from the new version. It kept showing an old clip about Spoken Languages.
+
+### Developers
+- `bun run check:changelog` checks this file. It runs on every pull request, and a release stops before it builds if its notes are missing, unfinished or still under "Unreleased".
 
 ## [v1.6.1] - 2027-01-02
 <!-- discord: fixed made-up and doubled words with parakeet on the mac gpu -->
