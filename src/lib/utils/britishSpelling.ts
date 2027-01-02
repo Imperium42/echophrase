@@ -50,28 +50,21 @@ function usesLatinScript(code: string): boolean {
   }
 }
 
-/** True when English is one of the chosen spoken languages. */
-export function speaksEnglish(spokenLanguages: string[]): boolean {
-  return spokenLanguages.some(code => bareLanguageCode(code) === 'en');
+/**
+ * The chosen languages, other than English, that use the Latin alphabet. They can share a
+ * word with the list ("color" is Spanish too), which then changes as well.
+ */
+export function languagesSharingSpellings(spokenLanguages: string[]): string[] {
+  return spokenLanguages.filter(code => bareLanguageCode(code) !== 'en' && usesLatinScript(code));
 }
 
 /**
- * Whether the rule may run: English must be chosen, so with no languages chosen it is off.
- * Another language in the Latin alphabet can share a word with
- * the list ("color" is Spanish too), and nothing says which language a transcript is in.
+ * Apply the "English Spelling" setting to a transcript, whatever the spoken languages:
+ * English words turn up in dictation in other languages too.
  */
-export function canUseBritishSpelling(spokenLanguages: string[]): boolean {
-  return (
-    speaksEnglish(spokenLanguages) &&
-    spokenLanguages.every(code => bareLanguageCode(code) === 'en' || !usesLatinScript(code))
-  );
-}
-
-/** Apply the "English Spelling" setting to a transcript. */
 export function applyEnglishSpellingSetting(
   text: string,
-  settings: { english_spelling?: string; spoken_languages?: string[] } | null
+  settings: { english_spelling?: string } | null
 ): string {
-  if (settings?.english_spelling !== 'uk') return text;
-  return canUseBritishSpelling(settings.spoken_languages ?? []) ? toBritishSpelling(text) : text;
+  return settings?.english_spelling === 'uk' ? toBritishSpelling(text) : text;
 }

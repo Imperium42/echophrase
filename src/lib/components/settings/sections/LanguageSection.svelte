@@ -16,8 +16,8 @@ SPDX-License-Identifier: MPL-2.0
    *   the model detects; one = models that can be told a language always use it;
    *   several = the model still detects (no model can be limited to a set), and the
    *   choice drives the coverage warning here and the model picker's filter.
-   * - English Spelling: US or UK, applied to the finished transcript. Off unless
-   *   English is a spoken language.
+   * - English Spelling: US or UK, applied to the finished transcript whatever the
+   *   spoken languages are.
    */
 
   import { SettingsSection, HintTooltip } from '../primitives';
@@ -26,7 +26,7 @@ SPDX-License-Identifier: MPL-2.0
   import { LOCALES, isValidLocale } from '#lib/locales/index.ts';
   import { modelStore } from '#lib/stores/modelStore.ts';
   import { getAvailableModels, getModelById } from '#lib/types/models.ts';
-  import { canUseBritishSpelling, speaksEnglish } from '#lib/utils/britishSpelling.ts';
+  import { languagesSharingSpellings } from '#lib/utils/britishSpelling.ts';
   import { missingLanguages } from '#lib/utils/modelCompatibility.ts';
   import {
     bareLanguageCode,
@@ -122,7 +122,9 @@ SPDX-License-Identifier: MPL-2.0
     void updateSetting('spoken_languages', [...spoken, code]);
   }
 
-  const canRespell = $derived(canUseBritishSpelling(spoken));
+  const spelling = $derived($settings?.english_spelling ?? 'us');
+  /** Languages in which UK spelling can change a word too, for the note. */
+  const sharing = $derived(spelling === 'uk' ? languagesSharingSpellings(spoken) : []);
 
   function changeSpelling(event: Event): void {
     const value = (event.currentTarget as HTMLSelectElement).value;
@@ -171,7 +173,11 @@ SPDX-License-Identifier: MPL-2.0
             aria-label={t('languageSettings.spokenAdd')}
             onchange={addLanguage}
           >
-            <option value="" disabled hidden>{t('languageSettings.spokenAdd')}</option>
+            <option value="" disabled hidden>
+              {spoken.length === 0
+                ? t('languageSettings.spokenAuto')
+                : t('languageSettings.spokenAdd')}
+            </option>
             {#if model && modelCodes && offeredElsewhere.length > 0}
               <optgroup
                 label={t('languageSettings.spokenGroupModel', {
@@ -256,8 +262,7 @@ SPDX-License-Identifier: MPL-2.0
     <div class="select-wrapper">
       <select
         class="select-field"
-        value={canRespell ? ($settings?.english_spelling ?? 'us') : 'us'}
-        disabled={!canRespell}
+        value={spelling}
         aria-label={t('languageSettings.englishSpelling')}
         onchange={changeSpelling}
       >
@@ -270,11 +275,11 @@ SPDX-License-Identifier: MPL-2.0
       </svg>
     </div>
   </div>
-  {#if !canRespell}
+  {#if sharing.length > 0}
     <p class="spoken-note">
-      {speaksEnglish(spoken)
-        ? t('languageSettings.englishSpellingNote')
-        : t('languageSettings.englishSpellingNoteAdd')}
+      {t('languageSettings.englishSpellingNote', {
+        languages: languageList(sharing, locale.current),
+      })}
     </p>
   {/if}
 </SettingsSection>
@@ -312,11 +317,6 @@ SPDX-License-Identifier: MPL-2.0
   .select-field:hover {
     background: rgba(255, 255, 255, 0.06);
     color: #d4d4d8;
-  }
-
-  .select-field:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
 
   .select-field:focus {

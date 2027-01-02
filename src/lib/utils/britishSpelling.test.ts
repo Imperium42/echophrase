@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import spellings from '#lib/data/british-spelling.json';
 import {
   applyEnglishSpellingSetting,
-  canUseBritishSpelling,
+  languagesSharingSpellings,
   toBritishSpelling,
 } from './britishSpelling';
 
@@ -77,28 +77,21 @@ describe('word list', () => {
 describe('applyEnglishSpellingSetting', () => {
   it('only runs when UK is chosen', () => {
     expect(applyEnglishSpellingSetting('color', null)).toBe('color');
-    const spoken_languages = ['en'];
-    expect(applyEnglishSpellingSetting('color', { english_spelling: 'us', spoken_languages })).toBe(
-      'color'
-    );
-    expect(applyEnglishSpellingSetting('color', { english_spelling: 'uk', spoken_languages })).toBe(
-      'colour'
-    );
+    expect(applyEnglishSpellingSetting('color', { english_spelling: 'us' })).toBe('color');
+    expect(applyEnglishSpellingSetting('color', { english_spelling: 'uk' })).toBe('colour');
   });
 
-  it('does not run when English is not chosen', () => {
-    expect(canUseBritishSpelling([])).toBe(false);
-    expect(canUseBritishSpelling(['ja'])).toBe(false);
-    expect(applyEnglishSpellingSetting('color', { english_spelling: 'uk' })).toBe('color');
+  it('converts English words inside another language', () => {
+    expect(applyEnglishSpellingSetting('這個 color 很好看', { english_spelling: 'uk' })).toBe(
+      '這個 colour 很好看'
+    );
   });
+});
 
-  it('does not run when another Latin-alphabet language is spoken', () => {
-    expect(canUseBritishSpelling(['en-GB'])).toBe(true);
-    expect(canUseBritishSpelling(['en', 'zh', 'ja', 'ru'])).toBe(true);
-    expect(canUseBritishSpelling(['en', 'es'])).toBe(false);
-    expect(canUseBritishSpelling(['es'])).toBe(false);
-    expect(
-      applyEnglishSpellingSetting('color', { english_spelling: 'uk', spoken_languages: ['es'] })
-    ).toBe('color');
+describe('languagesSharingSpellings', () => {
+  it('lists the other Latin-alphabet languages', () => {
+    expect(languagesSharingSpellings([])).toEqual([]);
+    expect(languagesSharingSpellings(['en-GB', 'zh', 'ja', 'ru'])).toEqual([]);
+    expect(languagesSharingSpellings(['en', 'es', 'fr'])).toEqual(['es', 'fr']);
   });
 });

@@ -220,10 +220,7 @@ describe('applyTextRules', () => {
   });
 
   it('reports UK spelling, and treats a word after a spoken "?" as a sentence start', () => {
-    const result = run('is it gray question mark color it', {
-      english_spelling: 'uk',
-      spoken_languages: ['en'],
-    });
+    const result = run('is it gray question mark color it', { english_spelling: 'uk' });
     expect(result.text).toBe('is it grey? Colour it');
     expect(result.applied.map(rule => rule.id)).toEqual(['spokenPunctuation', 'britishSpelling']);
   });

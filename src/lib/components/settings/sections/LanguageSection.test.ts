@@ -13,6 +13,8 @@ import LanguageSection from './LanguageSection.svelte';
 const updateSetting = vi.fn(async () => {});
 const settings = writable<TauriSettings | null>(null);
 vi.mock('../context', () => ({ getSettingsContext: () => ({ settings, updateSetting }) }));
+// The icon registry pulls in the whole icon set: compiling it takes longer than the tests.
+vi.mock('#lib/icons/index.ts', () => ({ Icon: () => {} }));
 
 const NAME = en.languageSettings.englishSpelling;
 
@@ -35,16 +37,29 @@ describe('English Spelling in the Language section', () => {
     expect(updateSetting).toHaveBeenCalledWith('english_spelling', 'uk');
   });
 
-  it('is off, and says why, while another Latin-alphabet language is spoken', () => {
-    const { getByLabelText, getByText } = open(['en', 'es'], 'uk');
-    expect(getByLabelText(NAME)).toBeDisabled();
-    expect(getByText(en.languageSettings.englishSpellingNote)).toBeInTheDocument();
+  it.each([[[]], [['ja']], [['en', 'zh']]])('works without a note for %j', languages => {
+    const { getByLabelText, queryByText } = open(languages, 'uk');
+    const select = getByLabelText(NAME) as HTMLSelectElement;
+    expect(select).toBeEnabled();
+    expect(select.value).toBe('uk');
+    expect(queryByText(/spelled the same/)).toBeNull();
   });
 
-  it.each([[[]], [['ja']]])('is off, and says why, when %j leaves English out', languages => {
-    const { getByLabelText, getByText } = open(languages, 'uk');
-    expect(getByLabelText(NAME)).toBeDisabled();
-    expect((getByLabelText(NAME) as HTMLSelectElement).value).toBe('us');
-    expect(getByText(en.languageSettings.englishSpellingNoteAdd)).toBeInTheDocument();
+  it('notes that UK can change words of another Latin-alphabet language', () => {
+    const { getByLabelText, getByText } = open(['en', 'es'], 'uk');
+    expect(getByLabelText(NAME)).toBeEnabled();
+    expect(getByText(/spelled the same in Spanish/)).toBeInTheDocument();
+  });
+});
+
+describe('Spoken Languages menu', () => {
+  it.each([
+    [[], en.languageSettings.spokenAuto],
+    [['en'], en.languageSettings.spokenAdd],
+  ])('with %j chosen it reads "%s"', (spoken_languages, text) => {
+    settings.set({ spoken_languages } as unknown as TauriSettings);
+    const { getByLabelText } = render(LanguageSection, { onChangeModel: () => {} });
+    const menu = getByLabelText(en.languageSettings.spokenAdd) as HTMLSelectElement;
+    expect(menu.selectedOptions[0].textContent?.trim()).toBe(text);
   });
 });
