@@ -57,8 +57,26 @@ pub fn is_onnx_runtime_available() -> bool {
     ONNX_RUNTIME_AVAILABLE.load(Ordering::Relaxed)
 }
 
+// `cargo test` always unwinds, whatever the release profile says, so no test can
+// notice this setting. The build refuses it instead.
+#[cfg(panic = "abort")]
+compile_error!(
+    "panic = \"abort\" turns off every catch_unwind guard in the app; use \"unwind\" (root Cargo.toml)"
+);
+
+/// Write every panic to the log file too. A panic ends only its own thread, so
+/// without this one on a background thread would leave no trace.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("[panic] {info}");
+        default(info);
+    }));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    log_panics();
     // 0a) Single-instance guard (file-lock based, works on WSL where D-Bus doesn't).
     //     Must run before any expensive init so a duplicate launch exits fast.
     if !setup::instance_lock::acquire_instance_lock() {

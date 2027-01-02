@@ -11,6 +11,9 @@ All notable changes to Echophrase will be documented in this file.
 - Spoken Languages reads "Auto" when you have not picked a language.
 - macOS: Parakeet on the GPU is about 1.7x faster on a 30-second recording and 2x on a 60-second one (measured on an M5 Pro).
 
+### Fixed
+- If part of a speech model crashes, the app now falls back to another way of running it or shows an error, where it used to close.
+
 ## [v1.6.1] - 2027-01-02
 <!-- discord: fixed made-up and doubled words with parakeet on the mac gpu -->
 
