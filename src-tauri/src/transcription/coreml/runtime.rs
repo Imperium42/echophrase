@@ -380,11 +380,27 @@ impl Array {
     /// The whole array as Float32 in logical (row-major) order, with its
     /// shape. Reads through the strides Core ML reports.
     pub(in crate::transcription) fn read_f32(&self) -> Result<(Vec<f32>, Vec<usize>)> {
+        self.read(MLMultiArrayDataType::Float32)
+    }
+
+    /// The same for a Float16 array, as raw Float16 bit patterns.
+    pub(in crate::transcription) fn read_f16_bits(&self) -> Result<(Vec<u16>, Vec<usize>)> {
+        self.read(MLMultiArrayDataType::Float16)
+    }
+
+    /// The whole array in logical order. `T` is the Rust type of `kind`'s
+    /// elements: `f32`, or `u16` for Float16 bits (any bit pattern is valid
+    /// for both).
+    fn read<T: Copy + Default>(
+        &self,
+        expected: MLMultiArrayDataType,
+    ) -> Result<(Vec<T>, Vec<usize>)> {
         // SAFETY: plain property reads.
         let (kind, strides) = unsafe { (self.raw.dataType(), self.raw.strides()) };
-        if kind != MLMultiArrayDataType::Float32 {
+        if kind != expected {
             bail!(
-                "expected a Float32 array from Core ML, got data type {}",
+                "expected an array of data type {} from Core ML, got {}",
+                expected.0,
                 kind.0
             );
         }
@@ -398,14 +414,14 @@ impl Array {
             bail!("Core ML array has shape {dims:?} but strides {strides:?}");
         }
         let total: usize = dims.iter().product();
-        let mut values = vec![0f32; total];
+        let mut values = vec![T::default(); total];
         if total == 0 {
             return Ok((values, dims));
         }
         // Highest element offset any index can reach; the read is in bounds
         // when the buffer holds that element.
         let last_offset: usize = dims.iter().zip(&strides).map(|(d, s)| (d - 1) * s).sum();
-        let needed_bytes = (last_offset + 1) * std::mem::size_of::<f32>();
+        let needed_bytes = (last_offset + 1) * std::mem::size_of::<T>();
 
         let (inner_len, inner_stride) = (dims[dims.len() - 1], strides[strides.len() - 1]);
         let (outer_dims, outer_strides) = (&dims[..dims.len() - 1], &strides[..strides.len() - 1]);
@@ -415,24 +431,41 @@ impl Array {
             if size < 0 || (size as usize) < needed_bytes {
                 return;
             }
-            let source = buffer.as_ptr().cast::<f32>().cast_const();
+            let source = buffer.as_ptr().cast::<T>().cast_const();
             let mut index = vec![0usize; outer_dims.len()];
             let mut slot = 0usize;
             while slot < total {
                 let base: usize = index.iter().zip(outer_strides).map(|(i, s)| i * s).sum();
-                for inner in 0..inner_len {
-                    // SAFETY: `base + inner * inner_stride <= last_offset`,
-                    // and the buffer holds `last_offset + 1` floats (checked
-                    // against `size` above), so the read is in bounds. The
-                    // data type was checked to be Float32. `slot < total`,
-                    // the length of `values`, which nothing else touches
-                    // while this block runs.
+                if inner_stride == 1 {
+                    // SAFETY: the `inner_len` elements from `base` end at or
+                    // before `last_offset`, inside the buffer (checked
+                    // against `size` above); `slot + inner_len <= total`
+                    // because `total` is a multiple of `inner_len`. A byte
+                    // copy has no alignment requirement, and the buffer and
+                    // `values` are separate allocations. The data type was
+                    // checked to be the one `T` stands for.
                     unsafe {
-                        *destination.add(slot) =
-                            source.add(base + inner * inner_stride).read_unaligned();
+                        std::ptr::copy_nonoverlapping(
+                            source.add(base).cast::<u8>(),
+                            destination.add(slot).cast::<u8>(),
+                            inner_len * std::mem::size_of::<T>(),
+                        );
                     }
-                    slot += 1;
+                } else {
+                    for inner in 0..inner_len {
+                        // SAFETY: `base + inner * inner_stride <= last_offset`,
+                        // and the buffer holds `last_offset + 1` elements
+                        // (checked against `size` above), so the read is in
+                        // bounds. `slot + inner < total`, the length of
+                        // `values`, which nothing else touches while this
+                        // block runs.
+                        unsafe {
+                            *destination.add(slot + inner) =
+                                source.add(base + inner * inner_stride).read_unaligned();
+                        }
+                    }
                 }
+                slot += inner_len;
                 for axis in (0..index.len()).rev() {
                     index[axis] += 1;
                     if index[axis] < outer_dims[axis] {

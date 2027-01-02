@@ -49,7 +49,7 @@ impl Variant for super::coreml_cohere::CoreMlCohere {
         super::cohere_transcribe::transcribe_with_settings(self, samples)
     }
     fn runs_on(&self) -> &'static str {
-        "Core ML (encoder on the GPU, decoder on the CPU)"
+        super::coreml_cohere::CoreMlCohere::runs_on(self)
     }
 }
 
