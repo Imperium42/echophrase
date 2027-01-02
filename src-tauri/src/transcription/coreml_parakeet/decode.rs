@@ -27,7 +27,9 @@
 //! summary for the next question. The joint model here already does the
 //! argmax, so there are no logits to handle.
 
-use anyhow::{Result, bail};
+use std::sync::{Arc, Mutex, mpsc};
+
+use anyhow::{Context, Result, anyhow, bail};
 
 use super::EncoderUnits;
 use super::chunking::{FRAME_SAMPLES, MODEL_SAMPLES};
@@ -50,6 +52,9 @@ const MAX_DURATION: i32 = 4;
 const MAX_SYMBOLS_PER_STEP: usize = 10;
 const MAX_TOKENS_PER_WINDOW: usize = 150;
 const FLUSH_BLANK_LIMIT: usize = 5;
+/// Windows decoded at the same time. On an M5 Pro a 60 s clip takes 235 ms
+/// with 1, 162 ms with 2, 139 ms with 3 and 138 ms with 4.
+const PARALLEL_DECODERS: usize = 3;
 
 /// An empty decode is retried only when the window holds at least 2 s ...
 const RECOVERY_MIN_SAMPLES: usize = 32_000;
@@ -135,16 +140,49 @@ struct DecoderState {
     c: Array,
 }
 
-/// The four models plus the input arrays that are reused for every call.
+/// One window to decode. `samples` is the real audio (at most 240,000
+/// samples); `declared_len` is the length the model is told, which is
+/// `samples.len()` or that rounded up to a whole encoder frame.
+pub(super) struct WindowJob<'a> {
+    pub samples: &'a [f32],
+    pub declared_len: usize,
+    pub options: WindowOptions,
+}
+
+/// The encoder's answer for one window.
+struct Encoded {
+    /// `frame_count` rows of `ENCODER_HIDDEN` values.
+    frames: Vec<f32>,
+    frame_count: usize,
+    /// Frames the encoder calls valid.
+    encoder_len: usize,
+    /// Frames the declared audio covers.
+    audio_frames: usize,
+}
+
+/// The models plus the input arrays that are reused for every call.
 pub(super) struct Pipeline {
+    encoder: EncoderStage,
+    /// Identical copies, so several windows can be decoded at once.
+    decoders: Vec<DecoderStage>,
+}
+
+/// Audio to encoder frames: the preprocessor and the encoder.
+struct EncoderStage {
     preprocessor: Model,
     encoder: Model,
-    decoder: Model,
-    joint: Model,
     /// `audio_signal` `[1, 240000]`.
     audio: Array,
     /// `audio_length` `[1]`.
     audio_length: Array,
+    /// The padded model input, kept to avoid a 1 MB allocation per window.
+    padded: Vec<f32>,
+}
+
+/// Encoder frames to tokens: the decoder and the joint.
+struct DecoderStage {
+    decoder: Model,
+    joint: Model,
     /// `encoder_step` `[1, 1024, 1]`.
     encoder_step: Array,
     /// `targets` `[1, 1]`.
@@ -155,87 +193,159 @@ pub(super) struct Pipeline {
     /// decoder call. Never written after creation.
     zero_h: Array,
     zero_c: Array,
-    /// The padded model input, kept to avoid a 1 MB allocation per window.
-    padded: Vec<f32>,
 }
 
 impl Pipeline {
     pub(super) fn load(model_dir: &std::path::Path, encoder_on: EncoderUnits) -> Result<Self> {
-        let encoder_units = match encoder_on {
-            EncoderUnits::Gpu => ComputeUnits::Gpu,
-            EncoderUnits::NeuralEngine => ComputeUnits::NeuralEngine,
-        };
         autorelease_pool(|| {
             Ok(Self {
-                // Placement follows FluidAudio: the preprocessor's operations
-                // all map to the CPU anyway, and the decoder and joint are
-                // tiny models called ~100 times per window, where the GPU
-                // does not help.
-                preprocessor: Model::load(
-                    &model_dir.join("Preprocessor.mlmodelc"),
-                    ComputeUnits::Cpu,
-                )?,
-                encoder: Model::load(&model_dir.join("Encoder.mlmodelc"), encoder_units)?,
-                decoder: Model::load(
-                    &model_dir.join("Decoder.mlmodelc"),
-                    ComputeUnits::NeuralEngine,
-                )?,
-                joint: Model::load(
-                    &model_dir.join("JointDecisionv3.mlmodelc"),
-                    ComputeUnits::NeuralEngine,
-                )?,
-                audio: Array::zeros_f32(&[1, MODEL_SAMPLES])?,
-                audio_length: Array::from_i32(&[1], &[0])?,
-                encoder_step: Array::zeros_f32(&[1, ENCODER_HIDDEN, 1])?,
-                targets: Array::from_i32(&[1, 1], &[BLANK])?,
-                target_length: Array::from_i32(&[1], &[1])?,
-                zero_h: Array::zeros_f32(&[DECODER_LAYERS, 1, DECODER_HIDDEN])?,
-                zero_c: Array::zeros_f32(&[DECODER_LAYERS, 1, DECODER_HIDDEN])?,
-                padded: vec![0.0; MODEL_SAMPLES],
+                encoder: EncoderStage::load(model_dir, encoder_on)?,
+                decoders: (0..PARALLEL_DECODERS)
+                    .map(|_| DecoderStage::load(model_dir))
+                    .collect::<Result<_>>()?,
             })
         })
     }
 
-    /// Decode one window. `samples` is the real audio (at most 240,000
-    /// samples); `declared_len` is the length the model is told, which is
-    /// `samples.len()` or that rounded up to a whole encoder frame.
+    /// Decode every window, and return their tokens in the same order.
     ///
     /// Tokens come back with global frames (`frame in window + frame_offset`).
     /// A window that decodes to nothing although it holds non-silent audio is
     /// retried with perturbed length inputs.
-    pub(super) fn transcribe_window(
+    ///
+    /// Windows do not depend on each other, so this thread runs the encoder
+    /// for one window after another while other threads decode the windows that
+    /// are ready. The tokens are the same as one at a time.
+    pub(super) fn transcribe_windows(
         &mut self,
-        samples: &[f32],
-        declared_len: usize,
-        options: &WindowOptions,
+        jobs: &[WindowJob],
+        vocab: &Vocab,
+    ) -> Result<Vec<Vec<Token>>> {
+        for job in jobs {
+            if job.samples.len() > MODEL_SAMPLES || job.declared_len > MODEL_SAMPLES {
+                bail!(
+                    "window of {} samples (declared {}) exceeds the model input of {MODEL_SAMPLES}",
+                    job.samples.len(),
+                    job.declared_len
+                );
+            }
+        }
+        let decoded = if let [job] = jobs {
+            vec![self.run(job, LengthPolicy::default(), vocab)?]
+        } else {
+            self.run_overlapped(jobs, vocab)?
+        };
+        jobs.iter()
+            .zip(decoded)
+            .enumerate()
+            .map(|(index, (job, first))| {
+                self.recover_if_blank(job, first, vocab)
+                    .with_context(|| format!("window {} of {}", index + 1, jobs.len()))
+            })
+            .collect()
+    }
+
+    /// The first pass over several windows, encoder and decoders overlapped.
+    fn run_overlapped(&mut self, jobs: &[WindowJob], vocab: &Vocab) -> Result<Vec<Decoded>> {
+        let Self { encoder, decoders } = self;
+        // Bounded: a long recording must not queue every window's frames
+        // (770 KB each) ahead of the decoders.
+        let (sender, receiver) = mpsc::sync_channel::<(usize, Encoded)>(decoders.len());
+        // Owned by the decoder threads alone: when they have all stopped on an
+        // error the receiver goes too, and the encoder loop below ends.
+        let receiver = Arc::new(Mutex::new(receiver));
+        let mut results: Vec<Option<Decoded>> = jobs.iter().map(|_| None).collect();
+
+        std::thread::scope(|scope| -> Result<()> {
+            let workers: Vec<_> = decoders
+                .iter_mut()
+                .take(jobs.len())
+                .map(|decoder| {
+                    let receiver = Arc::clone(&receiver);
+                    scope.spawn(move || -> Result<Vec<(usize, Decoded)>> {
+                        let mut done = Vec::new();
+                        loop {
+                            // The lock is held while waiting, not while decoding.
+                            let next = receiver
+                                .lock()
+                                .map_err(|_| anyhow!("a decoder thread panicked"))?
+                                .recv();
+                            let Ok((index, encoded)) = next else {
+                                return Ok(done);
+                            };
+                            let decoded = autorelease_pool(|| {
+                                decoder.greedy_decode(&encoded, &jobs[index].options, vocab)
+                            })
+                            .with_context(|| format!("window {} of {}", index + 1, jobs.len()))?;
+                            done.push((index, decoded));
+                        }
+                    })
+                })
+                .collect();
+            drop(receiver);
+
+            let mut encoding = Ok(());
+            for (index, job) in jobs.iter().enumerate() {
+                match autorelease_pool(|| encoder.encode(job, LengthPolicy::default())) {
+                    // Fails only when every decoder stopped; their error is
+                    // collected below.
+                    Ok(encoded) => {
+                        if sender.send((index, encoded)).is_err() {
+                            break;
+                        }
+                    }
+                    Err(error) => {
+                        encoding =
+                            Err(error.context(format!("window {} of {}", index + 1, jobs.len())));
+                        break;
+                    }
+                }
+            }
+            drop(sender);
+
+            for worker in workers {
+                let done = worker
+                    .join()
+                    .map_err(|_| anyhow!("a decoder thread panicked"))??;
+                for (index, decoded) in done {
+                    results[index] = Some(decoded);
+                }
+            }
+            encoding
+        })?;
+
+        results
+            .into_iter()
+            .map(|decoded| decoded.context("a window was not decoded"))
+            .collect()
+    }
+
+    /// One window under one policy, on this thread.
+    fn run(&mut self, job: &WindowJob, policy: LengthPolicy, vocab: &Vocab) -> Result<Decoded> {
+        autorelease_pool(|| {
+            let encoded = self.encoder.encode(job, policy)?;
+            self.decoders[0].greedy_decode(&encoded, &job.options, vocab)
+        })
+    }
+
+    /// The tokens of a window's first decode, or of a retry when that came
+    /// back empty although the window holds sound.
+    fn recover_if_blank(
+        &mut self,
+        job: &WindowJob,
+        first: Decoded,
         vocab: &Vocab,
     ) -> Result<Vec<Token>> {
-        if samples.len() > MODEL_SAMPLES || declared_len > MODEL_SAMPLES {
-            bail!(
-                "window of {} samples (declared {declared_len}) exceeds the model input of {MODEL_SAMPLES}",
-                samples.len()
-            );
-        }
-        let first = autorelease_pool(|| {
-            self.run(
-                samples,
-                declared_len,
-                LengthPolicy::default(),
-                options,
-                vocab,
-            )
-        })?;
         let blank = first.tokens.is_empty() && first.suppressed == 0;
-        if !blank || !holds_sound(samples, declared_len) {
+        if !blank || !holds_sound(job.samples, job.declared_len) {
             return Ok(first.tokens);
         }
         for policy in RECOVERY_LADDER {
-            let retry =
-                autorelease_pool(|| self.run(samples, declared_len, policy, options, vocab))?;
+            let retry = self.run(job, policy, vocab)?;
             if is_credible(&retry.tokens) {
                 tracing::info!(
                     "Core ML Parakeet: empty decode of {:.1} s recovered with {policy:?} ({} tokens)",
-                    declared_len as f64 / 16_000.0,
+                    job.declared_len as f64 / 16_000.0,
                     retry.tokens.len()
                 );
                 return Ok(retry.tokens);
@@ -243,16 +353,27 @@ impl Pipeline {
         }
         Ok(first.tokens)
     }
+}
 
-    /// Preprocessor, encoder and decode for one window under one policy.
-    fn run(
-        &mut self,
-        samples: &[f32],
-        declared_len: usize,
-        policy: LengthPolicy,
-        options: &WindowOptions,
-        vocab: &Vocab,
-    ) -> Result<Decoded> {
+impl EncoderStage {
+    fn load(model_dir: &std::path::Path, encoder_on: EncoderUnits) -> Result<Self> {
+        let encoder_units = match encoder_on {
+            EncoderUnits::Gpu => ComputeUnits::Gpu,
+            EncoderUnits::NeuralEngine => ComputeUnits::NeuralEngine,
+        };
+        Ok(Self {
+            // The preprocessor's operations all map to the CPU anyway.
+            preprocessor: Model::load(&model_dir.join("Preprocessor.mlmodelc"), ComputeUnits::Cpu)?,
+            encoder: Model::load(&model_dir.join("Encoder.mlmodelc"), encoder_units)?,
+            audio: Array::zeros_f32(&[1, MODEL_SAMPLES])?,
+            audio_length: Array::from_i32(&[1], &[0])?,
+            padded: vec![0.0; MODEL_SAMPLES],
+        })
+    }
+
+    /// Preprocessor and encoder for one window under one policy.
+    fn encode(&mut self, job: &WindowJob, policy: LengthPolicy) -> Result<Encoded> {
+        let (samples, declared_len) = (job.samples, job.declared_len);
         // `trimmed_tail`: declare the audio 0.2 s shorter on a frame boundary
         // and silence the trimmed samples too. The declared length alone
         // leaves their mel frames in the input.
@@ -305,14 +426,29 @@ impl Pipeline {
         let encoder_len = encoded.scalar_i32("encoder_length")?.max(0) as usize;
         let audio_frames = effective_len.div_ceil(FRAME_SAMPLES);
 
-        self.greedy_decode(
-            &frames,
+        Ok(Encoded {
+            frames,
             frame_count,
             encoder_len,
             audio_frames,
-            options,
-            vocab,
-        )
+        })
+    }
+}
+
+impl DecoderStage {
+    fn load(model_dir: &std::path::Path) -> Result<Self> {
+        // Placement follows FluidAudio: these are tiny models called ~100
+        // times per window, where the GPU does not help.
+        let model = |name: &str| Model::load(&model_dir.join(name), ComputeUnits::NeuralEngine);
+        Ok(Self {
+            decoder: model("Decoder.mlmodelc")?,
+            joint: model("JointDecisionv3.mlmodelc")?,
+            encoder_step: Array::zeros_f32(&[1, ENCODER_HIDDEN, 1])?,
+            targets: Array::from_i32(&[1, 1], &[BLANK])?,
+            target_length: Array::from_i32(&[1], &[1])?,
+            zero_h: Array::zeros_f32(&[DECODER_LAYERS, 1, DECODER_HIDDEN])?,
+            zero_c: Array::zeros_f32(&[DECODER_LAYERS, 1, DECODER_HIDDEN])?,
+        })
     }
 
     /// Feed one token to the decoder. Runs once per accepted token, plus once
@@ -348,17 +484,20 @@ impl Pipeline {
         Ok((out, token, duration as usize))
     }
 
-    /// TDT greedy decode of one window's encoder frames (`frames` holds
-    /// `frame_count` rows of 1024), from a fresh decoder state.
+    /// TDT greedy decode of one window's encoder frames, from a fresh decoder
+    /// state. `&mut`: the input arrays are this stage's own.
     fn greedy_decode(
-        &self,
-        frames: &[f32],
-        frame_count: usize,
-        encoder_len: usize,
-        audio_frames: usize,
+        &mut self,
+        encoded: &Encoded,
         options: &WindowOptions,
         vocab: &Vocab,
     ) -> Result<Decoded> {
+        let Encoded {
+            ref frames,
+            frame_count,
+            encoder_len,
+            audio_frames,
+        } = *encoded;
         let mut decoded = Decoded {
             tokens: Vec::new(),
             suppressed: 0,

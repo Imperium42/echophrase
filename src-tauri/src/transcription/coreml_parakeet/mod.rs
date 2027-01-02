@@ -35,8 +35,9 @@
 //!   (`decode.rs`).
 //! - Longer audio is cut into overlapping windows of 14.96 s that share 2 s,
 //!   with window starts moved to a nearby pause when there is one
-//!   (`chunking.rs`). Each window is decoded from a fresh decoder state, one
-//!   after another, and every token carries its global encoder frame.
+//!   (`chunking.rs`). Each window is decoded from a fresh decoder state, so
+//!   the encoder works on the next window while threads decode the ones that
+//!   are ready. Every token carries its global encoder frame.
 //! - Neighbouring windows both decode the audio they share. The merge
 //!   (`merge.rs`) finds the tokens both agree on and splices there, so words
 //!   at a seam come out once.
@@ -55,7 +56,7 @@
 //!
 //! Seam-gap repair (re-decoding gaps the merge left between windows),
 //! dual-decode arbitration, language hints, custom vocabulary bias, the
-//! streaming API, parallel window workers and cancellation checks.
+//! streaming API and cancellation checks.
 
 mod chunking;
 mod decode;
@@ -68,7 +69,7 @@ use anyhow::{Context, Result};
 
 use crate::transcription::coreml::runtime;
 use chunking::{FRAME_SAMPLES, MODEL_SAMPLES};
-use decode::{Pipeline, WindowOptions};
+use decode::{Pipeline, WindowJob, WindowOptions};
 use merge::{Seam, Token};
 use vocab::Vocab;
 
@@ -148,32 +149,42 @@ impl CoreMlParakeet {
             } else {
                 samples.len()
             };
-            let options = WindowOptions {
-                is_last: true,
-                flush: true,
-                frame_offset: 0,
-                emit_after_frame: None,
+            let job = WindowJob {
+                samples,
+                declared_len: declared,
+                options: WindowOptions {
+                    is_last: true,
+                    flush: true,
+                    frame_offset: 0,
+                    emit_after_frame: None,
+                },
             };
-            return self
-                .pipeline
-                .transcribe_window(samples, declared, &options, &self.vocab);
+            let windows = self.pipeline.transcribe_windows(&[job], &self.vocab)?;
+            return Ok(windows.into_iter().flatten().collect());
         }
 
         let plan = chunking::plan_windows(samples);
         let speech_threshold = chunking::adaptive_speech_threshold(samples);
+        let jobs: Vec<WindowJob> = plan
+            .iter()
+            .map(|window| {
+                let audio = &samples[window.context_start()..window.audio_end];
+                WindowJob {
+                    samples: audio,
+                    declared_len: audio.len(),
+                    options: WindowOptions {
+                        is_last: window.is_last,
+                        flush: window.is_last || chunking::has_quiet_tail(audio, speech_threshold),
+                        frame_offset: window.decode_start_frame(),
+                        emit_after_frame: window.emit_after_frame(),
+                    },
+                }
+            })
+            .collect();
+        let windows = self.pipeline.transcribe_windows(&jobs, &self.vocab)?;
+
         let mut merged: Vec<Token> = Vec::new();
-        for (index, window) in plan.iter().enumerate() {
-            let audio = &samples[window.context_start()..window.audio_end];
-            let options = WindowOptions {
-                is_last: window.is_last,
-                flush: window.is_last || chunking::has_quiet_tail(audio, speech_threshold),
-                frame_offset: window.decode_start_frame(),
-                emit_after_frame: window.emit_after_frame(),
-            };
-            let tokens = self
-                .pipeline
-                .transcribe_window(audio, audio.len(), &options, &self.vocab)
-                .with_context(|| format!("window {} of {}", index + 1, plan.len()))?;
+        for (index, tokens) in windows.into_iter().enumerate() {
             merged = match index.checked_sub(1) {
                 None => tokens,
                 Some(previous) => merge::merge_windows(
@@ -182,7 +193,7 @@ impl CoreMlParakeet {
                     &self.vocab,
                     Some(Seam {
                         left_end_frame: plan[previous].end_frame(),
-                        right_decode_start_frame: window.decode_start_frame(),
+                        right_decode_start_frame: plan[index].decode_start_frame(),
                     }),
                 ),
             };

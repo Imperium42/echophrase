@@ -2,6 +2,11 @@
 
 All notable changes to Echophrase will be documented in this file.
 
+## [Unreleased]
+
+### Improved
+- macOS: Parakeet on the GPU is about 1.7x faster on a 30-second recording and 2x on a 60-second one (measured on an M5 Pro).
+
 ## [v1.6.1] - 2027-01-02
 <!-- discord: fixed made-up and doubled words with parakeet on the mac gpu -->
 
